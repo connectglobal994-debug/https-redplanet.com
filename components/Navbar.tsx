@@ -82,6 +82,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [channelsOpen, setChannelsOpen] = useState(true);
+  if (pathname === '/') return null;
 
   const NavGroup = ({
     title,

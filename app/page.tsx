@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Mars3DHero from '@/components/Mars3DHero';
 
 const portals = [
   { number: '01', title: 'Red Planet Music', detail: 'Original releases, listening, artist submissions and studio services.', href: '/music', label: 'Explore music' },
@@ -40,18 +39,40 @@ const originalWorkspaces = [
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-14 px-5 py-8 sm:px-8 sm:py-12">
-      <Mars3DHero />
-
-      <section className="max-w-4xl space-y-5" aria-label="Red Planet introduction">
-        <p className="font-mono text-xs font-black uppercase tracking-[0.2em] text-marsRed">Music · AI · Artists · Culture · Technology</p>
-        <h1 className="text-4xl font-black uppercase leading-[1.05] tracking-tight sm:text-6xl">Music. Media.<br />Intelligence.<br /><span className="text-marsRed">Built for what’s next.</span></h1>
-        <p className="max-w-3xl text-base leading-7 text-neutral-300">Red Planet is developing an integrated platform for original AI-created music, independent artists, media, creative technology and collaboration. Discover our work, explore new releases and connect with the Red Planet community.</p>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/music" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold text-white hover:bg-marsRed/80">Explore Red Planet Music</Link>
-          <Link href="/tv" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white hover:bg-white/5">Watch Red Planet TV</Link>
+    <main className="w-full flex-1 bg-[#09070a] text-white">
+      <style>{`
+        .rp-home-nav{min-height:112px;background:#100c10;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:26px;padding:18px clamp(18px,5vw,68px);position:relative;z-index:20}
+        .rp-home-logo{color:#fff;font-weight:950;letter-spacing:.09em;white-space:nowrap;text-decoration:none;font-size:20px}
+        .rp-home-links{display:flex;align-items:center;justify-content:space-between;gap:clamp(14px,2.1vw,34px);width:100%;overflow-x:auto;scrollbar-width:thin}
+        .rp-home-links a{color:#d7d1d6;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap;transition:color .2s}
+        .rp-home-links a:hover{color:#ff5265}
+        .rp-home-hero{min-height:620px;padding:48px clamp(24px,5vw,68px) 72px;display:flex;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(7,6,9,.96) 0%,rgba(9,7,10,.85) 52%,rgba(9,7,10,.3) 100%),radial-gradient(ellipse at 78% 42%,#9d1834,#1a0b12 65%)}
+        .rp-home-hero:after{content:'';position:absolute;width:min(43vw,520px);aspect-ratio:1;border:1px solid rgba(255,90,115,.12);border-radius:50%;right:6%;top:0;background:radial-gradient(circle,rgba(135,15,43,.18),transparent 70%);pointer-events:none}
+        .rp-home-copy{position:relative;z-index:1;max-width:820px}
+        .rp-home-kicker{color:#ff6877;font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
+        .rp-home-title{font-size:clamp(44px,6.4vw,86px);line-height:1.02;letter-spacing:-.045em;font-weight:950;margin:32px 0 24px;text-transform:uppercase}
+        .rp-home-title span{color:#ed1c35}
+        .rp-home-sub{max-width:720px;color:#c8b9bf;font-size:18px;line-height:1.8}
+        .rp-home-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+        .rp-home-actions a{padding:14px 20px;border-radius:9px;font-size:14px;font-weight:800;text-decoration:none}
+        .rp-home-primary{background:#ed1c35;color:white}.rp-home-secondary{border:1px solid rgba(255,255,255,.3);color:white}
+        @media(max-width:820px){.rp-home-nav{min-height:auto;align-items:flex-start;flex-direction:column;gap:14px;padding:18px 20px}.rp-home-links{justify-content:flex-start;padding-bottom:8px;gap:22px}.rp-home-hero{min-height:620px;padding:40px 22px 60px}.rp-home-title{font-size:clamp(42px,11vw,64px)}.rp-home-sub{font-size:16px}.rp-home-hero:after{width:75vw;right:-25%;top:20%}}
+      `}</style>
+      <header className="rp-home-nav">
+        <Link className="rp-home-logo" href="/"> <span className="text-[#ed1c35]">●</span> RED PLANET</Link>
+        <nav className="rp-home-links" aria-label="Main navigation">
+          <Link href="#universe">Explore</Link><Link href="/music.html">Music &amp; Studios</Link><Link href="/listen.html">Listen</Link><Link href="/ai">AI &amp; Offices</Link><Link href="/tv">TV &amp; News</Link><Link href="/collaborations.html">Collaborate</Link><Link href="/trading.html">Trading</Link><Link href="/payments.html">Plans</Link><Link href="/people.html">People &amp; KPIs</Link><Link href="/team-portal.html">Team OS</Link><Link href="/account.html">Account</Link>
+        </nav>
+      </header>
+      <section className="rp-home-hero" id="hero" aria-label="Red Planet introduction">
+        <div className="rp-home-copy">
+          <p className="rp-home-kicker">Music · AI · Artists · Culture · Technology</p>
+          <h1 className="rp-home-title">Music. Media.<br />Intelligence.<br /><span>Built for what’s next.</span></h1>
+          <p className="rp-home-sub">Red Planet is developing an integrated platform for original AI-created music, independent artists, media, creative technology and collaboration. Discover our work, explore new releases and connect with the Red Planet community.</p>
+          <div className="rp-home-actions"><Link className="rp-home-primary" href="/music.html">Explore Red Planet Music</Link><Link className="rp-home-secondary" href="/tv">Watch Red Planet TV</Link></div>
         </div>
       </section>
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-5 py-12 sm:px-8">
 
       <section id="universe" className="space-y-7">
         <div className="max-w-3xl">
@@ -153,6 +174,7 @@ export default function HomePage() {
           <Link href="/account.html" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Account</Link>
         </div>
       </section>
+      </div>
     </main>
   );
 }
