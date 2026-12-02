@@ -37,6 +37,18 @@ const INFO_LINKS = [
   { href: '/about', label: 'About & Lore', icon: 'ti-planet' },
 ];
 
+const ORIGINAL_WORKSPACES = [
+  { href: '/music.html#studios', label: 'Music Studios', icon: 'ti-microphone' },
+  { href: '/win-office.html', label: "Win’s Office", icon: 'ti-user' },
+  { href: '/deblaq-office.html', label: "Deblaq’s Office", icon: 'ti-terminal' },
+  { href: '/team-portal.html', label: 'Team OS', icon: 'ti-users' },
+  { href: '/people.html', label: 'People & KPIs', icon: 'ti-chart-bar' },
+  { href: '/payments.html', label: 'Plans & Billing', icon: 'ti-credit-card' },
+  { href: '/trading.html', label: 'Original Trading Workspace', icon: 'ti-chart-dots' },
+  { href: '/account.html', label: 'Member Account', icon: 'ti-id-badge' },
+];
+
+
 /* ---------------------------------------------------------
    Official Syndicate Channel Roster
    Flagship Spotlight: African Motivation (@_african_motivation)
@@ -146,6 +158,7 @@ export default function Sidebar() {
       <NavGroup title="Explore" links={MAIN_LINKS} />
       <NavGroup title="Business & Telemetry" links={BUSINESS_LINKS} />
       <NavGroup title="Intel & Lore" links={INFO_LINKS} />
+      <NavGroup title="Original Workspaces" links={ORIGINAL_WORKSPACES} />
 
       {/* Syndicate Channels — Collapsible Roster */}
       <div className="mb-6 px-1">

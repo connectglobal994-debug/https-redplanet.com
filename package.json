@@ -44,6 +44,7 @@
   "overrides": {
     "@vercel/blob": {
       "@vercel/oidc": "4.0.9"
-    }
+    },
+    "cross-spawn": "7.1.2"
   }
 }

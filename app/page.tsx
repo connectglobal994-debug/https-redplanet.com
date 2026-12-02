@@ -13,6 +13,18 @@ const portals = [
   { number: '09', title: 'Membership & Account', detail: 'Account access, memberships and payment options as provider configuration is completed.', href: '/account.html', label: 'Open account' },
 ];
 
+
+const originalWorkspaces = [
+  { title: 'Music Studios', detail: 'Recording Booth, Producer Lab, Listening Lounge, Collab Room, Mix & Master Suite and Planet Radio.', href: '/music.html#studios' },
+  { title: "Win’s Office", detail: 'The original artist, music and culture workspace.', href: '/win-office.html' },
+  { title: "Deblaq’s Office", detail: 'The original technology, systems and operations workspace.', href: '/deblaq-office.html' },
+  { title: 'Team OS', detail: 'Individual tasks, daily updates, KPIs and AI Academy resources.', href: '/team-portal.html' },
+  { title: 'People & KPIs', detail: 'The original team directory and performance dashboard.', href: '/people.html' },
+  { title: 'Plans & Billing', detail: 'The existing membership and payment information pages.', href: '/payments.html' },
+  { title: 'Trading Workspace', detail: 'The existing trading workspace and connection review page.', href: '/trading.html' },
+  { title: 'Member Account', detail: 'The original account access and profile experience.', href: '/account.html' },
+];
+
 export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-14 px-5 py-8 sm:px-8 sm:py-12">
@@ -31,6 +43,24 @@ export default function HomePage() {
               <h3 className="mt-4 text-xl font-black uppercase">{portal.title}</h3>
               <p className="mt-3 flex-1 text-sm leading-6 text-neutral-400">{portal.detail}</p>
               <Link href={portal.href} className="mt-5 inline-flex w-fit items-center gap-2 text-sm font-bold text-neonCyan hover:underline">{portal.label} <span aria-hidden="true">→</span></Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+
+      <section id="original-workspaces" className="space-y-7">
+        <div className="max-w-3xl">
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-marsRed">Original Red Planet workspaces</p>
+          <h2 className="mt-3 text-3xl font-black uppercase tracking-tight sm:text-5xl">The existing site stays part of the platform.</h2>
+          <p className="mt-4 text-sm leading-7 text-neutral-300 sm:text-base">The original music studios, offices, team tools, account pages and trading workspace are preserved on this same domain. Their features are being connected to the shared navigation and backend in stages; each one must be tested before its implementation is changed or retired.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {originalWorkspaces.map((workspace) => (
+            <article key={workspace.title} className="flex min-h-44 flex-col rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/40 hover:bg-white/[0.045]">
+              <h3 className="text-base font-black uppercase">{workspace.title}</h3>
+              <p className="mt-3 flex-1 text-sm leading-6 text-neutral-400">{workspace.detail}</p>
+              <Link href={workspace.href} className="mt-4 inline-flex w-fit items-center gap-2 text-sm font-bold text-neonCyan hover:underline">Open workspace <span aria-hidden="true">→</span></Link>
             </article>
           ))}
         </div>
