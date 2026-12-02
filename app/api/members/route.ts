@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const response = await supabaseAdmin('membership_leads', {
+    await supabaseAdmin<unknown>('membership_leads?on_conflict=email_normalized', {
       method: 'POST',
       headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
       body: JSON.stringify({
@@ -55,13 +55,7 @@ export async function POST(request: NextRequest) {
         privacy_consent_at: new Date().toISOString(),
         source: 'website',
       }),
-      query: 'on_conflict=email_normalized',
     });
-
-    if (!response.ok) {
-      console.error('Membership intake failed:', response.status);
-      return NextResponse.json({ error: 'Could not save your request. Please try again later.' }, { status: 500 });
-    }
     return NextResponse.json({ ok: true, message: 'Your request has been received.' });
   } catch (error) {
     console.error('Membership intake failed:', error instanceof Error ? error.message : 'unknown error');
