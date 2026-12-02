@@ -18,7 +18,7 @@ const externalPlatforms = [
   ['Bluesky','Social publishing and account workflows','Integration approach to confirm'],
 ];
 
-const nativePlatforms = [
+const nativePlatforms: Array<[string, string, string]> = [
   ['Red Planet Music','Music catalogue, artist submissions, studio and releases','/music'],
   ['Red Planet TV','Editorial, video and broadcast programming','/tv'],
   ['Red Planet AI Studio','AI assistance and approved creative workflows','/ai'],
@@ -26,7 +26,7 @@ const nativePlatforms = [
   ['AI Academy','Team learning and approved training resources','/academy'],
   ['Research Portal','Saved research projects, sources and evidence','/platforms'],
   ['Jobs Portal','Employer profiles, listings and applications','/platforms'],
-] as const;
+];
 
 export default function PlatformsPage() {
   return (
