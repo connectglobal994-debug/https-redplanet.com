@@ -14,6 +14,19 @@ const portals = [
 ];
 
 
+
+const originalHomeCards = [
+  { number: '01 / MUSIC LABEL', title: 'Red Planet Music', detail: 'Original AI-created music, releases, artist profiles, listening rooms and a submission pathway for independent artists and labels.', href: '/music', label: 'Enter music' },
+  { number: '02 / MUSIC STUDIOS', title: 'Creative Rooms', detail: 'Recording Booth, Producer Lab, Listening Lounge, Collab Room, Mix & Master Suite and Planet Radio.', href: '/music.html#studios', label: 'Explore the studios' },
+  { number: '03 / AI CREATION', title: 'Red Planet AI Studio', detail: 'AI music capabilities alongside learning, research, job discovery and responsible workflow automation.', href: '/ai', label: 'Explore AI Studio' },
+  { number: '04 / BROADCAST', title: 'Red Planet TV', detail: 'Music releases, artist stories, announcements, collaborations, football, technology and world culture.', href: '/tv', label: 'Open TV & News' },
+  { number: '05 / COMMUNITY', title: 'Artists & Collaborators', detail: 'A place for artists, producers, labels, creative teams, brands and technology partners to connect.', href: '/collaborations.html', label: 'Work with us' },
+  { number: '06 / MEMBERSHIP', title: 'Member Experience', detail: 'A unified account, creator workspace, submissions, memberships and billing as connected services are completed.', href: '/payments.html', label: 'View plans foundation' },
+  { number: '07 / TECHNOLOGY', title: 'Trading & Systems', detail: 'Explore the technology workstream. Customer accounts, secure integrations and live services require backend deployment.', href: '/trading.html', label: 'Explore systems' },
+  { number: 'PRESENTER OFFICES', title: 'Win & Deblaq', detail: 'Two dedicated workspaces: Win leads music and culture; deblaq leads systems and technology.', href: '/win-office.html', label: 'Visit the offices' },
+  { number: 'PEOPLE / OPERATIONS', title: 'Team Operating System', detail: 'Individual workspaces, daily priorities, tasks, KPIs and AI Academy training for every team member.', href: '/team-portal.html', label: 'Open Team OS' },
+];
+
 const originalWorkspaces = [
   { title: 'Music Studios', detail: 'Recording Booth, Producer Lab, Listening Lounge, Collab Room, Mix & Master Suite and Planet Radio.', href: '/music.html#studios' },
   { title: "Win’s Office", detail: 'The original artist, music and culture workspace.', href: '/win-office.html' },
@@ -29,6 +42,16 @@ export default function HomePage() {
   return (
     <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-14 px-5 py-8 sm:px-8 sm:py-12">
       <Mars3DHero />
+
+      <section className="max-w-4xl space-y-5" aria-label="Red Planet introduction">
+        <p className="font-mono text-xs font-black uppercase tracking-[0.2em] text-marsRed">Music · AI · Artists · Culture · Technology</p>
+        <h1 className="text-4xl font-black uppercase leading-[1.05] tracking-tight sm:text-6xl">Music. Media.<br />Intelligence.<br /><span className="text-marsRed">Built for what’s next.</span></h1>
+        <p className="max-w-3xl text-base leading-7 text-neutral-300">Red Planet is developing an integrated platform for original AI-created music, independent artists, media, creative technology and collaboration. Discover our work, explore new releases and connect with the Red Planet community.</p>
+        <div className="flex flex-wrap gap-3">
+          <Link href="/music" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold text-white hover:bg-marsRed/80">Explore Red Planet Music</Link>
+          <Link href="/tv" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white hover:bg-white/5">Watch Red Planet TV</Link>
+        </div>
+      </section>
 
       <section id="universe" className="space-y-7">
         <div className="max-w-3xl">
@@ -48,6 +71,40 @@ export default function HomePage() {
         </div>
       </section>
 
+
+      <section id="original-universe" className="space-y-7">
+        <div className="max-w-3xl">
+          <p className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-marsRed">The original Red Planet universe</p>
+          <h2 className="mt-3 text-3xl font-black uppercase tracking-tight sm:text-5xl">A connected platform for creative work.</h2>
+          <p className="mt-4 text-sm leading-7 text-neutral-300 sm:text-base">Red Planet brings together original music, independent artists, intelligent tools, editorial content and professional collaboration.</p>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {originalHomeCards.map((card) => (
+            <article key={card.number} className="flex min-h-56 flex-col rounded-2xl border border-white/10 bg-gradient-to-br from-[#211319] to-[#101116] p-6 transition hover:border-marsRed/50">
+              <span className="font-mono text-xs font-black tracking-widest text-marsRed">{card.number}</span>
+              <h3 className="mt-4 text-xl font-black uppercase">{card.title}</h3>
+              <p className="mt-3 flex-1 text-sm leading-6 text-neutral-400">{card.detail}</p>
+              <Link href={card.href} className="mt-5 inline-flex w-fit items-center gap-2 text-sm font-bold text-neonCyan hover:underline">{card.label} <span aria-hidden="true">→</span></Link>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="rounded-3xl border border-[#6b2736] bg-[radial-gradient(ellipse_at_90%_0%,#5b1424,transparent_55%),#151015] p-7 sm:p-10">
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-marsRed">For artists & labels</p>
+        <h2 className="mt-3 text-3xl font-black uppercase sm:text-5xl">A platform for artists and labels.</h2>
+        <p className="mt-4 max-w-3xl text-sm leading-7 text-neutral-300">Independent artists, producers and labels can explore the submission pathway for release review. Creator accounts, paid release packages and transparent reporting remain subject to rights checks, quality approval and the completion of connected services.</p>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/music.html#submit" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold text-white hover:bg-marsRed/80">Submit your music</Link>
+          <Link href="/collaborations.html" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white hover:bg-white/5">Become a collaborator</Link>
+        </div>
+      </section>
+
+      <section className="max-w-4xl space-y-3">
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-marsRed">Honest build status</p>
+        <h2 className="text-3xl font-black uppercase sm:text-4xl">Designed for the next level. Built in phases.</h2>
+        <p className="text-sm leading-7 text-neutral-300 sm:text-base">The public website can explain and showcase the Red Planet experience now. Secure logins, persistent music uploads, AI engine connections, social publishing, email integrations, payment processing and live news feeds require backend services and authorized provider connections. A preview is not represented as a working live service.</p>
+      </section>
 
       <section id="original-workspaces" className="space-y-7">
         <div className="max-w-3xl">
