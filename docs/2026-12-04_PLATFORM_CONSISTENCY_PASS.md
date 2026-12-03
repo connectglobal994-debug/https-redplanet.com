@@ -78,3 +78,20 @@ No Supabase SQL was run and no live migration was applied during this pass. No p
 ### Latest build verification
 - Vercel deployment for commit `1b68365cc5bd8a338c45b16e4ae294b89326bfd3` reached READY. The production build compiled successfully, TypeScript completed, and 35 static pages were generated.
 - A newer deployment is running for Academy/reviewer changes; its final result must be checked before those changes are called build-verified.
+
+
+## Follow-on implementation pass — Academy and AI controls
+
+The integration branch now also contains:
+
+- Academy authenticated API at `app/api/academy/route.ts` for course creation, module and lesson creation, publishing, cohort creation, self-enrollment, and learner progress.
+- Learner and manager workspace at `/academy/learn`, linked from the Academy landing page.
+- Academy visibility hardening migration `202612040003_academy_visibility_hardening.sql`: learners cannot read lessons from unpublished courses; open cohorts are discoverable.
+- Enrollment API compatibility migration `202612040004_academy_enrollment_api_fix.sql`: the server-verified service-role path is distinguished from direct self-enrollment.
+- AI Studio per-user atomic minute/day quotas migration `202612040005_ai_studio_usage_quotas.sql`, enforced in `app/api/chat/route.ts`. Current limits are 12 requests per minute and 150 per day per account. The API fails closed if quota enforcement is unavailable.
+- Academy migration sequence now includes the original learning foundation plus the two hardening migrations.
+
+Verification boundary:
+- The latest Vercel preview build is being checked after these changes. An earlier build exposed two TypeScript strict-null errors in Academy ordering; those have been corrected.
+- These migrations have not been applied to Supabase. The database project and real reviewer/learner test accounts are not accessible through the current connected tools, so database execution, RLS behavior, reviewer role behavior and live AI quota behavior remain unverified.
+- No production deployment, production DNS, or production database change has been made.
