@@ -190,7 +190,7 @@ using (owner_user_id = (select auth.uid()) or exists (
 ) or public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
 
 create policy "studio_owner_create" on public.studios for insert to authenticated
-with check (owner_user_id = (select auth.uid()));
+with check (owner_user_id = (select auth.uid()) and status = 'pending');
 
 create policy "studio_owner_update" on public.studios for update to authenticated
 using (owner_user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator','platform_owner']))

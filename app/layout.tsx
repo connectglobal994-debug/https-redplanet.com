@@ -14,15 +14,16 @@ import MusicPlayer from '@/components/MusicPlayer';
 import '@/app/globals.css';
 
 export const metadata: Metadata = {
-  title: 'Red Planet // Multi-Planetary Syndicate & Cinematic Music Empire',
-  description: 'Engineered by Deblaq & Win. Preparing humanity for Mars through cinematic music, autonomous trading systems, and multi-country streaming distribution.',
-  keywords: ['Red Planet', 'Deblaq', 'Win', 'Mars Colonization', 'Music Syndicate', 'Expert Sniper Pro', 'Independent Artists', 'Cinematic UI'],
-  authors: [{ name: 'Deblaq & Win', url: 'https://redplanetcodes@gmail.com' }],
+  title: 'Red Planet — Music, Media & Technology',
+  description: 'Red Planet brings together original music, artists, media, creative technology, collaboration and community in one connected platform.',
+  keywords: ['Red Planet', 'music', 'media', 'independent artists', 'artist collaboration', 'creative technology', 'Red Planet TV', 'AI Academy'],
+  authors: [{ name: 'Red Planet', url: 'https://www.redplanet.com' }],
+  icons: { icon: '/red-planet-mark.svg', shortcut: '/red-planet-mark.svg', apple: '/red-planet-mark.svg' },
   openGraph: {
-    title: 'Red Planet // Multi-Planetary Syndicate',
-    description: 'The autonomous digital empire and music house preparing humanity for Mars.',
-    url: 'https://redplanet.com',
-    siteName: 'Red Planet Syndicate',
+    title: 'Red Planet — Music, Media & Technology',
+    description: 'Original music, artists, media, creative technology and collaboration.',
+    url: 'https://www.redplanet.com',
+    siteName: 'Red Planet',
     type: 'website',
   },
 };

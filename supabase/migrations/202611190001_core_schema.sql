@@ -148,36 +148,51 @@ alter table public.memberships enable row level security;
 alter table public.payment_records enable row level security;
 alter table public.audit_events enable row level security;
 
+drop policy if exists "profiles_select_self_or_admin" on public.profiles;
+
 create policy "profiles_select_self_or_admin" on public.profiles
 for select to authenticated
 using (id = (select auth.uid()) or public.has_redplanet_role(array['administrator','moderator']));
 
+drop policy if exists "profiles_insert_self" on public.profiles;
+
 create policy "profiles_insert_self" on public.profiles
 for insert to authenticated
 with check (id = (select auth.uid()));
+
+drop policy if exists "profiles_update_self_or_admin" on public.profiles;
 
 create policy "profiles_update_self_or_admin" on public.profiles
 for update to authenticated
 using (id = (select auth.uid()) or public.has_redplanet_role(array['administrator']))
 with check (id = (select auth.uid()) or public.has_redplanet_role(array['administrator']));
 
+drop policy if exists "roles_read_self_or_admin" on public.user_roles;
+
 create policy "roles_read_self_or_admin" on public.user_roles
 for select to authenticated
 using (user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator']));
 
 -- No client insert/update/delete policy for roles: privileged role grants must be server-admin controlled.
+drop policy if exists "artist_profile_read_owner_or_staff" on public.artist_profiles;
 create policy "artist_profile_read_owner_or_staff" on public.artist_profiles
 for select to authenticated
 using (owner_user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator','moderator','editor']));
+
+drop policy if exists "artist_profile_create_owner" on public.artist_profiles;
 
 create policy "artist_profile_create_owner" on public.artist_profiles
 for insert to authenticated
 with check (owner_user_id = (select auth.uid()));
 
+drop policy if exists "artist_profile_update_owner_or_staff" on public.artist_profiles;
+
 create policy "artist_profile_update_owner_or_staff" on public.artist_profiles
 for update to authenticated
 using (owner_user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator','moderator']))
 with check (owner_user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator','moderator']));
+
+drop policy if exists "submission_read_owner_or_staff" on public.music_submissions;
 
 create policy "submission_read_owner_or_staff" on public.music_submissions
 for select to authenticated
@@ -187,6 +202,8 @@ using (
   or public.has_redplanet_role(array['administrator','moderator','editor'])
 );
 
+drop policy if exists "submission_create_owner_draft" on public.music_submissions;
+
 create policy "submission_create_owner_draft" on public.music_submissions
 for insert to authenticated
 with check (
@@ -194,6 +211,8 @@ with check (
   and exists (select 1 from public.artist_profiles ap
               where ap.id = artist_profile_id and ap.owner_user_id = (select auth.uid()))
 );
+
+drop policy if exists "submission_update_owner_draft" on public.music_submissions;
 
 create policy "submission_update_owner_draft" on public.music_submissions
 for update to authenticated
@@ -208,30 +227,44 @@ with check (
               where ap.id = artist_profile_id and ap.owner_user_id = (select auth.uid()))
 );
 
+drop policy if exists "submission_staff_review" on public.music_submissions;
+
 create policy "submission_staff_review" on public.music_submissions
 for update to authenticated
 using (public.has_redplanet_role(array['administrator','moderator','editor']))
 with check (public.has_redplanet_role(array['administrator','moderator','editor']));
 
+drop policy if exists "published_releases_public_read" on public.releases;
+
 create policy "published_releases_public_read" on public.releases
 for select to anon, authenticated
 using (published = true);
+
+drop policy if exists "release_staff_read_all" on public.releases;
 
 create policy "release_staff_read_all" on public.releases
 for select to authenticated
 using (public.has_redplanet_role(array['administrator','moderator','editor']));
 
+drop policy if exists "published_tracks_public_read" on public.tracks;
+
 create policy "published_tracks_public_read" on public.tracks
 for select to anon, authenticated
 using (exists (select 1 from public.releases r where r.id = release_id and r.published = true));
+
+drop policy if exists "track_staff_read_all" on public.tracks;
 
 create policy "track_staff_read_all" on public.tracks
 for select to authenticated
 using (public.has_redplanet_role(array['administrator','moderator','editor']));
 
+drop policy if exists "membership_read_owner_or_finance" on public.memberships;
+
 create policy "membership_read_owner_or_finance" on public.memberships
 for select to authenticated
 using (user_id = (select auth.uid()) or public.has_redplanet_role(array['administrator','finance_operator']));
+
+drop policy if exists "payment_read_owner_or_finance" on public.payment_records;
 
 create policy "payment_read_owner_or_finance" on public.payment_records
 for select to authenticated

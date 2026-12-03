@@ -11,6 +11,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 
 /* ---------------------------------------------------------
@@ -36,6 +37,18 @@ const BUSINESS_LINKS = [
 const INFO_LINKS = [
   { href: '/about', label: 'About & Lore', icon: 'ti-planet' },
 ];
+
+const ORIGINAL_WORKSPACES = [
+  { href: '/music.html#studios', label: 'Music Studios', icon: 'ti-microphone' },
+  { href: '/win-office.html', label: "Win’s Office", icon: 'ti-user' },
+  { href: '/deblaq-office.html', label: "Deblaq’s Office", icon: 'ti-terminal' },
+  { href: '/team-portal.html', label: 'Team OS', icon: 'ti-users' },
+  { href: '/people.html', label: 'People & KPIs', icon: 'ti-chart-bar' },
+  { href: '/payments.html', label: 'Plans & Billing', icon: 'ti-credit-card' },
+  { href: '/trading.html', label: 'Original Trading Workspace', icon: 'ti-chart-dots' },
+  { href: '/account.html', label: 'Member Account', icon: 'ti-id-badge' },
+];
+
 
 /* ---------------------------------------------------------
    Official Syndicate Channel Roster
@@ -70,6 +83,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [channelsOpen, setChannelsOpen] = useState(true);
+  if (pathname === '/') return null;
 
   const NavGroup = ({
     title,
@@ -107,16 +121,13 @@ export default function Sidebar() {
     <div className="flex flex-col h-full font-mono">
       {/* Brand Header */}
       <Link href="/" className="flex items-center gap-3 px-2 mb-8 group">
-        <div className="relative flex-shrink-0">
-          <span className="absolute inset-0 rounded-full bg-marsRed animate-ping opacity-75" />
-          <span className="relative block h-3.5 w-3.5 rounded-full bg-marsRed" />
-        </div>
+        <Image src="/red-planet-mark.svg" alt="" width={42} height={42} priority className="shrink-0" />
         <div className="flex flex-col min-w-0">
           <span className="text-sm font-black tracking-widest uppercase text-white group-hover:text-marsRed transition-colors truncate font-sans">
             Red Planet
           </span>
           <span className="text-[10px] text-neutral-400 tracking-wider truncate">
-            Deblaq &amp; Win Syndicate
+            Music · Media · Technology
           </span>
         </div>
       </Link>
@@ -146,6 +157,7 @@ export default function Sidebar() {
       <NavGroup title="Explore" links={MAIN_LINKS} />
       <NavGroup title="Business & Telemetry" links={BUSINESS_LINKS} />
       <NavGroup title="Intel & Lore" links={INFO_LINKS} />
+      <NavGroup title="Original Workspaces" links={ORIGINAL_WORKSPACES} />
 
       {/* Syndicate Channels — Collapsible Roster */}
       <div className="mb-6 px-1">
@@ -226,7 +238,7 @@ export default function Sidebar() {
       {/* ============ Mobile Top Bar + Drawer ============ */}
       <div className="xl:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-3.5 glass-panel-strong border-b border-white/10 shadow-lg">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="block h-3 w-3 rounded-full bg-marsRed animate-pulse" />
+          <Image src="/red-planet-mark.svg" alt="" width={30} height={30} />
           <span className="text-sm font-black tracking-widest uppercase text-white font-sans">Red Planet</span>
         </Link>
         <button
