@@ -32,6 +32,7 @@ set search_path = ''
 as $$
 declare
   v_application public.rp_job_applications;
+  v_previous_status text;
   v_allowed boolean;
 begin
   select exists (
@@ -65,6 +66,8 @@ begin
     raise exception 'An offer cannot be overwritten by this workflow' using errcode = '55000';
   end if;
 
+  v_previous_status := v_application.status;
+
   update public.rp_job_applications
   set status = p_new_status, updated_at = now()
   where id = p_application_id
@@ -74,8 +77,8 @@ begin
     (application_id, actor_user_id, previous_status, new_status, review_note)
   values
     (p_application_id, p_actor_user_id,
-     (select status from public.rp_job_applications where id = p_application_id),
-     p_new_status, nullif(left(coalesce(p_review_note,''),2000),''));
+     v_previous_status, p_new_status,
+     nullif(left(coalesce(p_review_note,''),2000),''));
 
   return v_application;
 end;
