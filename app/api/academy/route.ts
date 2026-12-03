@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
     const [modules, enrollments, cohorts] = await Promise.all([
       ids.length ? supabaseAdmin<Record<string, unknown>[]>(`rp_academy_modules?course_id=in.(${ids.join(',')})&select=id,course_id,title,description,sort_order&order=sort_order.asc`) : Promise.resolve([]),
       supabaseAdmin<Record<string, unknown>[]>(`rp_academy_enrollments?user_id=eq.${actor.userId}&select=id,cohort_id,status,enrolled_at`),
+      supabaseAdmin<Record<string, unknown>[]>(`rp_academy_cohorts?select=id,name,course_id,capacity,status,starts_at,ends_at&status=in.(open,active,planned)&order=starts_at.asc`),
     ]);
     const moduleIds = modules.map((module) => String(module.id));
     const lessons = moduleIds.length ? await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_lessons?module_id=in.(${moduleIds.join(',')})&select=id,module_id,title,lesson_type,content,resource_url,sort_order,estimated_minutes,published&order=sort_order.asc`) : [];
@@ -39,6 +40,7 @@ export async function GET(request: NextRequest) {
         })),
       })),
       enrollments,
+      cohorts: actor.manager ? cohorts : cohorts.filter((cohort) => cohort.status === 'open'),
       permissions: { canManage: actor.manager },
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
@@ -78,7 +80,9 @@ export async function POST(request: NextRequest) {
       }
       if (typeof body.moduleId !== 'string' || !UUID.test(body.moduleId)) return NextResponse.json({ error: 'Select a valid module.' }, { status: 400 });
       const lessonType = ['reading','video','exercise','resource','live_session'].includes(String(body.lessonType)) ? body.lessonType : 'reading';
-      const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_lessons?module_id=eq.${body.moduleId}&select=sort_order&order=sort_order.desc&limit=1`);\n      const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;\n      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lessons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ module_id: body.moduleId, title, lesson_type: lessonType, content: typeof body.content === 'string' ? body.content.slice(0,30000) : '', resource_url: typeof body.resourceUrl === 'string' ? body.resourceUrl.slice(0,1000) : null, estimated_minutes: Number.isInteger(body.estimatedMinutes) ? Math.min(600,Math.max(1,Number(body.estimatedMinutes))) : 10, sort_order: sortOrder, published: body.published === true }) });
+      const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_lessons?module_id=eq.${body.moduleId}&select=sort_order&order=sort_order.desc&limit=1`);
+      const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;
+      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lessons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ module_id: body.moduleId, title, lesson_type: lessonType, content: typeof body.content === 'string' ? body.content.slice(0,30000) : '', resource_url: typeof body.resourceUrl === 'string' ? body.resourceUrl.slice(0,1000) : null, estimated_minutes: Number.isInteger(body.estimatedMinutes) ? Math.min(600,Math.max(1,Number(body.estimatedMinutes))) : 10, sort_order: sortOrder, published: body.published === true }) });
       return NextResponse.json({ lesson: rows[0] }, { status: 201 });
     }
     if (action === 'create_cohort') {
