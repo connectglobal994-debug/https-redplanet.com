@@ -15,7 +15,7 @@ export default function AcademyPage() {
       <h1 className="mt-3 max-w-4xl text-4xl font-black uppercase sm:text-6xl">Train the people. Improve the intelligence.</h1>
       <p className="mt-5 max-w-3xl text-sm leading-7 text-neutral-300">A structured learning and knowledge workspace. Managers publish approved training resources; team members follow learning paths, record progress and ask the AI Teacher questions grounded in approved materials.</p>
       <div className="mt-7 flex flex-wrap gap-3">
-        <a href="/team-portal.html" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold text-white">Open Team OS & AI Teacher ↗</a>
+        <Link href="/academy/learn" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold text-white">Open Learning Workspace ↗</Link>\n        <a href="/team-portal.html" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Open Team OS & AI Teacher ↗</a>
         <Link href="/ai" className="rounded-xl border border-white/20 px-5 py-3 text-sm font-bold text-white">Open Neural AI</Link>
       </div>
       <p className="mt-4 text-xs text-neutral-400">The original Supabase-backed Team OS and AI Teacher source have been restored. Live use still depends on applying migrations and deploying the Edge Function to the verified Supabase project.</p>
