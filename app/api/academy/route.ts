@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
       if (action === 'create_module') {
         if (typeof body.courseId !== 'string' || !UUID.test(body.courseId)) return NextResponse.json({ error: 'Select a valid course.' }, { status: 400 });
         const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_modules?course_id=eq.${body.courseId}&select=sort_order&order=sort_order.desc&limit=1`);
-        const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;
+        const sortOrder = (previous[0]?.sort_order ?? -1) + 1;
         const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_modules', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ course_id: body.courseId, title, description: typeof body.description === 'string' ? body.description.slice(0,3000) : '', sort_order: sortOrder }) });
         return NextResponse.json({ module: rows[0] }, { status: 201 });
       }
