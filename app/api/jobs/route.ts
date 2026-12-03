@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
   const params = new URLSearchParams();
   params.set('select', 'id,title,company_name,description,category,employment_type,work_mode,location_text,country_code,salary_min,salary_max,salary_currency,salary_period,application_url,source_name,source_url,published_at,expires_at');
   params.set('status', 'eq.published');
-  params.set('and', '(or(expires_at.is.null,expires_at.gt.' + new Date().toISOString() + '))');
+  const filters = ['or(expires_at.is.null,expires_at.gt.' + new Date().toISOString() + ')'];
   params.set('order', 'published_at.desc.nullslast');
   params.set('limit', '60');
 
@@ -51,7 +51,8 @@ export async function GET(request: NextRequest) {
   const location = clean(request.nextUrl.searchParams.get('location'), 80).replace(/[%,()]/g, ' ');
   const mode = clean(request.nextUrl.searchParams.get('workMode'), 20);
   const type = clean(request.nextUrl.searchParams.get('employmentType'), 30);
-  if (q) params.set('or', '(title.ilike.*' + q + '*,company_name.ilike.*' + q + '*,description.ilike.*' + q + '*)');
+  if (q) filters.push('or(title.ilike.*' + q + '*,company_name.ilike.*' + q + '*,description.ilike.*' + q + '*)');
+  params.set('and', '(' + filters.join(',') + ')');
   if (location) params.set('location_text', 'ilike.*' + location + '*');
   if (WORK_MODES.has(mode)) params.set('work_mode', 'eq.' + mode);
   if (EMPLOYMENT_TYPES.has(type)) params.set('employment_type', 'eq.' + type);
