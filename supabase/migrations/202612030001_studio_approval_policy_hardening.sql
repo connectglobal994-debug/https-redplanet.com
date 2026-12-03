@@ -1,8 +1,9 @@
 -- RED PLANET studio approval workflow hardening.
 -- Owners may create and edit only their own pending studios.
 -- Platform administrators may update studios for moderation/approval.
--- This migration intentionally does not grant table privileges; access grants
--- must remain aligned with the application's server-side access architecture.
+-- RLS remains the row-level authorization boundary; no DELETE privilege is granted.
+
+GRANT SELECT, INSERT, UPDATE ON TABLE public.studios TO authenticated;
 
 ALTER POLICY studio_owner_create
 ON public.studios
