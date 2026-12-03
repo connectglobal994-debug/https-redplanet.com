@@ -1,3 +1,4 @@
+import Image from 'next/image';
 import Link from 'next/link';
 
 const portals = [
@@ -42,7 +43,7 @@ export default function HomePage() {
     <main className="w-full flex-1 bg-[#09070a] text-white">
       <style>{`
         .rp-home-nav{min-height:112px;background:#100c10;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:26px;padding:18px clamp(18px,5vw,68px);position:relative;z-index:20}
-        .rp-home-logo{color:#fff;font-weight:950;letter-spacing:.09em;white-space:nowrap;text-decoration:none;font-size:20px}
+        .rp-home-logo{display:inline-flex;align-items:center;gap:10px;color:#fff;font-weight:950;letter-spacing:.09em;white-space:nowrap;text-decoration:none;font-size:20px}
         .rp-home-links{display:flex;align-items:center;justify-content:space-between;gap:clamp(14px,2.1vw,34px);width:100%;overflow-x:auto;scrollbar-width:thin}
         .rp-home-links a{color:#d7d1d6;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap;transition:color .2s}
         .rp-home-links a:hover{color:#ff5265}
@@ -59,7 +60,7 @@ export default function HomePage() {
         @media(max-width:820px){.rp-home-nav{min-height:auto;align-items:flex-start;flex-direction:column;gap:14px;padding:18px 20px}.rp-home-links{justify-content:flex-start;padding-bottom:8px;gap:22px}.rp-home-hero{min-height:620px;padding:40px 22px 60px}.rp-home-title{font-size:clamp(42px,11vw,64px)}.rp-home-sub{font-size:16px}.rp-home-hero:after{width:75vw;right:-25%;top:20%}}
       `}</style>
       <header className="rp-home-nav">
-        <Link className="rp-home-logo" href="/"> <span className="text-[#ed1c35]">●</span> RED PLANET</Link>
+        <Link className="rp-home-logo" href="/"><Image src="/red-planet-mark.svg" alt="" width={36} height={36} priority /> <span>RED PLANET</span></Link>
         <nav className="rp-home-links" aria-label="Main navigation">
           <Link href="#universe">Explore</Link><Link href="/music.html">Music &amp; Studios</Link><Link href="/listen.html">Listen</Link><Link href="/ai">AI &amp; Offices</Link><Link href="/tv">TV &amp; News</Link><Link href="/collaborations.html">Collaborate</Link><Link href="/trading.html">Trading</Link><Link href="/payments.html">Plans</Link><Link href="/people.html">People &amp; KPIs</Link><Link href="/team-portal.html">Team OS</Link><Link href="/account.html">Account</Link>
         </nav>

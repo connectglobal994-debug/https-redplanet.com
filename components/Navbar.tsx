@@ -11,6 +11,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 
 /* ---------------------------------------------------------
@@ -120,16 +121,13 @@ export default function Sidebar() {
     <div className="flex flex-col h-full font-mono">
       {/* Brand Header */}
       <Link href="/" className="flex items-center gap-3 px-2 mb-8 group">
-        <div className="relative flex-shrink-0">
-          <span className="absolute inset-0 rounded-full bg-marsRed animate-ping opacity-75" />
-          <span className="relative block h-3.5 w-3.5 rounded-full bg-marsRed" />
-        </div>
+        <Image src="/red-planet-mark.svg" alt="" width={42} height={42} priority className="shrink-0" />
         <div className="flex flex-col min-w-0">
           <span className="text-sm font-black tracking-widest uppercase text-white group-hover:text-marsRed transition-colors truncate font-sans">
             Red Planet
           </span>
           <span className="text-[10px] text-neutral-400 tracking-wider truncate">
-            Deblaq &amp; Win Syndicate
+            Music · Media · Technology
           </span>
         </div>
       </Link>
@@ -240,7 +238,7 @@ export default function Sidebar() {
       {/* ============ Mobile Top Bar + Drawer ============ */}
       <div className="xl:hidden sticky top-0 z-50 flex items-center justify-between px-4 py-3.5 glass-panel-strong border-b border-white/10 shadow-lg">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="block h-3 w-3 rounded-full bg-marsRed animate-pulse" />
+          <Image src="/red-planet-mark.svg" alt="" width={30} height={30} />
           <span className="text-sm font-black tracking-widest uppercase text-white font-sans">Red Planet</span>
         </Link>
         <button

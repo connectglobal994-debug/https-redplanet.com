@@ -8,6 +8,7 @@
 // and encrypted orbital relay telemetry notices.
 
 import Link from 'next/link';
+import Image from 'next/image';
 
 const SYNDICATE_FOOTER_CHANNELS = [
   { name: 'African Motivation', handle: '@_african_motivation', href: 'https://www.instagram.com/_african_motivation/', featured: true },
@@ -33,9 +34,9 @@ export default function Footer() {
           {/* Col 1: Brand & Founders */}
           <div className="space-y-4 md:col-span-1">
             <div className="flex items-center gap-2.5">
-              <span className="h-3 w-3 rounded-full bg-marsRed animate-pulse" />
+              <Image src="/red-planet-mark.svg" alt="" width={32} height={32} />
               <span className="text-sm font-black tracking-widest uppercase text-white font-sans">
-                Red Planet Syndicate
+                Red Planet
               </span>
             </div>
             <p className="text-xs text-neutral-400 leading-relaxed">
