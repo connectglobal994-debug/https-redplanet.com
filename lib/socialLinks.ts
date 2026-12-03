@@ -1,11 +1,8 @@
 // lib/socialLinks.ts
 //
-// Enterprise-Grade Red Planet Social & External Platform Directory (Tesla / Apple / SpaceX Scale)
-// Founders: Deblaq & Win | Core Builder & Operations: Deblaq
-// Master directory of external channels. Features the flagship sovereign community African Motivation
-// (@_african_motivation, 123K+ followers) as the primary hub, verified YouTube creator channels,
-// sovereign Pillar Alliance network, direct executive communication channels (WhatsApp & Email),
-// and technical automation blueprints for cross-platform syndication.
+// Red Planet Social & External Platform Directory.
+// WIN is the flagship artist identity; Red Planet is the wider creative and business platform.
+// Founders: deblaq & WIN | Operations and technology: deblaq
 
 export type SocialLink = {
   platform: string;
@@ -20,13 +17,13 @@ export type SocialLink = {
 
 export const SOCIAL_LINKS: SocialLink[] = [
   {
-    platform: 'Instagram (African Motivation — Flagship Hub)',
-    url: 'https://www.instagram.com/_african_motivation/',
-    handle: '@_african_motivation',
+    platform: 'Instagram (WIN — Artist Profile)',
+    url: 'https://www.instagram.com/wwwinana/',
+    handle: '@wwwinana',
     category: 'social',
-    automationSyncActive: true,
+    automationSyncActive: false,
     featured: true,
-    description: 'Primary flagship community — African history, culture, motivation, and music. 123K+ followers.',
+    description: 'WIN’s artist Instagram profile. The supplied profile screenshot showed 141K followers; live counts may change. Official provider authorization is still required before automated publishing or inbox access.',
   },
   {
     platform: 'Instagram (Pillar Alliance)',
@@ -44,16 +41,16 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: true,
-    description: 'Primary YouTube network telemetry and autonomous operations broadcast.',
+    description: 'Primary YouTube network and operations channel.',
   },
   {
-    platform: 'YouTube (Win Syndicate — Music & Visuals)',
+    platform: 'YouTube (WIN — Music & Visuals)',
     url: 'https://youtube.com',
     handle: '@kidsoulwin',
     category: 'broadcast',
     automationSyncActive: false,
     featured: true,
-    description: 'Cinematic music rollouts, visual art, and somatic audio frequency streams.',
+    description: 'WIN music releases, artist visuals and creative work.',
   },
   {
     platform: 'YouTube (Produced By WestLif)',
@@ -62,7 +59,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Audio production and master beat engineering syndicate.',
+    description: 'Audio production and beat engineering channel.',
   },
   {
     platform: 'YouTube (Sam White)',
@@ -71,7 +68,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Media operations and strategic network coordination.',
+    description: 'Media operations and network coordination channel.',
   },
   {
     platform: 'YouTube (Deon Edwards)',
@@ -80,7 +77,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Network telemetry and inter-node communication relays.',
+    description: 'Network and communication channel.',
   },
   {
     platform: 'YouTube (Playing Outside Somewhere)',
@@ -89,7 +86,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Field broadcast and cultural expedition streams.',
+    description: 'Field broadcast and cultural content channel.',
   },
   {
     platform: 'YouTube (Canarazy Beats)',
@@ -98,7 +95,7 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Beat production and rhythm engineering node.',
+    description: 'Beat production and rhythm engineering channel.',
   },
   {
     platform: 'YouTube (GetLikeMessiah)',
@@ -107,51 +104,45 @@ export const SOCIAL_LINKS: SocialLink[] = [
     category: 'broadcast',
     automationSyncActive: false,
     featured: false,
-    description: 'Outreach channel and community growth syndicate.',
+    description: 'Outreach channel and community growth channel.',
   },
   {
     platform: 'Orbital Satellite Relay 08',
     url: null,
     handle: 'Node-08',
     category: 'satellite',
-    automationSyncActive: true,
+    automationSyncActive: false,
     featured: false,
-    description: 'Active Martian atmospheric telemetry and orbital news relay node.',
+    description: 'Red Planet satellite relay concept; no live telemetry connection is represented here.',
   },
   {
     platform: 'WhatsApp Direct',
     url: 'https://wa.me/254794190600',
     handle: '+254 794 190 600',
     category: 'direct_contact',
-    automationSyncActive: true,
+    automationSyncActive: false,
     featured: true,
-    description: 'Direct secure line to founders Deblaq & Win.',
+    description: 'Direct Red Planet contact channel.',
   },
   {
     platform: 'Email Uplink',
     url: 'mailto:redplanetcodes@gmail.com',
     handle: 'redplanetcodes@gmail.com',
     category: 'direct_contact',
-    automationSyncActive: true,
+    automationSyncActive: false,
     featured: true,
-    description: 'Partnerships, investor dossiers, label inquiries, and support.',
+    description: 'Partnerships, business inquiries and support.',
   },
   {
     platform: 'Syndicate Members',
     url: '/members',
     handle: 'Join list',
     category: 'direct_contact',
-    automationSyncActive: true,
+    automationSyncActive: false,
     featured: true,
-    description: 'Join the Red Planet member list for early lossless releases and drop updates.',
+    description: 'Join the Red Planet member list for updates and releases.',
   },
 ];
 
-// --- AUTOMATION BLUEPRINT & API INTEGRATION HUB ---
-// To execute cross-platform syndication across the Red Planet empire:
-// 1. API Integration Hub: Next.js secure API routes (e.g. /api/syndicate/push) interfacing with
-//    the Meta Graph API, X API v2, and YouTube Data API v3, with credentials stored securely in .env.local.
-// 2. Automated Release Announcements: When a master track or video is deployed via /admin/upload,
-//    trigger an asynchronous worker job to broadcast across connected syndicate channels.
-// 3. Satellite Telemetry Feed: Integrate live simulated or actual Node 08 atmospheric data into
-//    the 3D Mars WebGL hero and RedPlanet.tv interface.
+// Automated syndication must use official provider APIs, scoped OAuth permissions,
+// and server-side credentials. A directory entry does not mean an account is connected.
