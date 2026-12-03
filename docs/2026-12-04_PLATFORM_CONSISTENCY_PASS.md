@@ -58,3 +58,23 @@ File: `app/api/chat/route.ts`.
 ## Verification boundaries
 
 No Supabase SQL was run and no live migration was applied during this pass. No provider keys, OAuth grants, email delivery, social publishing, payments, broker execution, DNS or production aliases were changed. The fixes above are committed to the integration branch; the remaining items are explicitly open rather than being represented as completed.
+
+
+## Additional implementation committed on 4 December
+
+### Reviewer workflow source implementation
+- Added `rp_job_application_reviews` and the transactional `rp_review_job_application` database function.
+- Added a reviewer API that requires a signed-in Supabase user with one of `administrator`, `platform_owner`, or `jobs_reviewer`.
+- Added a private reviewer page at `/admin/career/applications`.
+- The database function validates reviewer role, locks the application row, validates workflow state, updates status and records previous/new status plus internal note in one transaction.
+- The reviewer migration must be applied to development before the queue can operate. The workflow has not been exercised against live applicant records.
+
+### Academy foundation source implementation
+- Added course, module, lesson, cohort, enrollment and lesson-progress tables with role-aware RLS.
+- Cohort capacity is configurable; the initial 12-seat cohort is a cohort value, not a platform-wide limit.
+- Added a transactional enrollment function that locks the cohort and enforces its configured capacity.
+- The migration is source code only until applied to the development database. Full course authoring, lesson delivery, assessments, certificates and progress dashboards still require UI/API implementation.
+
+### Latest build verification
+- Vercel deployment for commit `1b68365cc5bd8a338c45b16e4ae294b89326bfd3` reached READY. The production build compiled successfully, TypeScript completed, and 35 static pages were generated.
+- A newer deployment is running for Academy/reviewer changes; its final result must be checked before those changes are called build-verified.
