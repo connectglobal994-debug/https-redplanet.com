@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RED_PLANET_SYSTEM_PROMPT } from '@/lib/redPlanetKnowledge';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 
 // Enhanced Global System Prompt enforcing strict direct answers and universal intelligence
 const GLOBAL_INTELLIGENCE_PROMPT = `
@@ -92,6 +93,11 @@ export async function POST(req: NextRequest) {
   const requestBody = parsedBody as { messages?: unknown; allowExternalLLM?: unknown };
   if (requestBody.allowExternalLLM !== true) {
     return NextResponse.json({ error: 'Please accept the external AI processing notice before using the assistant.' }, { status: 403 });
+  }
+
+  const userId = await getAuthenticatedUserId(req);
+  if (!userId) {
+    return NextResponse.json({ error: 'Sign in to your Red Planet account before using AI Studio.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
   }
   const messagesInput = requestBody.messages;
   const rawMessages = Array.isArray(messagesInput) ? messagesInput : [];
