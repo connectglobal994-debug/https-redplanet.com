@@ -113,8 +113,8 @@ export async function POST(request: NextRequest) {
       if (typeof body.lessonId !== 'string' || !UUID.test(body.lessonId) || !['in_progress','completed'].includes(String(body.status))) return NextResponse.json({ error: 'Choose a valid lesson and progress status.' }, { status: 400 });
       const visible = await supabaseAdmin<Array<{ published: boolean; module: { course: { status: string } } | Array<{ course: { status: string } }> }>>(`rp_academy_lessons?id=eq.${body.lessonId}&select=published,module:rp_academy_modules(course:rp_academy_courses(status))`);
       const lesson = visible[0];
-      const module = Array.isArray(lesson?.module) ? lesson.module[0] : lesson?.module;
-      const course = module?.course;
+      const academyModule = Array.isArray(lesson?.module) ? lesson.module[0] : lesson?.module;
+      const course = academyModule?.course;
       if (!lesson || !lesson.published || course?.status !== 'published') return NextResponse.json({ error: 'This lesson is not available to learners.' }, { status: 404 });
       const status = body.status;
       const rows = await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_lesson_progress?on_conflict=lesson_id,user_id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ lesson_id: body.lessonId, user_id: actor.userId, status, completed_at: status === 'completed' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }) });
