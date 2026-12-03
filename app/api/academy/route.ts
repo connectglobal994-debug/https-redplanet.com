@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     const visibility = actor.manager ? '' : '&status=eq.published';
     const courses = await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_courses?select=id,code,title,description,level,status,created_at&order=created_at.desc${visibility}`);
     const ids = courses.map((course) => String(course.id));
-    const [modules, enrollments] = await Promise.all([
+    const [modules, enrollments, cohorts] = await Promise.all([
       ids.length ? supabaseAdmin<Record<string, unknown>[]>(`rp_academy_modules?course_id=in.(${ids.join(',')})&select=id,course_id,title,description,sort_order&order=sort_order.asc`) : Promise.resolve([]),
       supabaseAdmin<Record<string, unknown>[]>(`rp_academy_enrollments?user_id=eq.${actor.userId}&select=id,cohort_id,status,enrolled_at`),
     ]);
@@ -71,13 +71,24 @@ export async function POST(request: NextRequest) {
       if (title.length < 2 || title.length > 180) return NextResponse.json({ error: 'Enter a valid title.' }, { status: 400 });
       if (action === 'create_module') {
         if (typeof body.courseId !== 'string' || !UUID.test(body.courseId)) return NextResponse.json({ error: 'Select a valid course.' }, { status: 400 });
-        const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_modules', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ course_id: body.courseId, title, description: typeof body.description === 'string' ? body.description.slice(0,3000) : '', sort_order: Number.isInteger(body.sortOrder) ? body.sortOrder : 0 }) });
+        const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_modules?course_id=eq.${body.courseId}&select=sort_order&order=sort_order.desc&limit=1`);
+        const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;
+        const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_modules', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ course_id: body.courseId, title, description: typeof body.description === 'string' ? body.description.slice(0,3000) : '', sort_order: sortOrder }) });
         return NextResponse.json({ module: rows[0] }, { status: 201 });
       }
       if (typeof body.moduleId !== 'string' || !UUID.test(body.moduleId)) return NextResponse.json({ error: 'Select a valid module.' }, { status: 400 });
       const lessonType = ['reading','video','exercise','resource','live_session'].includes(String(body.lessonType)) ? body.lessonType : 'reading';
-      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lessons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ module_id: body.moduleId, title, lesson_type: lessonType, content: typeof body.content === 'string' ? body.content.slice(0,30000) : '', resource_url: typeof body.resourceUrl === 'string' ? body.resourceUrl.slice(0,1000) : null, estimated_minutes: Number.isInteger(body.estimatedMinutes) ? Math.min(600,Math.max(1,Number(body.estimatedMinutes))) : 10, sort_order: Number.isInteger(body.sortOrder) ? body.sortOrder : 0, published: body.published === true }) });
+      const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_lessons?module_id=eq.${body.moduleId}&select=sort_order&order=sort_order.desc&limit=1`);\n      const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;\n      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lessons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ module_id: body.moduleId, title, lesson_type: lessonType, content: typeof body.content === 'string' ? body.content.slice(0,30000) : '', resource_url: typeof body.resourceUrl === 'string' ? body.resourceUrl.slice(0,1000) : null, estimated_minutes: Number.isInteger(body.estimatedMinutes) ? Math.min(600,Math.max(1,Number(body.estimatedMinutes))) : 10, sort_order: sortOrder, published: body.published === true }) });
       return NextResponse.json({ lesson: rows[0] }, { status: 201 });
+    }
+    if (action === 'create_cohort') {
+      if (!actor.manager) return NextResponse.json({ error: 'Academy manager permission required.' }, { status: 403 });
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      const courseId = typeof body.courseId === 'string' && UUID.test(body.courseId) ? body.courseId : null;
+      const capacity = Number.isInteger(body.capacity) ? Math.min(500,Math.max(1,Number(body.capacity))) : 12;
+      if (name.length < 2 || name.length > 120) return NextResponse.json({ error: 'Enter a valid cohort name.' }, { status: 400 });
+      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_cohorts', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ name, course_id: courseId, capacity, status: 'open', created_by: actor.userId }) });
+      return NextResponse.json({ cohort: rows[0] }, { status: 201 });
     }
     if (action === 'publish_course') {
       if (!actor.manager || typeof body.courseId !== 'string' || !UUID.test(body.courseId)) return NextResponse.json({ error: 'Manager permission and a valid course are required.' }, { status: 403 });
