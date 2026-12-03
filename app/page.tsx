@@ -9,8 +9,8 @@ const portals = [
   { number: '05', title: 'Growth Studio', detail: 'Marketing services, content planning, social account connections and customer-care workflows.', href: '/growth', label: 'Explore growth' },
   { number: '06', title: 'Artists & Collaborations', detail: 'Connect artists, producers, labels, brands and creative partners.', href: '/collaborations.html', label: 'Collaborate' },
   { number: '07', title: 'AI Academy & Team OS', detail: 'Team learning, approved training resources, tasks and operating workflows.', href: '/academy', label: 'Open Academy' },
-  { number: '08', title: 'Research & Jobs', detail: 'Research projects, source-backed work, employer profiles and applications are being added to the shared backend.', href: '/platforms', label: 'Explore platform build' },
-  { number: '09', title: 'Membership & Account', detail: 'Account access, memberships and payment options as provider configuration is completed.', href: '/account.html', label: 'Open account' },
+  { number: '08', title: 'Research & Jobs', detail: 'Research projects, source-backed work, employer profiles and candidate applications.', href: '/platforms', label: 'Explore platform build' },
+  { number: '09', title: 'Membership & Account', detail: 'Secure account access, membership management and provider-verified billing.', href: '/account.html', label: 'Open account' },
 ];
 
 
@@ -21,8 +21,8 @@ const originalHomeCards = [
   { number: '03 / AI CREATION', title: 'Red Planet AI Studio', detail: 'AI music capabilities alongside learning, research, job discovery and responsible workflow automation.', href: '/ai', label: 'Explore AI Studio' },
   { number: '04 / BROADCAST', title: 'Red Planet TV', detail: 'Music releases, artist stories, announcements, collaborations, football, technology and world culture.', href: '/tv', label: 'Open TV & News' },
   { number: '05 / COMMUNITY', title: 'Artists & Collaborators', detail: 'A place for artists, producers, labels, creative teams, brands and technology partners to connect.', href: '/collaborations.html', label: 'Work with us' },
-  { number: '06 / MEMBERSHIP', title: 'Member Experience', detail: 'A unified account, creator workspace, submissions, memberships and billing as connected services are completed.', href: '/payments.html', label: 'View plans foundation' },
-  { number: '07 / TECHNOLOGY', title: 'Trading & Systems', detail: 'Explore the technology workstream. Customer accounts, secure integrations and live services require backend deployment.', href: '/trading.html', label: 'Explore systems' },
+  { number: '06 / MEMBERSHIP', title: 'Member Experience', detail: 'A unified account, creator workspace, submissions, memberships and billing with provider availability clearly shown.', href: '/payments.html', label: 'View plans foundation' },
+  { number: '07 / TECHNOLOGY', title: 'Trading & Systems', detail: 'Trading workspace and secure integration controls; broker connections are shown only after verification.', href: '/trading.html', label: 'Explore systems' },
   { number: 'PRESENTER OFFICES', title: 'Win & Deblaq', detail: 'Two dedicated workspaces: Win leads music and culture; deblaq leads systems and technology.', href: '/win-office.html', label: 'Visit the offices' },
   { number: 'PEOPLE / OPERATIONS', title: 'Team Operating System', detail: 'Individual workspaces, daily priorities, tasks, KPIs and AI Academy training for every team member.', href: '/team-portal.html', label: 'Open Team OS' },
 ];
@@ -123,16 +123,16 @@ export default function HomePage() {
       </section>
 
       <section className="max-w-4xl space-y-3">
-        <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-marsRed">Honest build status</p>
+        <p className="font-mono text-xs font-bold uppercase tracking-[0.2em] text-marsRed">Platform status</p>
         <h2 className="text-3xl font-black uppercase sm:text-4xl">Designed for the next level. Built in phases.</h2>
-        <p className="text-sm leading-7 text-neutral-300 sm:text-base">The public website can explain and showcase the Red Planet experience now. Secure logins, persistent music uploads, AI engine connections, social publishing, email integrations, payment processing and live news feeds require backend services and authorized provider connections. A preview is not represented as a working live service.</p>
+        <p className="text-sm leading-7 text-neutral-300 sm:text-base">The shared backend and core database schema are deployed. Member accounts, jobs, research, AI Academy, music catalogue and upload foundations are in place. Social publishing, email delivery, additional AI chat providers, Flutterwave checkout and live broker execution still require their provider credentials and end-to-end verification. No service is shown as connected until it has been tested.</p>
       </section>
 
       <section id="original-workspaces" className="space-y-7">
         <div className="max-w-3xl">
           <p className="font-mono text-xs font-bold uppercase tracking-[0.24em] text-marsRed">Original Red Planet workspaces</p>
           <h2 className="mt-3 text-3xl font-black uppercase tracking-tight sm:text-5xl">The existing site stays part of the platform.</h2>
-          <p className="mt-4 text-sm leading-7 text-neutral-300 sm:text-base">The original music studios, offices, team tools, account pages and trading workspace are preserved on this same domain. Their features are being connected to the shared navigation and backend in stages; each one must be tested before its implementation is changed or retired.</p>
+          <p className="mt-4 text-sm leading-7 text-neutral-300 sm:text-base">The original music studios, offices, team tools, account pages and trading workspace are preserved within the unified platform. Each feature remains labeled according to its verified readiness, and no existing workspace is retired without a tested replacement.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {originalWorkspaces.map((workspace) => (
