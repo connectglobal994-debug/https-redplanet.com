@@ -63,3 +63,37 @@ This is a branch-level comparison, not proof that every old feature is missing. 
 - [ ] Feature-to-route/API/database mapping.
 - [ ] Selective migration and tests.
 - [ ] Review and approval before deployment.
+
+
+## Production domain and entry-point findings (2026-12-04)
+
+Vercel project inspection found:
+- Project: `redplanet-preview` (Next.js), linked to this repository.
+- `redplanet.com` is verified and configured as a 308 redirect to `www.redplanet.com`.
+- `www.redplanet.com` is verified but has `gitBranch = nextjs-portal-migration`, which binds the custom domain to a branch deployment rather than leaving it on the normal production target.
+- The most recent deployment carrying the `www.redplanet.com` alias was a READY deployment with `target = null` (preview), commit `4fdc933142f76ed1eb461eb9a548c8e7a925868b`.
+- The prior production deployment is READY on `nextjs-portal-migration`, commit `daf055aa7544890f6aeac93548fb0f36c78713a7`, and carries the apex alias. The apex redirects onward to www.
+- This is a concrete domain-routing inconsistency: apex redirects to www, while www is pinned to a branch-specific deployment. The project/domain setup must be normalized so both public hostnames resolve to the intended tested production deployment.
+- Do not alter DNS records: Vercel reports both project domains verified. The correction is at Vercel project-domain/production alias configuration, not an assumed DNS failure.
+
+## Existing homepage and feature reconciliation
+
+- The current Next.js `app/page.tsx` already includes the original homepage's main content areas and cards, plus newer portal sections. It links to Music, Listen, Red Planet TV, AI, Collaborations, Team OS, People & KPIs, Trading, Accounts and original workspaces.
+- `app/tv/page.tsx` is present as the Red Planet TV route.
+- The original static `main:index.html` is a separate static implementation with navigation to music, listen, AI, TV/news, collaborations, trading, plans, people/KPIs, Team OS and account. The original static `main:home.html` redirects to `index.html`.
+- The `red-planet-upgrade` branch is a separate recruitment/system-architecture landing page, not the same homepage as `main:index.html`. Its `home.html` is a system-access page with recruitment form, and the form explicitly reports that it is not connected to a server.
+- The Next.js homepage is therefore the intended consolidation point; do not replace it with the older recruitment-only page. Preserve useful recruitment content as a connected application route rather than as the public homepage.
+- The original `main` homepage content is represented in the Next.js homepage's `originalHomeCards` and `originalWorkspaces`; verify route targets and page content before declaring each workspace complete.
+
+## WIN Instagram label correction
+
+The latest five commits from `nextjs-portal-migration` were merged into this integration branch through PR #16. This carries forward the WIN Instagram account label/link correction (`@wwwinana`, `https://www.instagram.com/wwwinana/`) in the social-links registry and changes the Social Connections UI display label from “African Motivation” to “WIN” for that same Instagram account. No provider OAuth connection or publishing permission is implied by a display-label correction.
+
+## Domain release gate
+
+Before production promotion:
+1. Complete the integration preview build.
+2. Test the homepage, TV route, Music route, Team OS, account routes, and all legacy workspace links.
+3. Confirm auth redirect and email confirmation flow with the real Supabase provider configuration.
+4. Normalize `www.redplanet.com` so it follows the project's production deployment, not a branch-specific preview.
+5. Promote only the fully tested deployment; verify both apex and www after alias assignment.
