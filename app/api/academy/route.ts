@@ -84,6 +84,11 @@ export async function POST(request: NextRequest) {
       const rows = await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_courses?id=eq.${body.courseId}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ status: body.published === true ? 'published' : 'draft', updated_at: new Date().toISOString() }) });
       return NextResponse.json({ course: rows[0] ?? null });
     }
+    if (action === 'publish_lesson') {
+      if (!actor.manager || typeof body.lessonId !== 'string' || !UUID.test(body.lessonId)) return NextResponse.json({ error: 'Manager permission and a valid lesson are required.' }, { status: 403 });
+      const rows = await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_lessons?id=eq.${body.lessonId}`, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ published: body.published === true }) });
+      return NextResponse.json({ lesson: rows[0] ?? null });
+    }
     if (action === 'enroll') {
       if (typeof body.cohortId !== 'string' || !UUID.test(body.cohortId)) return NextResponse.json({ error: 'Select a valid open cohort.' }, { status: 400 });
       const rows = await supabaseAdmin<Record<string, unknown>[]>('rpc/rp_academy_enroll', { method: 'POST', body: JSON.stringify({ p_cohort_id: body.cohortId, p_user_id: actor.userId }) });
@@ -91,8 +96,13 @@ export async function POST(request: NextRequest) {
     }
     if (action === 'progress') {
       if (typeof body.lessonId !== 'string' || !UUID.test(body.lessonId) || !['in_progress','completed'].includes(String(body.status))) return NextResponse.json({ error: 'Choose a valid lesson and progress status.' }, { status: 400 });
+      const visible = await supabaseAdmin<Array<{ published: boolean; module: { course: { status: string } } | Array<{ course: { status: string } }> }>>(`rp_academy_lessons?id=eq.${body.lessonId}&select=published,module:rp_academy_modules(course:rp_academy_courses(status))`);
+      const lesson = visible[0];
+      const module = Array.isArray(lesson?.module) ? lesson.module[0] : lesson?.module;
+      const course = module?.course;
+      if (!lesson || !lesson.published || course?.status !== 'published') return NextResponse.json({ error: 'This lesson is not available to learners.' }, { status: 404 });
       const status = body.status;
-      const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lesson_progress?on_conflict=lesson_id,user_id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ lesson_id: body.lessonId, user_id: actor.userId, status, completed_at: status === 'completed' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }) });
+      const rows = await supabaseAdmin<Record<string, unknown>[]>(`rp_academy_lesson_progress?on_conflict=lesson_id,user_id`, { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify({ lesson_id: body.lessonId, user_id: actor.userId, status, completed_at: status === 'completed' ? new Date().toISOString() : null, updated_at: new Date().toISOString() }) });
       return NextResponse.json({ progress: rows[0] ?? null });
     }
     return NextResponse.json({ error: 'Unsupported Academy action.' }, { status: 400 });
