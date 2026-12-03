@@ -97,3 +97,21 @@ Before production promotion:
 3. Confirm auth redirect and email confirmation flow with the real Supabase provider configuration.
 4. Normalize `www.redplanet.com` so it follows the project's production deployment, not a branch-specific preview.
 5. Promote only the fully tested deployment; verify both apex and www after alias assignment.
+
+
+## AI Academy, AI Teacher and talent intake audit (2026-12-04)
+
+A detailed source audit, proposed architecture, secure intake design and revised delivery roadmap are recorded in [RED PLANET AI, Academy, Talent Intake & Platform Roadmap](RED_PLANET_AI_ACADEMY_TALENT_ROADMAP.md).
+
+Key verified gaps:
+- AI Studio (`/ai`) and AI Teacher (Supabase Edge Function invoked by Team OS) are separate code paths and must remain separate products.
+- Academy (`/academy`) is currently a static overview, not a complete LMS.
+- AI Teacher source reads published `rp_training_materials`; deployment, secrets, migration state and runtime remain unverified.
+- Team OS migration includes basic materials and course progress, but not full course/module/lesson/quiz/assignment/certificate lifecycle tables.
+- AI Studio chat route checks external-AI consent but inspected code does not visibly enforce signed-in identity or per-user rate/usage limits. This is a release-blocking security review item.
+- Existing `/api/upload` is an administrator music-track upload endpoint, not an applicant code upload service. It must not be reused for applicant source archives.
+- `/api/jobs` exists, but inspected candidate application page/API paths were absent from this branch. Recover and reconcile the candidate feature branch and migrations before implementing the public application portal.
+- “12 planets” is treated as an initial 12-learner cohort target, configurable rather than a hard-coded maximum.
+- No applicant upload bucket, applicant review schema, or complete private application workflow has been verified on this branch.
+
+No database migrations, Supabase deployments, live AI provider configuration, applicant upload handling, or production settings were changed as part of this audit.
