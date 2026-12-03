@@ -296,7 +296,7 @@ create policy research_sources_member_read on public.research_sources for select
  using(public.can_access_research_project(project_id,(select auth.uid()))
   or public.has_redplanet_role(array['administrator','platform_owner','research_manager']));
 create policy research_sources_member_create on public.research_sources for insert to authenticated
- with check(added_by=(select auth.uid()) and public.can_access_research_project(project_id,(select auth.uid())));
+ with check(added_by=(select auth.uid()) and public.can_edit_research_project(project_id,(select auth.uid())));
 create policy research_sources_member_update on public.research_sources for update to authenticated
  using(public.can_edit_research_project(project_id,(select auth.uid())))
  with check(public.can_edit_research_project(project_id,(select auth.uid())));
@@ -304,7 +304,7 @@ create policy research_findings_member_read on public.research_findings for sele
  using(public.can_access_research_project(project_id,(select auth.uid()))
   or public.has_redplanet_role(array['administrator','platform_owner','research_manager']));
 create policy research_findings_member_create on public.research_findings for insert to authenticated
- with check(created_by=(select auth.uid()) and public.can_access_research_project(project_id,(select auth.uid())));
+ with check(created_by=(select auth.uid()) and public.can_edit_research_project(project_id,(select auth.uid())));
 create policy research_findings_member_update on public.research_findings for update to authenticated
  using(public.can_edit_research_project(project_id,(select auth.uid())))
  with check(public.can_edit_research_project(project_id,(select auth.uid())));
