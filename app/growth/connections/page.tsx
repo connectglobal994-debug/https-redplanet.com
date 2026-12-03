@@ -7,6 +7,8 @@ type Account = { id: string; platform: string; account_label: string; status: st
 type QueueItem = { id: string; caption: string; scheduled_at: string | null; status: string; created_at: string; last_error?: string | null; channel: { platform: string; account_label: string } | null };
 
 const statusLabel = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+const accountDisplayLabel = (platform: string, label: string) =>
+  platform.toLowerCase() === 'instagram' && label.trim().toLowerCase() === 'african motivation' ? 'WIN' : label;
 const field = 'mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white outline-none focus:border-neonCyan';
 
 export default function SocialConnectionsPage() {
@@ -102,7 +104,7 @@ export default function SocialConnectionsPage() {
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
         <h2 className="text-xl font-semibold">Connected accounts</h2>
         <div className="mt-4 space-y-3">
-          {accounts.map((account) => <article key={account.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 p-4"><div><p className="text-sm font-semibold">{account.account_label}</p><p className="mt-1 text-xs text-neutral-500">{statusLabel(account.platform)} · {account.scopes.length} approved scopes</p></div><span className="text-[10px] uppercase tracking-widest text-neutral-400">{statusLabel(account.status)}</span></article>)}
+          {accounts.map((account) => <article key={account.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 p-4"><div><p className="text-sm font-semibold">{accountDisplayLabel(account.platform, account.account_label)}</p><p className="mt-1 text-xs text-neutral-500">{statusLabel(account.platform)} · {account.scopes.length} approved scopes</p></div><span className="text-[10px] uppercase tracking-widest text-neutral-400">{statusLabel(account.status)}</span></article>)}
           {accounts.length === 0 && <p className="py-4 text-sm text-neutral-500">No social accounts are connected yet. Complete the provider developer setup and OAuth review before enabling account connections.</p>}
         </div>
       </section>
@@ -111,7 +113,7 @@ export default function SocialConnectionsPage() {
         <h2 className="text-xl font-semibold">Submit content for approval</h2>
         <p className="mt-2 text-xs leading-5 text-neutral-500">Only verified connected accounts can receive a content draft. Submitting does not publish it.</p>
         {connectedAccounts.length > 0 ? <form onSubmit={submit} className="mt-4 space-y-4">
-          <label className="block text-xs text-neutral-400">Destination account<select required value={channelId} onChange={(e) => setChannelId(e.target.value)} className={field}><option value="">Choose account</option>{connectedAccounts.map((account) => <option key={account.id} value={account.id}>{account.account_label} · {statusLabel(account.platform)}</option>)}</select></label>
+          <label className="block text-xs text-neutral-400">Destination account<select required value={channelId} onChange={(e) => setChannelId(e.target.value)} className={field}><option value="">Choose account</option>{connectedAccounts.map((account) => <option key={account.id} value={account.id}>{accountDisplayLabel(account.platform, account.account_label)} · {statusLabel(account.platform)}</option>)}</select></label>
           <label className="block text-xs text-neutral-400">Caption / message<textarea required maxLength={5000} rows={5} value={caption} onChange={(e) => setCaption(e.target.value)} className={field} placeholder="Write the approved message or caption…" /></label>
           <label className="block text-xs text-neutral-400">Requested publish time (optional)<input type="datetime-local" value={scheduledAt} onChange={(e) => setScheduledAt(e.target.value)} className={field} /></label>
           <button disabled={saving} className="rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">{saving ? 'Submitting…' : 'Submit for approval'}</button>
@@ -121,7 +123,7 @@ export default function SocialConnectionsPage() {
       <section className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 lg:col-span-2">
         <h2 className="text-xl font-semibold">Publishing approval queue</h2>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {queue.map((item) => <article key={item.id} className="rounded-xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><p className="text-sm font-semibold">{item.channel?.account_label || 'Social account'}</p><span className="text-[10px] uppercase tracking-widest text-neonCyan">{statusLabel(item.status)}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{item.caption}</p>{item.scheduled_at && <p className="mt-2 text-xs text-neutral-500">Requested: {new Date(item.scheduled_at).toLocaleString()}</p>}{item.last_error && <p className="mt-2 text-xs text-rose-300">{item.last_error}</p>}</article>)}
+          {queue.map((item) => <article key={item.id} className="rounded-xl border border-white/10 bg-black/20 p-4"><div className="flex items-start justify-between gap-3"><p className="text-sm font-semibold">{item.channel ? accountDisplayLabel(item.channel.platform, item.channel.account_label) : 'Social account'}</p><span className="text-[10px] uppercase tracking-widest text-neonCyan">{statusLabel(item.status)}</span></div><p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-neutral-300">{item.caption}</p>{item.scheduled_at && <p className="mt-2 text-xs text-neutral-500">Requested: {new Date(item.scheduled_at).toLocaleString()}</p>}{item.last_error && <p className="mt-2 text-xs text-rose-300">{item.last_error}</p>}</article>)}
           {queue.length === 0 && <p className="text-sm text-neutral-500">No content is waiting in your approval queue.</p>}
         </div>
       </section>
