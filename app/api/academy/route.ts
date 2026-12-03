@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
       if (typeof body.moduleId !== 'string' || !UUID.test(body.moduleId)) return NextResponse.json({ error: 'Select a valid module.' }, { status: 400 });
       const lessonType = ['reading','video','exercise','resource','live_session'].includes(String(body.lessonType)) ? body.lessonType : 'reading';
       const previous = await supabaseAdmin<{sort_order:number}[]>(`rp_academy_lessons?module_id=eq.${body.moduleId}&select=sort_order&order=sort_order.desc&limit=1`);
-      const sortOrder = previous.length ? previous[0].sort_order + 1 : 0;
+      const sortOrder = (previous[0]?.sort_order ?? -1) + 1;
       const rows = await supabaseAdmin<Record<string, unknown>[]>('rp_academy_lessons', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ module_id: body.moduleId, title, lesson_type: lessonType, content: typeof body.content === 'string' ? body.content.slice(0,30000) : '', resource_url: typeof body.resourceUrl === 'string' ? body.resourceUrl.slice(0,1000) : null, estimated_minutes: Number.isInteger(body.estimatedMinutes) ? Math.min(600,Math.max(1,Number(body.estimatedMinutes))) : 10, sort_order: sortOrder, published: body.published === true }) });
       return NextResponse.json({ lesson: rows[0] }, { status: 201 });
     }
