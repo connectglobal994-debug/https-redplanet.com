@@ -111,6 +111,23 @@ export async function POST(req: NextRequest) {
   }
 
   const trimmedMessages = messages.slice(-MAX_HISTORY).map((message) => ({ ...message, content: redactSensitiveText(message.content) }));
+  if (!hasSupabaseAdminConfig()) {
+    return NextResponse.json({ error: 'AI usage controls are unavailable. Please try again later.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  const requestChars = trimmedMessages.reduce((total, message) => total + message.content.length, 0);
+  try {
+    await supabaseAdmin('rpc/rp_ai_consume_quota', {
+      method: 'POST',
+      body: JSON.stringify({ p_user_id: userId, p_request_chars: requestChars }),
+    });
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : '';
+    if (detail.includes('quota exceeded')) {
+      return NextResponse.json({ error: 'You have reached the AI usage limit. Please wait before sending more requests.' }, { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '60' } });
+    }
+    console.error('AI quota check failed:', detail);
+    return NextResponse.json({ error: 'AI usage controls are unavailable. Please try again later.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
   const lastUserMessage = trimmedMessages[trimmedMessages.length - 1]?.content ?? '';
   const knowledgeContext = await retrieveApprovedKnowledge(lastUserMessage);
   const systemPrompt = GLOBAL_INTELLIGENCE_PROMPT + knowledgeContext;
