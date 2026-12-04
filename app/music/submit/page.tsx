@@ -109,8 +109,8 @@ export default function MusicSubmissionPage() {
     }).catch(() => undefined);
   }
 
-  async function saveSubmission(event: FormEvent<HTMLFormElement>, action: 'draft' | 'submit') {
-    event.preventDefault();
+  async function saveSubmission(event: FormEvent<HTMLFormElement> | undefined, action: 'draft' | 'submit') {
+    event?.preventDefault();
     if (!authenticated || loading) return;
     setError('');
     setStatus('');
@@ -268,10 +268,7 @@ export default function MusicSubmissionPage() {
               {status && <p role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-200">{status}</p>}
 
               <div className="flex flex-wrap gap-3">
-                <button type="button" disabled={loading} onClick={(event) => {
-                  const form = event.currentTarget.form;
-                  if (form) void saveSubmission({ ...({ preventDefault: () => undefined } as never), currentTarget: form } as React.FormEvent<HTMLFormElement>, 'draft');
-                }} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold disabled:opacity-50">
+                <button type="button" disabled={loading} onClick={() => void saveSubmission(undefined, 'draft')} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold disabled:opacity-50">
                   Save private draft
                 </button>
                 <button type="submit" disabled={loading || !rightsDeclaration} className="rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">
