@@ -6,8 +6,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const CORS_ALLOWED_ORIGINS = new Set([
-  'https://redplanet.tv',
-  'https://www.redplanet.tv',
   'https://redplanet.com',
   'https://www.redplanet.com',
 ]);
