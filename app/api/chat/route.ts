@@ -26,7 +26,7 @@ const ACCESS_COOKIE = 'rp_access_token';
 
 function getAccessToken(request: NextRequest): string | null {
   const authorization = request.headers.get('authorization');
-  return authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]
+  return authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
     ?? request.cookies.get(ACCESS_COOKIE)?.value
     ?? null;
 }
@@ -42,7 +42,7 @@ async function retrieveOfflineTraining(
   request: NextRequest,
   query: string,
 ): Promise<{ answer: string; sources: Array<{ title: string; course_code: string }> }> {
-  const url = process.env.SUPABASE_URL?.replace(/\\/$/, '');
+  const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const anonKey = process.env.SUPABASE_ANON_KEY;
   const accessToken = getAccessToken(request);
   if (!url || !anonKey || !accessToken) {
@@ -97,12 +97,12 @@ async function retrieveOfflineTraining(
   }
 
   const excerpts = ranked.map(({ resource }) =>
-    '## ' + resource.title + ' (' + resource.course_code + ')\\n' + resource.body.trim().slice(0, 3200)
+    '## ' + resource.title + ' (' + resource.course_code + ')\n' + resource.body.trim().slice(0, 3200)
   );
   return {
-    answer: 'Offline reference mode: I found approved Red Planet material related to your question. These are retrieved source excerpts, not a newly generated AI answer.\\n\\n'
-      + excerpts.join('\\n\\n---\\n\\n')
-      + '\\n\\nFor decisions, approvals or exceptions, confirm with your manager.',
+    answer: 'Offline reference mode: I found approved Red Planet material related to your question. These are retrieved source excerpts, not a newly generated AI answer.\n\n'
+      + excerpts.join('\n\n---\n\n')
+      + '\n\nFor decisions, approvals or exceptions, confirm with your manager.',
     sources,
   };
 }
