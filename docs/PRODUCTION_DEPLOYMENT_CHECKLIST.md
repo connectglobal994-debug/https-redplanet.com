@@ -164,6 +164,22 @@ on conflict (user_id, role) do nothing;
 
 Grant `tv_producer` only to an explicitly approved production account after the administrator account is verified.
 
+## Music catalogue and artist submission flow
+
+The production and development music schemas are provisioned. The current implementation uses:
+
+- `rp_public_music_catalogue`: a read-only, security-barrier view exposing only approved release metadata and public delivery paths for published releases.
+- `GET /api/tracks`: reads this public view and signs audio/cover delivery URLs from the private `rp-music-public` bucket using the public key plus the published-file storage RLS policy. No hardcoded example catalogue is returned.
+- `/music/submit`: authenticated artist submission form.
+- `POST /api/music/submissions/upload-url`: creates two-hour, one-time signed upload capabilities for the user's own folder in `rp-music-private`.
+- `POST /api/music/submissions`: verifies uploaded objects, creates/updates the signed-in user's artist profile, saves a private draft, or transitions it to `submitted` under the existing RLS policy.
+- `public/admin-music.html`: reviewer desk can publish the approved master and optional approved artwork to `rp-music-public`. Release/track rows are created and made public only after successful review/publication.
+- `app/tv/page.tsx` uses the same `/api/tracks` endpoint as Music. It no longer falls back to bundled demo tracks.
+
+Both Supabase projects have the music schema, the `artwork_delivery_path` column, the published artwork storage policy and the public catalogue view. As of this deployment, both music catalogues contain zero tracks/releases/submissions. The empty catalogue is deliberate until the first real artist master is submitted, reviewed and published.
+
+Music-generation jobs remain separate from upload/review. The `generate-music` Edge Function requires `MUSIC_PROVIDER_URL` and `MUSIC_PROVIDER_API_KEY` to be configured in the relevant Supabase project. No generated audio is claimed to exist before provider credentials, a real provider response and successful private audio ingestion have been tested.
+
 ## TV production setup
 
 - Private storage bucket `rp-tv-media` is created (50 MB per object, video/image MIME allowlist).
