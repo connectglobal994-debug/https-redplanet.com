@@ -59,7 +59,7 @@ async function syncServerSession(session) {
 }
 
 async function continueToWorkspace(session) {
-  if (profileView) return;
+  if (profileView) return syncServerSession(session);
   if (redirectPromise) return redirectPromise;
   redirectPromise = (async () => {
     try {
