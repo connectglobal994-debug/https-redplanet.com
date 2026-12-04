@@ -25,6 +25,8 @@ const MAIN_LINKS = [
   { href: '/growth', label: 'Growth Studio', icon: 'ti-trending-up' },
   { href: '/platforms', label: 'Platforms', icon: 'ti-apps' },
   { href: '/academy', label: 'AI Academy', icon: 'ti-school' },
+  { href: '/studio', label: 'Virtual Studio', icon: 'ti-user' },
+  { href: '/services', label: 'Business Services', icon: 'ti-briefcase' },
   { href: '/team-portal.html', label: 'Team OS', icon: 'ti-users' },
 ];
 
