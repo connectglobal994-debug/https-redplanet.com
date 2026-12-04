@@ -1,57 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { TRACKS, type Track } from '@/lib/tracks';
+import { getUploadedTracks } from '@/lib/trackStorage';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const CORS_ALLOWED_ORIGINS = new Set([
-  'https://redplanet.tv',
-  'https://www.redplanet.tv',
-  'https://redplanet.com',
-  'https://www.redplanet.com',
-]);
+const DELIVERY_BUCKET = 'rp-music-public';
+const MAX_LIMIT = 200;
+const CORS_ALLOWED_ORIGINS = new Set(['https://redplanet.com', 'https://www.redplanet.com']);
 
-function withPublicCors(request: NextRequest, response: NextResponse) {
+type CatalogueRow = {
+  track_id: string; release_id: string; track_title: string; track_number: number;
+  audio_delivery_path: string; artwork_delivery_path: string | null;
+  duration_seconds: number | null; explicit_content: boolean; release_slug: string;
+  release_title: string; release_type: 'single' | 'ep' | 'album';
+  release_date: string | null; published_at: string | null; artist_name: string;
+  genre: string | null; description: string | null;
+};
+
+type CatalogueEntry = {
+  id: string; title: string; artist: string; album: string; genre: string;
+  description: string; releaseDate: string; legacyTrack?: Track; row?: CatalogueRow;
+};
+
+function response(request: NextRequest, body: unknown, status = 200) {
+  const result = NextResponse.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
+  result.headers.set('Vary', 'Origin');
   const origin = request.headers.get('origin');
-  response.headers.set('Vary', 'Origin');
   if (origin && CORS_ALLOWED_ORIGINS.has(origin)) {
-    response.headers.set('Access-Control-Allow-Origin', origin);
-    response.headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
-    response.headers.set('Access-Control-Allow-Headers', 'apikey, authorization, content-type');
-    response.headers.set('Access-Control-Max-Age', '86400');
+    result.headers.set('Access-Control-Allow-Origin', origin);
+    result.headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    result.headers.set('Access-Control-Allow-Headers', 'apikey, authorization, content-type');
   }
-  return response;
-}
-
-function jsonResponse(request: NextRequest, body: unknown, init?: ResponseInit) {
-  return withPublicCors(request, NextResponse.json(body, init));
+  return result;
 }
 
 export async function OPTIONS(request: NextRequest) {
-  return withPublicCors(request, new NextResponse(null, { status: 204 }));
+  const result = new NextResponse(null, { status: 204 });
+  result.headers.set('Vary', 'Origin');
+  const origin = request.headers.get('origin');
+  if (origin && CORS_ALLOWED_ORIGINS.has(origin)) {
+    result.headers.set('Access-Control-Allow-Origin', origin);
+    result.headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    result.headers.set('Access-Control-Allow-Headers', 'apikey, authorization, content-type');
+    result.headers.set('Access-Control-Max-Age', '86400');
+  }
+  return result;
 }
-
-
-const DELIVERY_BUCKET = 'rp-music-public';
-const MAX_LIMIT = 200;
-
-type CatalogueRow = {
-  track_id: string;
-  release_id: string;
-  track_title: string;
-  track_number: number;
-  audio_delivery_path: string;
-  artwork_delivery_path: string | null;
-  duration_seconds: number | null;
-  explicit_content: boolean;
-  release_slug: string;
-  release_title: string;
-  release_type: 'single' | 'ep' | 'album';
-  release_date: string | null;
-  published_at: string | null;
-  artist_name: string;
-  genre: string | null;
-  description: string | null;
-};
 
 function safeStoragePath(value: string): string | null {
   if (!value || value.length > 1024 || value.startsWith('/')) return null;
@@ -60,41 +55,22 @@ function safeStoragePath(value: string): string | null {
   return parts.map(encodeURIComponent).join('/');
 }
 
-async function signPublishedObject(
-  baseUrl: string,
-  publishableKey: string,
-  objectPath: string,
-  expiresIn = 3600,
-): Promise<string | null> {
+function apiHeaders(key: string): HeadersInit {
+  return { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }) };
+}
+
+async function signPublishedObject(baseUrl: string, key: string, objectPath: string): Promise<string | null> {
   const safePath = safeStoragePath(objectPath);
   if (!safePath) return null;
-  const response = await fetch(
-    baseUrl + '/storage/v1/object/sign/' + DELIVERY_BUCKET + '/' + safePath,
-    {
-      method: 'POST',
-      headers: {
-        apikey: publishableKey,
-        Authorization: 'Bearer ' + publishableKey,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ expiresIn }),
-      cache: 'no-store',
-      signal: AbortSignal.timeout(10000),
-    },
-  );
-  if (!response.ok) {
-    console.warn('Published music signing failed:', response.status);
-    return null;
-  }
-  const body = await response.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
-  const signed = typeof body.signedURL === 'string'
-    ? body.signedURL
-    : typeof body.signedUrl === 'string'
-      ? body.signedUrl
-      : null;
+  const result = await fetch(baseUrl + '/storage/v1/object/sign/' + DELIVERY_BUCKET + '/' + safePath, {
+    method: 'POST', headers: { ...apiHeaders(key), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expiresIn: 3600 }), cache: 'no-store', signal: AbortSignal.timeout(10000),
+  });
+  if (!result.ok) return null;
+  const body = await result.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
+  const signed = typeof body.signedURL === 'string' ? body.signedURL : typeof body.signedUrl === 'string' ? body.signedUrl : null;
   if (!signed) return null;
-  try { return new URL(signed, baseUrl).toString(); }
-  catch { return null; }
+  try { return new URL(signed, baseUrl).toString(); } catch { return null; }
 }
 
 function durationLabel(seconds: number | null): string {
@@ -102,16 +78,15 @@ function durationLabel(seconds: number | null): string {
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 
-export async function GET(request: NextRequest) {
-  const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const publishableKey = process.env.SUPABASE_ANON_KEY;
-  if (!baseUrl || !publishableKey) {
-    return jsonResponse(request, 
-      { status: 'not_configured', tracks: [], message: 'Music catalogue configuration is not available.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
+function legacyEntries(tracks: Track[]): CatalogueEntry[] {
+  return tracks.map((track) => ({
+    id: track.id, title: track.title, artist: track.artist ?? 'Independent Artist',
+    album: track.album ?? '', genre: track.genre ?? 'Unspecified',
+    description: track.description ?? '', releaseDate: track.releaseDate ?? '', legacyTrack: track,
+  }));
+}
 
+export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 120);
   const artistFilter = (searchParams.get('artist') ?? '').trim().toLowerCase().slice(0, 120);
@@ -121,113 +96,82 @@ export async function GET(request: NextRequest) {
   const limit = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 50, 1), MAX_LIMIT);
   const offset = Math.max(Number.isFinite(parsedOffset) ? parsedOffset : 0, 0);
 
-  try {
-    const columns = [
-      'track_id','release_id','track_title','track_number','audio_delivery_path',
-      'artwork_delivery_path','duration_seconds','explicit_content','release_slug',
-      'release_title','release_type','release_date','published_at','artist_name','genre','description',
-    ].join(',');
-    const response = await fetch(
-      baseUrl + '/rest/v1/rp_public_music_catalogue?select=' + columns
+  const uploaded = await getUploadedTracks().catch((error) => {
+    console.warn('Blob music manifest unavailable; using verified bundled uploads:', error instanceof Error ? error.message : 'unknown error');
+    return [] as Track[];
+  });
+  const uploadedIds = new Set(uploaded.map((track) => track.id));
+  const legacy = [...TRACKS.filter((track) => !uploadedIds.has(track.id)), ...uploaded];
+
+  const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  let rows: CatalogueRow[] = [];
+  let supabaseAvailable = false;
+  if (baseUrl && publishableKey) {
+    try {
+      const columns = [
+        'track_id','release_id','track_title','track_number','audio_delivery_path',
+        'artwork_delivery_path','duration_seconds','explicit_content','release_slug',
+        'release_title','release_type','release_date','published_at','artist_name','genre','description',
+      ].join(',');
+      const res = await fetch(baseUrl + '/rest/v1/rp_public_music_catalogue?select=' + columns
         + '&order=published_at.desc.nullslast&limit=500',
-      {
-        headers: { apikey: publishableKey, Authorization: 'Bearer ' + publishableKey },
-        cache: 'no-store',
-        signal: AbortSignal.timeout(10000),
-      },
-    );
-    if (!response.ok) {
-      console.error('Published music catalogue view returned:', response.status);
-      return jsonResponse(request, 
-        { status: 'unavailable', tracks: [], message: 'The published music catalogue is temporarily unavailable.' },
-        { status: 503, headers: { 'Cache-Control': 'no-store' } },
-      );
+        { headers: apiHeaders(publishableKey), cache: 'no-store', signal: AbortSignal.timeout(10000) });
+      if (res.ok) { rows = await res.json() as CatalogueRow[]; supabaseAvailable = true; }
+      else console.warn('Supabase published music catalogue returned:', res.status);
+    } catch (error) {
+      console.warn('Supabase published music catalogue unavailable:', error instanceof Error ? error.message : 'unknown error');
     }
-
-    const rows = await response.json() as CatalogueRow[];
-    if (!rows.length) {
-      return jsonResponse(request, {
-        status: 'catalog_empty',
-        totalTracks: 0,
-        returned: 0,
-        limit,
-        offset,
-        tracks: [],
-        storage: 'supabase',
-        message: 'No music releases have been published yet. Approved Red Planet releases will appear here and in RedPlanet.TV.',
-        timestamp: new Date().toISOString(),
-      }, { headers: { 'Cache-Control': 'private, no-store' } });
-    }
-
-    let filteredRows = rows;
-    if (query) {
-      filteredRows = filteredRows.filter((row) =>
-        row.track_title.toLowerCase().includes(query)
-        || row.artist_name.toLowerCase().includes(query)
-        || row.release_title.toLowerCase().includes(query)
-        || (row.genre ?? '').toLowerCase().includes(query)
-        || (row.description ?? '').toLowerCase().includes(query),
-      );
-    }
-    if (artistFilter) {
-      filteredRows = filteredRows.filter((row) => row.artist_name.toLowerCase() === artistFilter);
-    }
-
-    filteredRows.sort((a, b) => {
-      if (sort === 'artist') return a.artist_name.localeCompare(b.artist_name) || a.track_title.localeCompare(b.track_title);
-      if (sort === 'title') return a.track_title.localeCompare(b.track_title);
-      return String(b.release_date ?? b.published_at ?? '').localeCompare(String(a.release_date ?? a.published_at ?? ''))
-        || a.track_title.localeCompare(b.track_title);
-    });
-
-    const total = filteredRows.length;
-    // Only sign URLs for the requested page, not the entire release catalogue.
-    const pageRows = filteredRows.slice(offset, offset + limit);
-    const signed = await Promise.all(pageRows.map(async (row) => {
-      const [audioUrl, artworkUrl] = await Promise.all([
-        signPublishedObject(baseUrl, publishableKey, row.audio_delivery_path),
-        row.artwork_delivery_path
-          ? signPublishedObject(baseUrl, publishableKey, row.artwork_delivery_path)
-          : Promise.resolve(null),
-      ]);
-      if (!audioUrl) return null;
-      return {
-        id: row.track_id,
-        title: row.track_title,
-        duration: durationLabel(row.duration_seconds),
-        description: row.description ?? '',
-        audioUrl,
-        coverUrl: artworkUrl ?? undefined,
-        artist: row.artist_name || 'Red Planet Artist',
-        album: row.release_title,
-        genre: row.genre ?? 'Unspecified',
-        releaseDate: row.release_date ?? row.published_at ?? undefined,
-        featured: false,
-        streamingStandard: 'Red Planet published delivery',
-        mediaType: 'audio' as const,
-        explicitContent: row.explicit_content,
-        trackNumber: row.track_number,
-        releaseSlug: row.release_slug,
-        releaseType: row.release_type,
-      };
-    }));
-    const page = signed.filter((track): track is NonNullable<typeof track> => Boolean(track));
-
-    return jsonResponse(request, {
-      status: 'success',
-      totalTracks: total,
-      returned: page.length,
-      limit,
-      offset,
-      tracks: page,
-      storage: 'supabase',
-      timestamp: new Date().toISOString(),
-    }, { headers: { 'Cache-Control': 'private, no-store' } });
-  } catch (error) {
-    console.error('Published music catalogue retrieval failed:', error instanceof Error ? error.message : 'unknown error');
-    return jsonResponse(request, 
-      { status: 'unavailable', tracks: [], message: 'The published music catalogue is temporarily unavailable.' },
-      { status: 503, headers: { 'Cache-Control': 'no-store' } },
-    );
   }
+
+  // Keep existing Blob/repository releases visible while the Supabase catalogue is empty.
+  // Supabase-published entries take precedence where the same track ID exists.
+  const entries = new Map<string, CatalogueEntry>();
+  for (const entry of legacyEntries(legacy)) entries.set(entry.id, entry);
+  for (const row of rows) entries.set(row.track_id, {
+    id: row.track_id, title: row.track_title, artist: row.artist_name || 'Red Planet Artist',
+    album: row.release_title, genre: row.genre ?? 'Unspecified', description: row.description ?? '',
+    releaseDate: row.release_date ?? row.published_at ?? '', row,
+  });
+
+  let filtered = [...entries.values()];
+  if (query) filtered = filtered.filter((item) => item.title.toLowerCase().includes(query)
+    || item.artist.toLowerCase().includes(query) || item.album.toLowerCase().includes(query)
+    || item.genre.toLowerCase().includes(query) || item.description.toLowerCase().includes(query));
+  if (artistFilter) filtered = filtered.filter((item) => item.artist.toLowerCase() === artistFilter);
+  filtered.sort((a, b) => {
+    if (sort === 'artist') return a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
+    if (sort === 'title') return a.title.localeCompare(b.title);
+    return b.releaseDate.localeCompare(a.releaseDate) || a.title.localeCompare(b.title);
+  });
+
+  const total = filtered.length;
+  const pageEntries = filtered.slice(offset, offset + limit);
+  const tracks = (await Promise.all(pageEntries.map(async (entry) => {
+    if (entry.legacyTrack) return entry.legacyTrack;
+    if (!baseUrl || !publishableKey || !entry.row) return null;
+    const [audioUrl, coverUrl] = await Promise.all([
+      signPublishedObject(baseUrl, publishableKey, entry.row.audio_delivery_path),
+      entry.row.artwork_delivery_path
+        ? signPublishedObject(baseUrl, publishableKey, entry.row.artwork_delivery_path)
+        : Promise.resolve(null),
+    ]);
+    if (!audioUrl) return null;
+    return {
+      id: entry.row.track_id, title: entry.row.track_title, duration: durationLabel(entry.row.duration_seconds),
+      description: entry.row.description ?? '', audioUrl, coverUrl: coverUrl ?? undefined,
+      artist: entry.row.artist_name || 'Red Planet Artist', album: entry.row.release_title,
+      genre: entry.row.genre ?? 'Unspecified', releaseDate: entry.row.release_date ?? entry.row.published_at ?? undefined,
+      featured: false, streamingStandard: 'Red Planet published delivery', mediaType: 'audio' as const,
+      explicitContent: entry.row.explicit_content, trackNumber: entry.row.track_number,
+      releaseSlug: entry.row.release_slug, releaseType: entry.row.release_type,
+    };
+  }))).filter((track): track is NonNullable<typeof track> => Boolean(track));
+
+  const storage = rows.length && legacy.length ? 'mixed' : rows.length ? 'supabase' : uploaded.length ? 'cloud' : 'bundle';
+  return response(request, {
+    status: 'success', totalTracks: total, returned: tracks.length, limit, offset, tracks, storage,
+    message: tracks.length ? undefined : 'No playable releases are published yet.',
+    timestamp: new Date().toISOString(),
+  });
 }
