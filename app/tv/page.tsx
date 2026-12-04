@@ -12,79 +12,65 @@ import Link from 'next/link';
 import { Track, TRACKS as SEED_TRACKS } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
 
+interface BroadcastProgram {
+  id: string;
+  title: string;
+  description: string | null;
+  programType: string;
+  publishedAt: string | null;
+  scheduledAt: string | null;
+  mediaUrl: string | null;
+  posterUrl: string | null;
+}
+
 interface BroadcastChannel {
   id: string;
   title: string;
   subtitle: string;
-  frequency: string;
-  viewers: string;
-  category: 'SYNDICATE' | 'MARS' | 'MUSIC' | 'LIVE';
-  videoUrl?: string;
+  description: string | null;
+  category: string;
+  channelType: 'on_demand' | 'scheduled' | 'live';
+  videoUrl: string | null;
+  posterUrl: string | null;
+  currentProgram: BroadcastProgram | null;
+  programs: BroadcastProgram[];
 }
 
-const BROADCAST_CHANNELS: BroadcastChannel[] = [
-  {
-    id: 'ch-01',
-    title: 'Red Planet 1 // Orbital Core Broadcast',
-    subtitle: 'Primary telemetry feed, live music video rollouts, and syndicate news.',
-    frequency: 'CH 01 // 98.4 MHz',
-    viewers: '4,280 Watching',
-    category: 'SYNDICATE',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4'
-  },
-  {
-    id: 'ch-02',
-    title: 'Win Cinematic Studio // Live Visualizer',
-    subtitle: 'Somatic frequency explorations, pretty on top & wrong underneath.',
-    frequency: 'CH 02 // 104.2 MHz',
-    viewers: '2,910 Watching',
-    category: 'MUSIC',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/Sintel.mp4'
-  },
-  {
-    id: 'ch-03',
-    title: 'Mars Colony Sol 08 // Atmospheric Relay',
-    subtitle: 'Live simulated atmospheric telemetry and subterranean hydroponics feed.',
-    frequency: 'CH 03 // 88.9 MHz',
-    viewers: '1,840 Watching',
-    category: 'MARS',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'
-  },
-  {
-    id: 'ch-04',
-    title: 'Expert Sniper Pro // Financial & Trading Rhythm',
-    subtitle: 'Algorithmic MT5 bot execution visualizer and high-frequency trap beats.',
-    frequency: 'CH 04 // 101.1 MHz',
-    viewers: '3,450 Watching',
-    category: 'LIVE',
-    videoUrl: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4'
-  }
-];
+interface TVArticle {
+  id: string;
+  title: string;
+  slug: string;
+  category: string;
+  summary: string;
+  source: string | null;
+  sourceUrl: string | null;
+  publishedAt: string | null;
+}
+
+const DEFAULT_CHANNEL: BroadcastChannel = {
+  id: 'no-channel',
+  title: 'No published channel available',
+  subtitle: 'The TV catalogue is connected. A producer must publish a channel to start broadcasting.',
+  description: null,
+  category: 'general',
+  channelType: 'on_demand',
+  videoUrl: null,
+  posterUrl: null,
+  currentProgram: null,
+  programs: [],
+};
 
 export default function RedPlanetTVPage() {
   const { currentTrack, isPlaying, playTrack, setPlaylist } = usePlayer();
   const [tracks, setTracks] = useState<Track[]>(SEED_TRACKS);
   const [mounted, setMounted] = useState(false);
   
-  const defaultChannel = BROADCAST_CHANNELS[0] ?? {
-    id: 'ch-01',
-    title: 'Red Planet 1 // Orbital Core Broadcast',
-    subtitle: 'Primary telemetry feed.',
-    frequency: 'CH 01',
-    viewers: '1,000 Watching',
-    category: 'SYNDICATE' as const,
-  };
-
-  const [activeChannel, setActiveChannel] = useState<BroadcastChannel>(defaultChannel);
-  const [isAutoRotating, setIsAutoRotating] = useState(true);
-  const [signalLocked, setSignalLocked] = useState(true);
+  const [channels, setChannels] = useState<BroadcastChannel[]>([]);
+  const [articles, setArticles] = useState<TVArticle[]>([]);
+  const [tvStatus, setTVStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
+  const [activeChannel, setActiveChannel] = useState<BroadcastChannel>(DEFAULT_CHANNEL);
   const [showLyricsModal, setShowLyricsModal] = useState(false);
-  const [chatMessages, setChatMessages] = useState([
-    { user: 'Deblaq', text: 'Node-08 telemetry lock confirmed. Welcome to RedPlanet.tv.' },
-    { user: 'Win', text: 'Soundtrack streaming in lossless FLAC across 180+ countries!' },
-    { user: 'Elias_Vorn', text: 'Quantum routing speed nominal at 99.9% efficiency.' }
-  ]);
-  const [newMessage, setNewMessage] = useState('');
+  const chatMessages: { user: string; text: string }[] = [];
 
   useEffect(() => {
     setMounted(true);
@@ -97,14 +83,24 @@ export default function RedPlanetTVPage() {
         }
       })
       .catch(() => {});
-  }, [setPlaylist]);
 
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newMessage.trim()) return;
-    setChatMessages((prev) => [...prev, { user: 'Visitor', text: newMessage.trim() }]);
-    setNewMessage('');
-  };
+    fetch('/api/tv', { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'TV catalogue is unavailable.');
+        const publishedChannels = Array.isArray(data.channels) ? data.channels as BroadcastChannel[] : [];
+        setChannels(publishedChannels);
+        setArticles(Array.isArray(data.articles) ? data.articles as TVArticle[] : []);
+        setActiveChannel(publishedChannels[0] ?? DEFAULT_CHANNEL);
+        setTVStatus('ready');
+      })
+      .catch(() => {
+        setChannels([]);
+        setArticles([]);
+        setActiveChannel(DEFAULT_CHANNEL);
+        setTVStatus('unavailable');
+      });
+  }, [setPlaylist]);
 
   if (!mounted) {
     return <main className="flex-1 bg-deepSpace min-h-screen" />;
@@ -167,10 +163,10 @@ export default function RedPlanetTVPage() {
               <div className="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none">
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-neonCyan flex items-center gap-2">
                   <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-                  {activeChannel.frequency}
+                  {activeChannel.channelType.replace('_', ' ').toUpperCase()}
                 </div>
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-white">
-                  👥 {activeChannel.viewers}
+                  {activeChannel.category.toUpperCase()}
                 </div>
               </div>
 
@@ -180,21 +176,23 @@ export default function RedPlanetTVPage() {
                   <div className="text-xs font-bold text-white uppercase font-sans">{activeChannel.title}</div>
                   <div className="text-[10px] text-neutral-400">{activeChannel.subtitle}</div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSignalLocked(!signalLocked)}
-                  className={`px-3 py-1.5 rounded-xl text-[10px] uppercase font-bold transition-all ${
-                    signalLocked ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40' : 'bg-marsRed/20 text-marsRed border border-marsRed/40'
-                  }`}
-                >
-                  {signalLocked ? 'Signal Locked [SECURE]' : 'Signal Unlocked'}
-                </button>
+                <div className="px-3 py-1.5 rounded-xl text-[10px] uppercase font-bold border border-white/15 text-neutral-300">
+                  {activeChannel.videoUrl ? 'Media source ready' : 'No media source'}
+                </div>
               </div>
             </div>
 
             {/* Channel Selector Tray */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {BROADCAST_CHANNELS.map((channel) => {
+              {channels.length === 0 ? (
+                <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-dashed border-white/15 p-6 text-center text-xs text-neutral-400">
+                  {tvStatus === 'loading'
+                    ? 'Connecting to the Red Planet TV catalogue…'
+                    : tvStatus === 'unavailable'
+                      ? 'TV catalogue unavailable. The server connection needs attention.'
+                      : 'No published TV channels yet. A TV producer must publish a channel and programme.'}
+                </div>
+              ) : channels.map((channel) => {
                 const isActive = activeChannel.id === channel.id;
                 return (
                   <button
@@ -208,12 +206,12 @@ export default function RedPlanetTVPage() {
                     }`}
                   >
                     <div className="flex justify-between items-center text-[10px] uppercase">
-                      <span className="text-neonCyan font-bold">{channel.frequency}</span>
+                      <span className="text-neonCyan font-bold">{channel.channelType.replace('_', ' ').toUpperCase()}</span>
                       <span className="text-[9px] text-emerald-400 font-bold">{channel.category}</span>
                     </div>
                     <div>
                       <div className="text-xs font-bold text-white uppercase truncate font-sans">{channel.title}</div>
-                      <div className="text-[10px] text-neutral-300 truncate mt-0.5">{channel.viewers}</div>
+                      <div className="text-[10px] text-neutral-300 truncate mt-0.5">{channel.currentProgram?.title ?? 'No published programme'}</div>
                     </div>
                   </button>
                 );
@@ -226,9 +224,9 @@ export default function RedPlanetTVPage() {
             <div className="space-y-3 pb-3 border-b border-white/10">
               <div className="flex justify-between items-center">
                 <span className="text-xs uppercase font-bold text-marsRed">💬 Syndicate Broadcast Chat</span>
-                <span className="text-[10px] text-emerald-400 flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  Live Uplink
+                <span className="text-[10px] text-amber-300 flex items-center gap-1">
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
+                  Chat not connected
                 </span>
               </div>
               <p className="text-[10px] text-neutral-400">Encrypted transmission channel for syndicate members, founders, and visitors.</p>
@@ -236,36 +234,49 @@ export default function RedPlanetTVPage() {
 
             {/* Chat Messages Log */}
             <div className="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
-              {chatMessages.map((msg, i) => (
+              {chatMessages.length === 0 ? (
+                <p className="text-xs text-neutral-400 leading-relaxed">
+                  Audience chat has no live backend connection yet. Messages are not being sent or stored here.
+                </p>
+              ) : chatMessages.map((msg, i) => (
                 <div key={i} className="text-xs space-y-0.5">
                   <div className="flex justify-between items-center">
                     <span className="font-bold text-neonCyan">{msg.user}</span>
-                    <span className="text-[9px] text-neutral-500 font-mono">Just now</span>
                   </div>
                   <p className="text-neutral-300 text-[11px] leading-relaxed">{msg.text}</p>
                 </div>
               ))}
             </div>
 
-            {/* Chat Input */}
-            <form onSubmit={handleSendMessage} className="pt-3 border-t border-white/10 flex gap-2">
-              <input
-                type="text"
-                placeholder="Broadcast to syndicate..."
-                value={newMessage}
-                onChange={(e) => setNewMessage(e.target.value)}
-                className="flex-1 bg-deepSpace border border-white/20 rounded-xl px-3 py-2 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-marsRed"
-              />
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl bg-marsRed text-white text-xs uppercase font-bold hover:bg-marsRed/80 transition-all shadow-mars"
-              >
-                Send
-              </button>
-            </form>
+            <div className="pt-3 border-t border-white/10 text-[10px] text-neutral-500">
+              Moderated community chat will appear here when its backend and moderation controls are deployed.
+            </div>
           </div>
 
         </div>
+
+        <section className="space-y-4 pt-6 border-t border-white/10">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-black uppercase tracking-wider text-white font-sans">Latest TV Stories</h3>
+            <span className="text-[10px] uppercase text-neutral-500">Published editorial</span>
+          </div>
+          {articles.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {articles.map((article) => (
+                <article key={article.id} className="glass-panel rounded-2xl border border-white/10 p-4">
+                  <div className="text-[10px] uppercase tracking-wide text-neonCyan">{article.category.replace('_', ' ')}</div>
+                  <h4 className="mt-2 text-sm font-bold text-white">{article.title}</h4>
+                  <p className="mt-2 text-xs leading-relaxed text-neutral-400">{article.summary}</p>
+                  {article.source ? <p className="mt-3 text-[10px] text-neutral-500">Source: {article.source}</p> : null}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-neutral-400">
+              {tvStatus === 'unavailable' ? 'Editorial feed is unavailable.' : 'No published TV stories yet.'}
+            </p>
+          )}
+        </section>
 
         {/* Featured Music Video Grid */}
         <div className="space-y-4 pt-6 border-t border-white/10">
