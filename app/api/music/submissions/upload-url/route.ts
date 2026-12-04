@@ -30,8 +30,10 @@ function jsonError(message: string, status: number) {
 
 function getAccessToken(request: NextRequest) {
   const authorization = request.headers.get('authorization');
-  const match = authorization ? /^Bearer\\s+(.+)$/i.exec(authorization) : null;
-  return match?.[1] ?? request.cookies.get('rp_access_token')?.value ?? null;
+  const bearer = authorization && authorization.slice(0, 7).toLowerCase() === 'bearer '
+    ? authorization.slice(7).trim()
+    : null;
+  return bearer || request.cookies.get('rp_access_token')?.value || null;
 }
 
 function safePath(path: string) {
