@@ -194,6 +194,10 @@ export default function RNNBroadcastHeader() {
         <div className="relative isolate min-h-[300px] overflow-hidden border border-white/15 bg-[#08090e] shadow-[0_28px_90px_rgba(0,0,0,0.42)] sm:min-h-[390px] lg:min-h-[470px]">
           <MarsBroadcastCanvas />
           <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.05)_0%,rgba(0,0,0,0.04)_32%,rgba(0,0,0,0.48)_100%),linear-gradient(0deg,rgba(0,0,0,0.72)_0%,transparent_60%)]" />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 opacity-[0.16] [background-image:repeating-linear-gradient(to_bottom,rgba(255,255,255,0.07)_0px,rgba(255,255,255,0.07)_1px,transparent_1px,transparent_4px)]"
+          />
           <div className="absolute right-4 top-4 border border-white/20 bg-black/60 px-4 py-3 text-right font-mono text-[9px] uppercase tracking-[0.22em] text-neutral-300 sm:right-6 sm:top-6">
             <div className="text-white">Earth relay</div>
             <div className="mt-1 text-[#d7b885]">{earthRelayTime || 'Synchronising UTC'}</div>
