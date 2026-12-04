@@ -187,6 +187,22 @@ Both Supabase projects have the music schema, the `artwork_delivery_path` column
 
 Music-generation jobs remain separate from upload/review. The `generate-music` Edge Function requires `MUSIC_PROVIDER_URL` and `MUSIC_PROVIDER_API_KEY` to be configured in the relevant Supabase project. No generated audio is claimed to exist before provider credentials, a real provider response and successful private audio ingestion have been tested.
 
+## Older public repository audit
+
+The older full portal source is the public repository [redplanetsystem/redplanet.com](https://github.com/redplanetsystem/redplanet.com). Its README describes the Red Planet TV and Music broadcasting hub, including live/on-demand broadcast, original video, music streaming and automated news. The README's clone instructions still reference the earlier owner/name `redplanetsite001/redplanet.com`; GitHub currently resolves that repository to `redplanetsystem/redplanet.com`.
+
+Relevant legacy source files:
+- `app/tv/page.tsx`: first full RedPlanet.tv page, with satellite channel selector, auto/manual channel rotation, video theatre, news/weather ticker, and anchor chat.
+- `app/tv/LiveTV.tsx`: CRT-style live signals / telemetry monitor used in the portal home dashboard.
+- `components/Mars3DHero.tsx`: 3D Mars hero with orbital relay telemetry.
+- `components/Navbar.tsx`, `components/Footer.tsx`, `context/PlayerContext.tsx`, `components/MusicPlayer.tsx`, `app/music/page.tsx`: the legacy navigation, shared player and Music section.
+
+Important audit finding: the original TV page contains three bundled channel definitions with sample MP4 URLs, a hardcoded ticker and a simulated welcome/chat flow; it does not contain the RNN design from the supplied screenshot. The repository tree has no `public/` image/video asset directory. Treat it as the legacy functional/design reference, not as the source of the exact newer RNN hero composition. The current portal's backend-connected TV page preserves the channel/editorial concept but replaces sample data with published Supabase content and disables unimplemented chat.
+
+The separately connected public repo [connectglobal994-debug/red-planet-main](https://github.com/connectglobal994-debug/red-planet-main) was created on 2026-03-26. Its contents are an earlier recruitment/application site (`red_planet_final_website.html`, `red_planet_real_form.html`, `style.css`); its historical `CNAME` file contained `www.redplanetmedia.com`. It is not the RNN TV website.
+
+The exact RNN screenshot strings/layout (News / Channels / Schedule / About, “THE SIGNAL FROM MARS”, “RNN”, “PEOPLE / PLACES / PROGRESS”) were not found in either accessible legacy repository. `openredplanet.com` / `openredplant.com` also do not resolve to a connected GitHub repository or a domain in the connected Vercel team. The Vercel team currently exposes the `redplanet-preview` project and the verified `redplanet.com` domain only; `redplanet.tv` is not registered in that Vercel team. Therefore the external RNN site's exact front-end source/hosting remains a separate integration item.
+
 ## Original Red Planet TV lineage and current RNN site
 ### RNN cross-origin API contract
 
