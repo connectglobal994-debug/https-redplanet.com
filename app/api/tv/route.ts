@@ -278,7 +278,8 @@ export async function GET(request: NextRequest) {
     const publicArticles = [...tvFeed, ...newsFeed]
       .sort((a, b) => Date.parse(b.publishedAt ?? '') - Date.parse(a.publishedAt ?? ''))
       .filter((article) => {
-        const key = (article.sourceUrl || article.title).trim().toLowerCase().replace(/\/$/, '');
+        const rawKey = (article.sourceUrl || article.title).trim().toLowerCase();
+        const key = rawKey.endsWith('/') ? rawKey.slice(0, -1) : rawKey;
         if (seenArticles.has(key)) return false;
         seenArticles.add(key);
         return true;
