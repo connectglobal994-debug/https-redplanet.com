@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
@@ -32,6 +32,9 @@ interface BroadcastChannel {
   category: string;
   channelType: 'on_demand' | 'scheduled' | 'live';
   videoUrl: string | null;
+  playbackType?: 'hls' | 'file';
+  liveStatus?: string;
+  liveTestMode?: boolean | null;
   posterUrl: string | null;
   currentProgram: BroadcastProgram | null;
   programs: BroadcastProgram[];
@@ -47,6 +50,101 @@ interface TVArticle {
   sourceUrl: string | null;
   publishedAt: string | null;
 }
+
+type HlsInstance = {
+  loadSource(source: string): void;
+  attachMedia(media: HTMLVideoElement): void;
+  destroy(): void;
+};
+
+type HlsConstructor = {
+  new(): HlsInstance;
+  isSupported(): boolean;
+};
+
+declare global {
+  interface Window {
+    Hls?: HlsConstructor;
+  }
+}
+
+function LiveVideoPlayer({ url, poster }: { url: string; poster: string | null }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const [playerError, setPlayerError] = useState('');
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !url) return;
+
+    let hls: HlsInstance | null = null;
+    let cancelled = false;
+    let script: HTMLScriptElement | null = null;
+    const isHls = /\.m3u8(?:$|\?)/i.test(url);
+
+    const startPlayback = () => {
+      if (cancelled || !videoRef.current) return;
+      if (isHls && window.Hls?.isSupported()) {
+        hls = new window.Hls();
+        hls.loadSource(url);
+        hls.attachMedia(videoRef.current);
+      } else {
+        videoRef.current.src = url;
+        videoRef.current.load();
+      }
+    };
+
+    setPlayerError('');
+    if (!isHls || video.canPlayType('application/vnd.apple.mpegurl')) {
+      startPlayback();
+    } else if (window.Hls) {
+      startPlayback();
+    } else {
+      script = document.querySelector('script[data-redplanet-hls]') as HTMLScriptElement | null;
+      if (!script) {
+        script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/hls.js@1.7.4/dist/hls.min.js';
+        script.async = true;
+        script.dataset.redplanetHls = 'true';
+        document.head.appendChild(script);
+      }
+      const currentScript = script;
+      const onLoad = () => startPlayback();
+      const onError = () => { if (!cancelled) setPlayerError('The live player could not load. Please refresh and try again.'); };
+      currentScript.addEventListener('load', onLoad, { once: true });
+      currentScript.addEventListener('error', onError, { once: true });
+      // The script might have finished loading between the initial check and listener registration.
+      if (window.Hls) startPlayback();
+    }
+
+    return () => {
+      cancelled = true;
+      hls?.destroy();
+      video.pause();
+      video.removeAttribute('src');
+      video.load();
+    };
+  }, [url]);
+
+  return (
+    <div className="relative h-full w-full bg-black">
+      <video
+        ref={videoRef}
+        poster={poster ?? undefined}
+        autoPlay
+        muted
+        playsInline
+        controls
+        className="h-full w-full object-contain"
+      />
+      {playerError ? (
+        <div role="status" className="absolute inset-x-4 bottom-4 rounded-xl border border-red-400/30 bg-black/85 p-3 text-xs text-red-100">
+          {playerError}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 
 const DEFAULT_CHANNEL: BroadcastChannel = {
   id: 'no-channel',
@@ -128,13 +226,9 @@ export default function RedPlanetTVPage() {
           <div className="lg:col-span-2 space-y-4">
             <div className="relative aspect-video rounded-3xl overflow-hidden bg-black border border-white/20 shadow-2xl group flex items-center justify-center">
               {activeChannel.videoUrl ? (
-                <video
-                  src={activeChannel.videoUrl}
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  className="w-full h-full object-cover"
+                <LiveVideoPlayer
+                  url={activeChannel.videoUrl}
+                  poster={activeChannel.posterUrl}
                 />
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-obsidian via-deepSpace to-marsRed/20 flex flex-col items-center justify-center space-y-3">
@@ -147,7 +241,7 @@ export default function RedPlanetTVPage() {
               <div className="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none">
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-neonCyan flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${activeChannel.videoUrl ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'}`} />
-                  {activeChannel.channelType.replace('_', ' ').toUpperCase()}
+                  {activeChannel.liveStatus === 'active' ? 'LIVE NOW' : activeChannel.channelType.replace('_', ' ').toUpperCase()}
                 </div>
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-white">
                   {activeChannel.category.toUpperCase()}
