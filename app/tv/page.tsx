@@ -11,6 +11,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
+import RNNBroadcastHeader from '@/components/tv/RNNBroadcastHeader';
 
 interface BroadcastProgram {
   id: string;
@@ -71,6 +72,10 @@ export default function RedPlanetTVPage() {
   const [activeChannel, setActiveChannel] = useState<BroadcastChannel>(DEFAULT_CHANNEL);
   const [showLyricsModal, setShowLyricsModal] = useState(false);
   const chatMessages: { user: string; text: string }[] = [];
+  const scheduledPrograms = channels
+    .flatMap((channel) => channel.programs.map((program) => ({ ...program, channelTitle: channel.title })))
+    .filter((program) => Boolean(program.scheduledAt))
+    .sort((a, b) => new Date(a.scheduledAt ?? 0).getTime() - new Date(b.scheduledAt ?? 0).getTime());
 
   useEffect(() => {
     setMounted(true);
@@ -112,39 +117,7 @@ export default function RedPlanetTVPage() {
   return (
     <main className="flex-1 flex flex-col min-h-screen bg-deepSpace text-text-primary pb-32 font-mono">
       
-      {/* Top Header / Channel Bar */}
-      <div className="sticky top-0 z-30 flex items-center justify-between px-6 py-4 bg-obsidian/90 backdrop-blur-xl border-b border-white/10">
-        <div className="flex items-center gap-3">
-          <span className="h-3 w-3 rounded-full bg-marsRed animate-ping" />
-          <h1 className="text-xl sm:text-2xl font-black uppercase tracking-wider text-white font-sans">
-            RedPlanet <span className="text-marsRed">.TV</span>
-          </h1>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowLyricsModal(true)}
-            className="px-4 py-2 rounded-xl bg-obsidian border border-white/20 text-xs text-white uppercase font-bold hover:border-marsRed transition-all"
-          >
-            📜 View Master Lyrics
-          </button>
-          <a
-            href="https://redplanet.tv"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="px-4 py-2 rounded-xl border border-white/20 text-white text-xs uppercase font-bold tracking-wide hover:border-marsRed hover:text-marsRed transition-all"
-          >
-            RNN · RedPlanet.TV ↗
-          </a>
-          <Link
-            href="/music"
-            className="px-4 py-2 rounded-xl bg-marsRed text-white text-xs uppercase font-bold tracking-wide hover:bg-marsRed/80 transition-all shadow-mars"
-          >
-            Audio Suite →
-          </Link>
-        </div>
-      </div>
+      <RNNBroadcastHeader />
 
       <div className="flex-1 flex flex-col max-w-7xl mx-auto w-full px-6 py-6 space-y-6">
 
@@ -194,7 +167,7 @@ export default function RedPlanetTVPage() {
             </div>
 
             {/* Channel Selector Tray */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div id="channels" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {channels.length === 0 ? (
                 <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-dashed border-white/15 p-6 text-center text-xs text-neutral-400">
                   {tvStatus === 'loading'
@@ -266,7 +239,30 @@ export default function RedPlanetTVPage() {
 
         </div>
 
-        <section className="space-y-4 pt-6 border-t border-white/10">
+        <section id="schedule" className="space-y-4 pt-6 border-t border-white/10">
+          <div className="flex items-center justify-between">
+            <h3 className="text-lg font-black uppercase tracking-wider text-white font-sans">Broadcast Schedule</h3>
+            <span className="text-[10px] uppercase text-neutral-500">Published programmes only</span>
+          </div>
+          {scheduledPrograms.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {scheduledPrograms.map((program) => (
+                <article key={program.id} className="glass-panel rounded-2xl border border-white/10 p-4">
+                  <div className="text-[10px] uppercase tracking-wide text-neonCyan">{program.channelTitle}</div>
+                  <h4 className="mt-2 text-sm font-bold text-white">{program.title}</h4>
+                  {program.description ? <p className="mt-2 text-xs leading-relaxed text-neutral-400">{program.description}</p> : null}
+                  <time className="mt-3 block text-[10px] text-[#d7b885]" dateTime={program.scheduledAt ?? undefined}>
+                    {program.scheduledAt ? new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(program.scheduledAt)) + ' UTC' : null}
+                  </time>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="text-xs text-neutral-400">No programmes have been scheduled for publication yet.</p>
+          )}
+        </section>
+
+        <section id="news" className="space-y-4 pt-6 border-t border-white/10">
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-black uppercase tracking-wider text-white font-sans">Latest TV Stories</h3>
             <span className="text-[10px] uppercase text-neutral-500">Published editorial</span>
@@ -329,6 +325,15 @@ export default function RedPlanetTVPage() {
             </div>
           )}
         </div>
+
+        <section id="about" className="space-y-3 border-t border-white/10 pt-6 pb-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-marsRed">About the network</p>
+          <h3 className="text-xl font-black uppercase tracking-wide text-white font-sans">Red Planet News Network</h3>
+          <p className="max-w-3xl text-xs leading-relaxed text-neutral-400">
+            RNN is Red Planet's broadcast and editorial identity. This portal displays only channels, programmes and stories published through the authorised TV catalogue. Programme times, stories and media are supplied by the newsroom and TV publishing workflow rather than sample feeds.
+          </p>
+          <a href="https://redplanet.tv" target="_blank" rel="noopener noreferrer" className="inline-flex text-xs font-bold text-[#ff9292] hover:text-white">Visit the RNN transmission site ↗</a>
+        </section>
 
       </div>
 
