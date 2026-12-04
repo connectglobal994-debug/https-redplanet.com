@@ -69,6 +69,21 @@ The following variable is intentionally blank and must be populated before a pro
 
 Never put the service-role key in `NEXT_PUBLIC_*`, browser scripts, source control, or chat. Do not use a development project's service-role key in production.
 
+## AI Teacher no-cost offline reference mode
+
+The AI Teacher is currently configured to run without making paid OpenAI model requests:
+
+- Supabase Edge Function secret `AI_TEACHER_OFFLINE_MODE=true` is set in both production and development.
+- The deployed function returns matching approved training excerpts with an explicit `offline_reference` mode label.
+- If OpenAI is enabled later but returns `429 insufficient_quota` / `billing_hard_limit_reached`, the function falls back to the same approved-reference mode instead of returning a provider error.
+- The browser portal labels these answers as offline reference retrieval. It does not claim that the model generated them.
+- Five starter resources are published in `rp_training_materials`: RP-CORE-001, RP-TEAM-001, RP-AI-001, RP-OPS-001 and RP-MEDIA-001.
+- The seed content is also stored in `supabase/seeds/ai_teacher_foundation.sql`.
+
+No temporary test user has been created. The Team Portal / AI Teacher still requires a normal authenticated team account because JWT verification remains enabled. Do not weaken authentication to make the tutor public.
+
+When the organization later adds OpenAI API balance, change `AI_TEACHER_OFFLINE_MODE` to `false` in Project Settings > Edge Functions > Secrets. Then test with a normal signed-in team account. Keep the fallback code: it automatically returns to offline references if OpenAI reports exhausted quota again.
+
 ## Supabase Auth configuration
 
 In the production Supabase dashboard, configure Authentication > URL Configuration:
