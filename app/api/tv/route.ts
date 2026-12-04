@@ -64,6 +64,16 @@ type ArticleRow = {
   published_at: string | null;
 };
 
+type NewsArticleRow = {
+  id: string;
+  title: string;
+  summary: string;
+  url: string;
+  source: string;
+  category: string;
+  published_at: string | null;
+};
+
 type MediaAssetRow = {
   id: string;
   object_path: string;
@@ -150,7 +160,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [channels, programs, articles, liveStreams] = await Promise.all([
+    const [channels, programs, tvArticles, newsArticles, liveStreams] = await Promise.all([
       supabaseAdmin<ChannelRow[]>(
         'tv_channels?select=id,slug,title,description,category,channel_type,stream_url&status=eq.published&order=created_at.asc&limit=100',
       ),
@@ -158,7 +168,10 @@ export async function GET(request: NextRequest) {
         'tv_programs?select=id,channel_id,title,description,media_asset_id,poster_asset_id,program_type,published_at,scheduled_at&status=eq.published&order=published_at.desc&limit=200',
       ),
       supabaseAdmin<ArticleRow[]>(
-        'tv_articles?select=id,title,slug,category,summary,source_name,source_url,published_at&status=eq.published&order=published_at.desc&limit=20',
+        'tv_articles?select=id,title,slug,category,summary,source_name,source_url,published_at&status=eq.published&order=published_at.desc&limit=50',
+      ),
+      supabaseAdmin<NewsArticleRow[]>(
+        'news_articles?select=id,title,summary,url,source,category,published_at&published=eq.true&order=published_at.desc&limit=50',
       ),
       supabaseAdmin<LiveStreamRow[]>(
         'rp_tv_live_streams?select=channel_id,provider,playback_id,playback_url,status,test_mode,last_event_at&order=updated_at.desc&limit=100',
@@ -238,25 +251,50 @@ export async function GET(request: NextRequest) {
       };
     });
 
+    const tvFeed = tvArticles.map((article) => ({
+      id: 'tv-' + article.id,
+      title: article.title,
+      slug: article.slug,
+      category: article.category,
+      summary: article.summary,
+      source: article.source_name,
+      sourceUrl: isHttpsUrl(article.source_url) ? article.source_url : null,
+      publishedAt: article.published_at,
+    }));
+    const newsFeed = newsArticles.map((article) => ({
+      id: 'news-' + article.id,
+      title: article.title,
+      slug: article.id,
+      category: article.category,
+      summary: article.summary,
+      source: article.source,
+      sourceUrl: isHttpsUrl(article.url) ? article.url : null,
+      publishedAt: article.published_at,
+    }));
+
+    // Combine only published TV editorial and published News stories. Prefer TV's
+    // reviewed editorial version when a URL or headline is duplicated.
+    const seenArticles = new Set<string>();
+    const publicArticles = [...tvFeed, ...newsFeed]
+      .sort((a, b) => Date.parse(b.publishedAt ?? '') - Date.parse(a.publishedAt ?? ''))
+      .filter((article) => {
+        const key = (article.sourceUrl || article.title).trim().toLowerCase().replace(/\\/$/, '');
+        if (seenArticles.has(key)) return false;
+        seenArticles.add(key);
+        return true;
+      })
+      .slice(0, 50);
+
     return jsonResponse(request, 
       {
         status: 'ok',
         channels: publicChannels,
         programs: publicPrograms,
-        articles: articles.map((article) => ({
-          id: article.id,
-          title: article.title,
-          slug: article.slug,
-          category: article.category,
-          summary: article.summary,
-          source: article.source_name,
-          sourceUrl: isHttpsUrl(article.source_url) ? article.source_url : null,
-          publishedAt: article.published_at,
-        })),
+        articles: publicArticles,
         counts: {
           channels: publicChannels.length,
           programs: publicPrograms.length,
-          articles: articles.length,
+          articles: publicArticles.length,
         },
         timestamp: new Date().toISOString(),
       },
