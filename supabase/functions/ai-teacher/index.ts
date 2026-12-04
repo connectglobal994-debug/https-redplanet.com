@@ -73,8 +73,51 @@ Deno.serve(async (req) => {
   const { data: resources, error: resourceError } = await supabase.from("rp_training_materials")
     .select("title,course_code,body").eq("published", true).order("created_at", { ascending: false }).limit(30);
   if (resourceError) return reply(req, { error: "Approved training resources could not be loaded. Ask an administrator to check the Academy setup." }, 503);
-  const resourceContext = (resources ?? []).map((resource, index) =>
-    "[" + (index + 1) + "] " + resource.title + " (" + resource.course_code + ")\n" + resource.body
+
+  // The central knowledge library is separate from course materials. Retrieve only
+  // administrator-published records; drafts and archived material never enter the prompt.
+  const { data: knowledgeItems, error: knowledgeError } = await quotaAdmin.from("rp_ai_knowledge")
+    .select("title,body,category,tags,source_name,source_url")
+    .eq("status", "published").order("updated_at", { ascending: false }).limit(50);
+  if (knowledgeError) {
+    console.error("AI Teacher knowledge library retrieval failed", knowledgeError.code ?? "knowledge_error");
+    return reply(req, { error: "The approved knowledge library could not be loaded. Ask an administrator to check the Academy setup." }, 503);
+  }
+
+  type ReferenceResource = {
+    title: string;
+    course_code: string;
+    body: string;
+    category: string;
+    tags: string[];
+    source_name: string | null;
+    source_url: string | null;
+    source_kind: "academy_material" | "knowledge_library";
+  };
+  const referenceResources: ReferenceResource[] = [
+    ...(resources ?? []).map((resource) => ({
+      title: String(resource.title ?? ""),
+      course_code: String(resource.course_code ?? "ACADEMY"),
+      body: String(resource.body ?? ""),
+      category: "Academy",
+      tags: [] as string[],
+      source_name: "Red Planet Academy",
+      source_url: null,
+      source_kind: "academy_material" as const,
+    })),
+    ...(knowledgeItems ?? []).map((resource) => ({
+      title: String(resource.title ?? ""),
+      course_code: String(resource.category ?? "KNOWLEDGE"),
+      body: String(resource.body ?? ""),
+      category: String(resource.category ?? "General"),
+      tags: Array.isArray(resource.tags) ? resource.tags.map((tag) => String(tag)) : [],
+      source_name: typeof resource.source_name === "string" ? resource.source_name : "Red Planet Knowledge Library",
+      source_url: typeof resource.source_url === "string" ? resource.source_url : null,
+      source_kind: "knowledge_library" as const,
+    })),
+  ];
+  const resourceContext = referenceResources.map((resource, index) =>
+    "[" + (index + 1) + "] " + resource.title + " (" + resource.category + "; " + resource.source_name + ")\n" + resource.body
   ).join("\n\n").slice(0, 18000);
   const systemPrompt = `You are the Red Planet AI Teacher, a patient workplace trainer.
 Teach clearly, practically and respectfully. Break complex tasks into steps, give examples,
@@ -101,12 +144,13 @@ ${resourceContext || "No published training resources are available yet. Explain
     ]);
     const terms = [...new Set((message.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []))]
       .filter((term) => !stopWords.has(term));
-    const ranked = (resources ?? []).map((resource) => {
+    const ranked = referenceResources.map((resource) => {
       const titleTerms = new Set((String(resource.title ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? []));
       const codeTerms = new Set((String(resource.course_code ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? []));
       const bodyTerms = new Set((String(resource.body ?? "").toLowerCase().match(/[a-z0-9]{3,}/g) ?? []));
+      const tagTerms = new Set((resource.tags ?? []).flatMap((tag) => tag.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []));
       const score = terms.reduce((total, term) =>
-        total + (titleTerms.has(term) ? 5 : 0) + (codeTerms.has(term) ? 3 : 0) + (bodyTerms.has(term) ? 1 : 0), 0);
+        total + (titleTerms.has(term) ? 5 : 0) + (codeTerms.has(term) ? 3 : 0) + (tagTerms.has(term) ? 2 : 0) + (bodyTerms.has(term) ? 1 : 0), 0);
       return { resource, score };
     }).filter((item) => item.score > 0)
       .sort((left, right) => right.score - left.score)
@@ -125,7 +169,7 @@ ${resourceContext || "No published training resources are available yet. Explain
       + "\n\nFor decisions, approvals or exceptions, confirm with your manager.";
     return reply(req, {
       answer,
-      sources: ranked.map(({ resource }) => ({ title: resource.title, course_code: resource.course_code })),
+      sources: ranked.map(({ resource }) => ({ title: resource.title, course_code: resource.course_code, source_name: resource.source_name, source_url: resource.source_url, source_kind: resource.source_kind })),
       mode: "offline_reference"
     });
   };
@@ -155,5 +199,5 @@ ${resourceContext || "No published training resources are available yet. Explain
   }
   const answer = typeof result.output_text === "string" ? result.output_text.trim() : "";
   if (!answer) return reply(req, { error: "The AI Teacher returned an empty answer. Please try again." }, 502);
-  return reply(req, { answer, sources: (resources ?? []).map((resource) => ({ title: resource.title, course_code: resource.course_code })), mode: "openai" });
+  return reply(req, { answer, sources: referenceResources.map((resource) => ({ title: resource.title, course_code: resource.course_code, source_name: resource.source_name, source_url: resource.source_url, source_kind: resource.source_kind })), mode: "openai" });
 });
