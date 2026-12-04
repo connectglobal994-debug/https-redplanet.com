@@ -26,6 +26,26 @@ The repository migrations have been applied to the production project. A product
 
 Production-only setup still requires a real administrator account and initial content. Do not assign administrator or TV producer privileges to an unverified account.
 
+## Vercel preview environment
+
+The `feature/tv-backend-connection` Preview target is configured with the development project's public URL and publishable key. Preview testing therefore remains isolated from production. The preview branch does not have a service-role credential configured; server-side admin endpoints that require it may return a safe `503` until an authorized developer adds the development service-role key to the Preview environment for this branch.
+
+Production URL and publishable key variables are configured separately against the production project. The production service-role variable is intentionally blank until the production key is added.
+
+## Security scan status after default-deny policy hardening
+
+- 58/58 public tables have RLS enabled.
+- Critical security findings: 0 at the last scan.
+- Private audit/CRM/membership/payment/AI-usage/job-review tables have explicit deny-all policies for `anon` and `authenticated`; service-role backend access is retained.
+- Six remaining Supabase warnings concern `SECURITY DEFINER` functions used by the RLS policy layer (including role checks). Those permissions are intentional for the current policy design and must not be revoked without replacing the dependent policies and re-testing them.
+- Performance advisor still reports multiple permissive policies and unindexed foreign keys. These are optimization work, not evidence of a confirmed access-control bypass.
+
+## Migration history reconciliation
+
+The database was provisioned using the Supabase management connector, which records the migration execution timestamp in `supabase_migrations.schema_migrations.version`, while preserving the migration file name in its `name` field. That means the remote version values may not yet match the timestamp prefixes in the repository migration filenames.
+
+Before running `supabase db push` on either remote project, run `npx supabase migration list` after linking and reconcile the history with the repository using `npx supabase migration repair --status applied <timestamp>` for migrations that are already present in the database. The repair command changes tracking metadata only; it does not run SQL. Do not run `db push` until the local/remote list has been reviewed and the exact pending migration list is understood. Never run `db reset --linked` against production.
+
 ## Vercel production environment
 
 The following are configured for the Vercel `production` target:
