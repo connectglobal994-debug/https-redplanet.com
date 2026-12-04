@@ -4,7 +4,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const baseUrl = () => process.env.SUPABASE_URL?.replace(/\/$/, '');
-const anonKey = () => process.env.SUPABASE_ANON_KEY;
+const publicKey = () => process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 const accessCookie = 'rp_access_token';
 const refreshCookie = 'rp_refresh_token';
 
@@ -26,7 +26,7 @@ function clearSessionCookies(response: NextResponse) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!baseUrl() || !anonKey()) {
+  if (!baseUrl() || !publicKey()) {
     return NextResponse.json({ error: 'Account authentication is not configured.' }, { status: 503 });
   }
   let body: { email?: unknown; password?: unknown };
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
   try {
     const upstream = await fetch(`${baseUrl()}/auth/v1/token?grant_type=password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: anonKey()! },
+      headers: { 'Content-Type': 'application/json', apikey: publicKey()! },
       body: JSON.stringify({ email, password }),
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),
@@ -62,11 +62,11 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
   const token = request.cookies.get(accessCookie)?.value;
   const refreshToken = request.cookies.get(refreshCookie)?.value;
-  if (!baseUrl() || !anonKey()) return NextResponse.json({ authenticated: false }, { status: 200 });
+  if (!baseUrl() || !publicKey()) return NextResponse.json({ authenticated: false }, { status: 200 });
 
   const readUser = async (access: string) => {
     const response = await fetch(`${baseUrl()}/auth/v1/user`, {
-      headers: { apikey: anonKey()!, Authorization: `Bearer ${access}` },
+      headers: { apikey: publicKey()!, Authorization: `Bearer ${access}` },
       cache: 'no-store',
       signal: AbortSignal.timeout(8000),
     });
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
     if (refreshToken) {
       const refreshed = await fetch(`${baseUrl()}/auth/v1/token?grant_type=refresh_token`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: anonKey()! },
+        headers: { 'Content-Type': 'application/json', apikey: publicKey()! },
         body: JSON.stringify({ refresh_token: refreshToken }),
         cache: 'no-store',
         signal: AbortSignal.timeout(8000),
@@ -104,10 +104,10 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const token = request.cookies.get(accessCookie)?.value;
-  if (token && baseUrl() && anonKey()) {
+  if (token && baseUrl() && publicKey()) {
     await fetch(`${baseUrl()}/auth/v1/logout`, {
       method: 'POST',
-      headers: { apikey: anonKey()!, Authorization: `Bearer ${token}` },
+      headers: { apikey: publicKey()!, Authorization: `Bearer ${token}` },
       cache: 'no-store',
     }).catch(() => undefined);
   }

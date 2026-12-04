@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasSupabasePublicConfig, supabasePublic } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 
@@ -14,11 +14,11 @@ interface ArticleRow {
 }
 
 export async function GET() {
-  if (!hasSupabaseAdminConfig()) {
+  if (!hasSupabasePublicConfig()) {
     return NextResponse.json({ articles: [], status: 'not_configured' }, { status: 503 });
   }
   try {
-    const rows = await supabaseAdmin<ArticleRow[]>(
+    const rows = await supabasePublic<ArticleRow[]>(
       'news_articles?select=id,title,summary,url,source,published_at,category&published=eq.true&order=published_at.desc&limit=40'
     );
     return NextResponse.json({

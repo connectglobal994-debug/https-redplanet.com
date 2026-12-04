@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
-import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasSupabasePublicConfig, supabasePublic } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  if (!hasSupabaseAdminConfig()) return NextResponse.json({ platforms: [], status: 'not_configured' }, { status: 503 });
+  if (!hasSupabasePublicConfig()) return NextResponse.json({ platforms: [], status: 'not_configured' }, { status: 503 });
   try {
-    const platforms = await supabaseAdmin<Record<string, unknown>[]>(
+    const platforms = await supabasePublic<Record<string, unknown>[]>(
       'social_platform_catalog?select=platform,display_name,integration_status,connection_method,supports_publishing,supports_inbox,notes&order=display_name.asc'
     );
     return NextResponse.json({ platforms, status: 'ok' });
