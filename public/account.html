@@ -38,6 +38,47 @@ const resetButton = document.getElementById("reset-password");
 const signoutButton = document.getElementById("signout");
 let supabase = null;
 let currentUser = null;
+const profileView = new URLSearchParams(location.search).get("view") === "profile";
+let redirectPromise = null;
+
+async function syncServerSession(session) {
+  if (!session?.access_token || !session?.refresh_token) {
+    throw new Error("Your sign-in session is incomplete. Please sign in again.");
+  }
+  const response = await fetch("/api/account/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      accessToken: session.access_token,
+      refreshToken: session.refresh_token,
+      expiresIn: session.expires_in
+    })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Your secure portal session could not be established.");
+}
+
+async function continueToWorkspace(session) {
+  if (profileView) return;
+  if (redirectPromise) return redirectPromise;
+  redirectPromise = (async () => {
+    await syncServerSession(session);
+    let roles = [];
+    try {
+      const { data, error } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", session.user.id);
+      if (!error && Array.isArray(data)) roles = data.map(item => item.role);
+    } catch (_) {
+      // Accounts without an assigned platform role still receive the general workspace.
+    }
+    const staffRoles = new Set(["administrator", "editor", "moderator", "finance_operator"]);
+    const isStaff = roles.some(role => staffRoles.has(role));
+    window.location.replace(isStaff ? "/team-portal.html" : "/workspace.html");
+  })();
+  return redirectPromise;
+}
 
 function message(value, type = "") {
   if (!status) return;
@@ -132,6 +173,7 @@ signupForm.addEventListener("submit", async (event) => {
     signupForm.reset();
     if (result.session) {
       await loadProfile();
+      await continueToWorkspace(result.session);
     } else {
       message("Account created. Check your email and use the newest confirmation link.", "success");
       setMode(false);
@@ -153,10 +195,11 @@ loginForm.addEventListener("submit", async (event) => {
   setBusy(loginForm, true);
   message("Signing in securely…");
   try {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signInResult, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
     loginForm.reset();
     await loadProfile();
+    await continueToWorkspace(signInResult.session);
   } catch (error) {
     message(error instanceof Error ? error.message : "Sign-in failed. Check your email and password.", "error");
   } finally {
@@ -184,6 +227,7 @@ signoutButton.addEventListener("click", async () => {
   try {
     const { error } = await supabase.auth.signOut();
     if (error) throw error;
+    await fetch("/api/account/session", { method: "DELETE" });
     currentUser = null;
     profilePanel.classList.add("account-hidden");
     message("You have been signed out.", "success");
@@ -235,6 +279,8 @@ async function initializeAccount() {
     if (error) throw error;
     if (data.session) {
       await loadProfile();
+      if (!profileView) await continueToWorkspace(data.session);
+      else await syncServerSession(data.session);
     } else {
       const params = new URLSearchParams(location.hash.replace(/^#/, ""));
       const authError = params.get("error_code");
@@ -247,9 +293,13 @@ async function initializeAccount() {
     }
 
     supabase.auth.onAuthStateChange(async (event, session) => {
-      if (session?.user && ["SIGNED_IN", "PASSWORD_RECOVERY", "USER_UPDATED"].includes(event)) {
-        try { await loadProfile(); }
-        catch (error) { message(error instanceof Error ? error.message : "Your session is active, but profile loading failed.", "error"); }
+      if (session?.user && ["PASSWORD_RECOVERY", "USER_UPDATED", "TOKEN_REFRESHED"].includes(event)) {
+        try {
+          await syncServerSession(session);
+          await loadProfile();
+        } catch (error) {
+          message(error instanceof Error ? error.message : "Your session is active, but account synchronization failed.", "error");
+        }
       } else if (event === "SIGNED_OUT") {
         currentUser = null;
         profilePanel.classList.add("account-hidden");
