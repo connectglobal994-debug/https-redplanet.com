@@ -165,6 +165,13 @@ on conflict (user_id, role) do nothing;
 Grant `tv_producer` only to an explicitly approved production account after the administrator account is verified.
 
 ## Music catalogue and artist submission flow
+### Music publish permission and signed upload verification
+
+- A verified permission check identified that the release/track RLS policies were present but the `authenticated` role lacked the DML grants required to reach them. Migration `20261204100000_music_staff_release_dml_grants.sql` now grants INSERT/UPDATE/DELETE on `releases` and `tracks` to `authenticated` in both environments. RLS still restricts those actions to `administrator` / `editor`.
+- The signed upload URL endpoint now includes the returned Supabase token as the required `?token=` query parameter. The browser PUT uses that exact URL. Supabase documents the two-step REST flow as POST to `/object/upload/sign/{bucket}/{path}`, then PUT to the same path with the returned token. The token is valid for two hours.
+- The catalogue only creates short-lived signed download URLs for items on the requested page. Search/sort/pagination happen before signing, avoiding signing the full catalogue on each request.
+- The upload workflow has not yet been exercised with a real audio file end to end. It is build-verified and database-policy-verified; the first real submission should be done with an authorized artist account and reviewed by a staff account before promotion.
+
 
 The production and development music schemas are provisioned. The current implementation uses:
 
