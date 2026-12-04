@@ -211,6 +211,15 @@ export default function Sidebar() {
         </Link>
 
         <Link
+          href="/admin/tv"
+          onClick={() => setMobileOpen(false)}
+          className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors uppercase font-bold"
+        >
+          <i className="ti ti-broadcast text-sm text-marsRed" />
+          TV Broadcast Control
+        </Link>
+
+        <Link
           href="/invest"
           onClick={() => setMobileOpen(false)}
           className="btn btn-primary w-full py-3 text-xs uppercase font-bold tracking-widest rounded-xl text-center shadow-mars block"
