@@ -1,5 +1,7 @@
 import 'server-only';
 
+// Provider credentials are consumed only by server routes; never export them to client bundles.
+
 export type MuxLiveStream = {
   id: string;
   stream_key: string;
