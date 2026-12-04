@@ -17,6 +17,7 @@
 </form><div style="margin-top:24px"><h3>Your generation history</h3><div id="generation-history" class="muted" aria-live="polite">Sign in to view your recent generation requests.</div></div></section></main><footer>RED PLANET AI · Human direction. Machine leverage.</footer><script src="supabase-config.js"></script>
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+await window.RP_SUPABASE_CONFIG_READY;
 const cfg=window.RP_SUPABASE_CONFIG||{};
 const client=createClient(cfg.url,cfg.anonKey);
 const form=document.getElementById("music-generation-form");

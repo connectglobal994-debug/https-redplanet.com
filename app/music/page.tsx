@@ -2,14 +2,13 @@
 //
 // Enterprise-Grade Red Planet Music Syndicate & Streaming Catalog (Apple Music & Epic Records Scale)
 // Founders: Deblaq & Win | Core Architecture & Satellite Engineering: Deblaq
-// Multi-country streaming across 180+ countries, artist incubation programs, high-fidelity FLAC audio playback,
-// real-time royalty ledger tracking, instant playlist management, and secure artist onboarding portals.
+// Published release discovery, artist submissions, private master review and delivery shared with RedPlanet.TV.
 
 'use client';
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Track, TRACKS as SEED_TRACKS } from '@/lib/tracks';
+import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
 
 type MusicTab = 'home' | 'new' | 'radio' | 'library' | 'search';
@@ -23,29 +22,33 @@ const RADIO_STATIONS = [
 
 export default function RedPlanetMusicHubPage() {
   const { currentTrack, isPlaying, playTrack, setPlaylist } = usePlayer();
-  const [tracks, setTracks] = useState<Track[]>(SEED_TRACKS);
+  const [tracks, setTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(true);
+  const [catalogMessage, setCatalogMessage] = useState('Loading published Red Planet releases…');
   const [activeTab, setActiveTab] = useState<MusicTab>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Library state (saved/liked tracks simulation)
-  const [savedTrackIds, setSavedTrackIds] = useState<string[]>(['everything', 'am-i-real']);
+  // Saved tracks are held for this browser session only; account persistence is separate.
+  const [savedTrackIds, setSavedTrackIds] = useState<string[]>([]);
   const [libraryFilter, setLibraryFilter] = useState<'all' | 'playlists' | 'artists' | 'albums' | 'downloaded'>('all');
   const [libraryViewMode, setLibraryViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
-    fetch('/api/tracks')
-      .then((res) => res.json())
-      .then((data) => {
-        const list: Track[] = data.tracks ?? SEED_TRACKS;
+    fetch('/api/tracks', { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'The published music catalogue is unavailable.');
+        const list: Track[] = Array.isArray(data.tracks) ? data.tracks : [];
         setTracks(list);
         setPlaylist(list);
+        setCatalogMessage(data.message || (list.length ? '' : 'No releases have been published yet. Artist submissions stay private until approved by the Red Planet music review team.'));
       })
-      .catch(() => {
-        setTracks(SEED_TRACKS);
-        setPlaylist(SEED_TRACKS);
+      .catch((error) => {
+        setTracks([]);
+        setPlaylist([]);
+        setCatalogMessage(error instanceof Error ? error.message : 'The published music catalogue is temporarily unavailable.');
       })
       .finally(() => setLoading(false));
   }, [setPlaylist]);
@@ -72,13 +75,14 @@ export default function RedPlanetMusicHubPage() {
     const artist = track.artist ?? '';
     const description = track.description ?? '';
     const album = track.album ?? '';
+    const genre = track.genre ?? '';
 
     const matchesSearch =
       title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
       description.toLowerCase().includes(searchQuery.toLowerCase());
 
-    const matchesGenre = selectedGenre === 'ALL' || album.toUpperCase().includes(selectedGenre);
+    const matchesGenre = selectedGenre === 'ALL' || genre.toUpperCase().includes(selectedGenre);
     return matchesSearch && matchesGenre;
   });
 
@@ -96,7 +100,7 @@ export default function RedPlanetMusicHubPage() {
 
         <div className="flex items-center gap-3">
           <Link
-            href="/admin/upload"
+            href="/music/submit"
             className="px-3 py-1.5 rounded-xl bg-marsRed text-white text-xs uppercase font-bold tracking-wide hover:bg-marsRed/80 transition-all shadow-mars"
           >
             + Upload Track
@@ -146,7 +150,7 @@ export default function RedPlanetMusicHubPage() {
               <div className="absolute inset-0 gradient-obsidian-fade" />
               <div className="relative z-10 max-w-xl space-y-3">
                 <div className="text-xs uppercase font-bold tracking-widest text-white/80">
-                  FEATURED ALBUM // WINLOCK MASTER
+                  PUBLISHED RED PLANET RELEASES
                 </div>
                 <h2 className="text-3xl sm:text-5xl font-black uppercase tracking-tight text-white font-sans">
                   The Win Catalog
@@ -188,7 +192,9 @@ export default function RedPlanetMusicHubPage() {
                 <button type="button" onClick={() => setActiveTab('new')} className="text-xs text-marsRed hover:underline font-bold">See All →</button>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {tracks.slice(0, 4).map((track, i) => (
+                {tracks.length === 0 ? (
+                  <p className="col-span-full rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-neutral-400">{loading ? catalogMessage : catalogMessage || 'No published releases are available yet.'}</p>
+                ) : tracks.slice(0, 4).map((track, i) => (
                   <div
                     key={track.id}
                     onClick={() => {
@@ -215,7 +221,7 @@ export default function RedPlanetMusicHubPage() {
             {/* Recently Played Shelf */}
             <section className="space-y-4">
               <div className="flex justify-between items-center">
-                <h3 className="text-lg font-black uppercase tracking-wider text-white font-sans">Recently Played &amp; Telemetry</h3>
+                <h3 className="text-lg font-black uppercase tracking-wider text-white font-sans">More Published Releases</h3>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 {tracks.slice(1, 4).map((track) => (
@@ -254,9 +260,9 @@ export default function RedPlanetMusicHubPage() {
         {activeTab === 'new' && (
           <div className="space-y-6 animate-fade-in-up">
             <div className="glass-panel p-6 rounded-3xl border border-white/15 bg-gradient-to-r from-deepSpace to-obsidian space-y-3">
-              <div className="text-xs text-marsRed font-bold uppercase">NEW RELEASES &amp; EDITORIAL PLAYLISTS</div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans">Fresh Drops Across 180+ Countries</h2>
-              <p className="text-xs text-neutral-400">Explore editorial charts, independent artist spotlights, and genre-specific master drops.</p>
+              <div className="text-xs text-marsRed font-bold uppercase">PUBLIC RELEASE CATALOGUE</div>
+              <h2 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans">Published Red Planet Releases</h2>
+              <p className="text-xs text-neutral-400">Browse approved releases available through Red Planet Music and the connected TV player.</p>
             </div>
 
             {/* Genre Filter Pills */}
@@ -279,7 +285,11 @@ export default function RedPlanetMusicHubPage() {
 
             {/* Tracks List */}
             <div className="grid grid-cols-1 gap-4">
-              {filteredTracks.map((track, i) => {
+              {filteredTracks.length === 0 ? (
+                <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-neutral-400">
+                  {loading ? catalogMessage : catalogMessage || (tracks.length ? 'No tracks match these filters.' : 'No published releases are available yet.')}
+                </div>
+              ) : filteredTracks.map((track, i) => {
                 const isActive = currentTrack?.id === track.id;
                 const isActivePlaying = isActive && isPlaying;
 
@@ -314,15 +324,15 @@ export default function RedPlanetMusicHubPage() {
                           <h4 className="font-bold text-white uppercase tracking-wide truncate text-sm sm:text-base font-sans">{track.title}</h4>
                           {isActivePlaying && (
                             <span className="text-[10px] text-marsRed uppercase bg-marsRed/20 px-2 py-0.5 rounded border border-marsRed/40 animate-pulse">
-                              LIVE
+                              PLAYING
                             </span>
                           )}
                         </div>
                         <p className="text-xs text-neutral-400 truncate mt-0.5">{track.artist ?? 'Independent Artist'} · {track.album ?? 'Single'}</p>
                         <div className="text-[10px] text-emerald-400 mt-1 flex items-center gap-2">
-                          <span>Codec: FLAC / 320kbps</span>
+                          <span>{track.streamingStandard ?? 'Red Planet published delivery'}</span>
                           <span>•</span>
-                          <span>Global Satellite Uplink</span>
+                          <span>Red Planet streaming delivery</span>
                         </div>
                       </div>
                     </div>
@@ -372,9 +382,9 @@ export default function RedPlanetMusicHubPage() {
         {activeTab === 'radio' && (
           <div className="space-y-6 animate-fade-in-up">
             <div className="glass-panel p-6 rounded-3xl border border-white/15 bg-gradient-to-r from-deepSpace to-obsidian space-y-3">
-              <div className="text-xs text-neonCyan font-bold uppercase">LIVE SATELLITE RADIO STATIONS</div>
-              <h2 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans">Continuous Interplanetary Broadcasts</h2>
-              <p className="text-xs text-neutral-400">Tune in 24/7 to live continuous feeds curated by Deblaq, Win, and autonomous AI nodes.</p>
+              <div className="text-xs text-neonCyan font-bold uppercase">RADIO PROGRAMMING PREVIEW</div>
+              <h2 className="text-2xl sm:text-3xl font-black text-white uppercase font-sans">Red Planet Radio</h2>
+              <p className="text-xs text-neutral-400">These station concepts are being prepared. Continuous live radio streams have not been connected yet.</p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
@@ -382,31 +392,20 @@ export default function RedPlanetMusicHubPage() {
                 <div key={station.id} className="glass-panel p-6 rounded-3xl border border-white/15 space-y-4 hover:border-marsRed/50 transition-all flex flex-col justify-between shadow-xl">
                   <div className="space-y-2">
                     <div className="flex justify-between items-center text-[10px] text-neonCyan font-mono">
-                      <span>{station.frequency}</span>
-                      <span className="text-emerald-400 flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Live Broadcast
-                      </span>
+                      <span>IN DEVELOPMENT</span>
+                      <span className="text-amber-300">NOT LIVE YET</span>
                     </div>
                     <h3 className="text-lg font-bold text-white uppercase font-sans">{station.title}</h3>
                     <p className="text-xs text-neutral-300">{station.subtitle}</p>
                   </div>
                   <div className="pt-4 border-t border-white/10 flex justify-between items-center">
-                    <span className="text-[10px] text-neutral-500 uppercase">Stream Quality: Lossless</span>
+                    <span className="text-[10px] text-neutral-500 uppercase">Stream delivery is not connected</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (tracks.length > 0) {
-                          const firstTrack = tracks[0];
-                          if (firstTrack) {
-                            setPlaylist(tracks);
-                            playTrack(firstTrack);
-                          }
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-marsRed hover:bg-marsRed/80 text-xs text-white uppercase font-bold tracking-wider shadow-mars transition-all"
+                      disabled
+                      className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-xs text-neutral-500 uppercase font-bold tracking-wider cursor-not-allowed"
                     >
-                      Tune In ▶
+                      Coming Soon
                     </button>
                   </div>
                 </div>
@@ -539,7 +538,9 @@ export default function RedPlanetMusicHubPage() {
 
             {/* Results Grid */}
             <div className="grid grid-cols-1 gap-4">
-              {filteredTracks.map((track) => (
+              {filteredTracks.length === 0 ? (
+                <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-neutral-400">{tracks.length ? 'No tracks match your search.' : 'No published releases are available yet.'}</p>
+              ) : filteredTracks.map((track) => (
                 <div key={track.id} className="glass-panel p-4 rounded-2xl border border-white/10 flex justify-between items-center">
                   <div className="flex items-center gap-4">
                     <div className="h-12 w-12 rounded-xl bg-gradient-to-br from-marsRed/30 to-neonCyan/20 flex items-center justify-center font-bold text-white text-xs overflow-hidden">
@@ -577,15 +578,15 @@ export default function RedPlanetMusicHubPage() {
             <div className="text-xs text-marsRed font-bold uppercase tracking-widest">ARTIST INCUBATION // RED PLANET RECORDS</div>
             <h3 className="text-xl font-black text-white uppercase font-sans">Ready to Distribute Your Music Globally?</h3>
             <p className="text-xs text-neutral-400 max-w-xl">
-              Co-founded by Deblaq &amp; Win. Upload your master catalog, set release dates, and stream instantly across 180+ countries with institutional-grade payouts.
+              Submit your master securely for editorial review. Approved releases appear in the Red Planet Music catalogue and can be streamed through the connected RedPlanet.TV player. External streaming distribution is a separate workflow.
             </p>
           </div>
           <div className="flex items-center gap-3 w-full md:w-auto">
             <Link
-              href="/admin/upload"
+              href="/music/submit"
               className="w-full md:w-auto px-6 py-3.5 rounded-xl bg-marsRed hover:bg-marsRed/80 text-white text-xs font-mono uppercase font-bold tracking-widest transition-all text-center glow-mars shadow-lg"
             >
-              Upload &amp; Release Track
+              Submit Music for Review
             </Link>
           </div>
         </section>

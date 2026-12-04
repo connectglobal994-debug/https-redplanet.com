@@ -19,7 +19,8 @@
 <p class="billing-warning"><strong>Use only a plan displayed above with an active secure checkout.</strong> Payment availability depends on the provider configuration and the payment channels enabled for Red Planet's merchant account. Red Planet does not collect card numbers, CVV, PINs or bank login details here. Never send these details by chat or email.</p></main>
 <footer class="footer"><p>Red Planet © 2026 · Membership billing · USD plans · payment channels subject to verification.</p></footer>
 <script src="supabase-config.js"></script><script type="module">
-import{createClient}from"https://esm.sh/@supabase/supabase-js@2";const cfg=window.RP_SUPABASE_CONFIG||{},status=document.getElementById("billing-status"),summary=document.getElementById("membership-summary"),list=document.getElementById("payment-list");
+import{createClient}from"https://esm.sh/@supabase/supabase-js@2";await window.RP_SUPABASE_CONFIG_READY;
+const cfg=window.RP_SUPABASE_CONFIG||{},status=document.getElementById("billing-status"),summary=document.getElementById("membership-summary"),list=document.getElementById("payment-list");
 try{if(!cfg.url?.startsWith("https://")||!cfg.anonKey?.startsWith("sb_publishable_"))throw new Error("Account configuration unavailable.");const supabase=createClient(cfg.url,cfg.anonKey),{data:{user},error:authError}=await supabase.auth.getUser();if(authError||!user)throw new Error("Sign in to view your private billing records.");
 const params=new URLSearchParams(window.location.search),paypalState=params.get("paypal"),paypalOrder=params.get("token");
 if(paypalState==="return"&&paypalOrder){
