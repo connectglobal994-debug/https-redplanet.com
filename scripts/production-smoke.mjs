@@ -1,4 +1,4 @@
-const BASE_URL = (process.env.RED_PLANET_BASE_URL || 'https://www.redplanet.com').replace(/\/+$/, '');
+const BASE_URL = (process.env.RED_PLANET_BASE_URL || 'https://redplanet-preview.vercel.app').replace(/\/+$/, '');
 const TIMEOUT_MS = 15000;
 const failures = [];
 
