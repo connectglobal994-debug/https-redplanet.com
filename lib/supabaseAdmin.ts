@@ -1,3 +1,4 @@
+import 'server-only';
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
 
 // Prefer modern opaque secret keys. Keep the legacy service-role fallback during migration.

@@ -9,7 +9,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; sources?: Array<{ title: string; course_code: string }> };
 
 type Automation = {
   id: string;
@@ -58,7 +58,7 @@ const INITIAL_MESSAGES: Message[] = [
     id: 'm1',
     role: 'assistant',
     content:
-      "Welcome to Red Planet AI. I can help with general questions and approved Red Planet knowledge when the backend and provider are configured. I will tell you when a source or integration is unavailable.",
+      "Welcome to Red Planet AI. Offline reference mode is available at no model cost. Sign in to retrieve approved Red Planet training material. These are source excerpts, not AI-generated answers.",
   },
 ];
 
@@ -80,7 +80,8 @@ export default function RedPlanetAIPage() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [allowExternalLLM, setAllowExternalLLM] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [automations, setAutomations] = useState<Automation[]>(AUTOMATIONS);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -89,9 +90,26 @@ export default function RedPlanetAIPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, loading]);
 
+  useEffect(() => {
+    let active = true;
+    fetch('/api/account/session', { cache: 'no-store' })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!active) return;
+        setAuthenticated(data.authenticated === true);
+        setSessionReady(true);
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthenticated(false);
+        setSessionReady(true);
+      });
+    return () => { active = false; };
+  }, []);
+
   async function sendMessage() {
     const trimmed = input.trim();
-    if (!trimmed || loading || !allowExternalLLM) return;
+    if (!trimmed || loading || !sessionReady || !authenticated) return;
 
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', content: trimmed };
     const nextMessages = [...messages, userMsg];
@@ -104,7 +122,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM }),
+        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: false }),
       });
 
       const data = await res.json();
@@ -115,7 +133,7 @@ export default function RedPlanetAIPage() {
         return;
       }
 
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply }]);
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, sources: Array.isArray(data.sources) ? data.sources : [] }]);
     } catch {
       setError('Could not reach the Red Planet neural cluster. Check connection and try again.');
     } finally {
@@ -149,12 +167,15 @@ export default function RedPlanetAIPage() {
             </h1>
           </div>
           <p className="text-sm text-neutral-400 mt-1">
-            AI workspace preview | Provider and backend status must be configured before live use
+            Free offline learning mode | Signed-in access to approved Red Planet material
+          </p>
+          <p className="mt-2 text-xs text-neutral-500">
+            {!sessionReady ? 'Checking your account session…' : authenticated ? 'Your session is ready. No OpenAI, Anthropic or Gemini request will be made in this mode.' : 'Sign in to retrieve team training material.'}
           </p>
         </div>
         <div className="flex items-center gap-3 bg-obsidian border border-white/10 px-4 py-2 rounded-xl text-xs">
           <span className="text-marsRed font-bold">NEURAL STATUS:</span>
-          <span className="text-amber-300">CONFIGURATION REQUIRED · LIVE STATUS UNVERIFIED</span>
+          <span className="text-emerald-300">OFFLINE REFERENCE MODE · NO MODEL BILLING</span>
         </div>
       </header>
 
@@ -228,6 +249,21 @@ export default function RedPlanetAIPage() {
                     </div>
                   )}
                   {m.content}
+                  {m.sources && m.sources.length > 0 && (
+                    <div className="mt-4 border-t border-white/10 pt-3">
+                      <p className="mb-2 text-[10px] uppercase tracking-wider text-neonCyan">Retrieved training references</p>
+                      <ul className="space-y-1">
+                        {m.sources.map((source) => (
+                          <li key={source.course_code} className="text-[11px] text-neutral-400">
+                            {source.course_code} · {source.title}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {m.mode === 'offline_reference' && (
+                    <p className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300">Offline reference · no model credits used</p>
+                  )}
                 </div>
               </div>
             ))}
@@ -260,23 +296,32 @@ export default function RedPlanetAIPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Query Red Planet neural network (Win, music rollouts, trading bots, media syndication)..."
+              disabled={!sessionReady || !authenticated || loading}
+              placeholder="Ask about Red Planet, team responsibilities, operating procedures or media guidelines..."
               rows={2}
               className="flex-1 resize-none bg-deepSpace border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-neonCyan/50"
             />
             <button
               type="button"
               onClick={sendMessage}
-              disabled={loading || !input.trim() || !allowExternalLLM}
+              disabled={loading || !input.trim() || !sessionReady || !authenticated}
               className="bg-neonCyan hover:bg-neonCyan/80 disabled:opacity-40 disabled:cursor-not-allowed text-deepSpace font-bold px-6 py-4 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-cyan"
             >
               Transmit
             </button>
           </div>
         </div>
-        <p className="text-[11px] text-neutral-500 text-center">
-          Connected to backend endpoint at <code className="text-neutral-300">/api/chat</code> for live intelligence processing.
-        </p>
+        {!sessionReady ? (
+          <p className="text-xs text-neutral-400 text-center">Checking secure account session…</p>
+        ) : !authenticated ? (
+          <p className="text-xs text-amber-300 text-center">
+            Sign in to use the Red Planet knowledge assistant. <a href="/account" className="underline text-neonCyan">Open account sign-in</a>
+          </p>
+        ) : (
+          <p className="text-[11px] text-neutral-500 text-center">
+            This assistant retrieves published team references through your signed-in Supabase session. It does not call a paid model in offline mode.
+          </p>
+        )}
       </section>
 
       {/* Automations Panel */}
