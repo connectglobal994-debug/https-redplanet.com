@@ -66,9 +66,18 @@ export async function GET(request: NextRequest) {
         cache: 'no-store',
       });
       if (!response.ok) throw new Error(`Jobicy returned HTTP ${response.status}`);
-      const payload = await response.json() as JobicyResponse;
+      const rawBody = await response.text();
+      if (!rawBody.trim()) throw new Error('Jobicy returned an empty response body.');
+      let payload: JobicyResponse;
+      try {
+        payload = JSON.parse(rawBody) as JobicyResponse;
+      } catch {
+        const contentType = response.headers.get('content-type') || 'unknown content type';
+        throw new Error('Jobicy returned a non-JSON response (' + contentType + ').');
+      }
       if (payload.success === false) throw new Error(payload.error || 'Jobicy reported an unsuccessful response.');
-      if (Array.isArray(payload.jobs)) discovered.push(...payload.jobs);
+      if (!Array.isArray(payload.jobs)) throw new Error('Jobicy response did not contain a jobs array.');
+      discovered.push(...payload.jobs);
       cursor = typeof payload.nextCursor === 'string' ? payload.nextCursor : null;
       pages += 1;
     } while (cursor && pages < 3);
@@ -109,10 +118,8 @@ export async function GET(request: NextRequest) {
         source_name: 'Jobicy',
         source_url: canonicalUrl,
         external_id: String(job.id),
-        status: 'published',
-        published_at: job.pubDate && !Number.isNaN(Date.parse(job.pubDate))
-          ? new Date(job.pubDate).toISOString()
-          : new Date().toISOString(),
+        status: 'draft',
+        published_at: null,
       }];
     });
 
