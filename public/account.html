@@ -62,20 +62,25 @@ async function continueToWorkspace(session) {
   if (profileView) return;
   if (redirectPromise) return redirectPromise;
   redirectPromise = (async () => {
-    await syncServerSession(session);
-    let roles = [];
     try {
-      const { data, error } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", session.user.id);
-      if (!error && Array.isArray(data)) roles = data.map(item => item.role);
-    } catch (_) {
-      // Accounts without an assigned platform role still receive the general workspace.
+      await syncServerSession(session);
+      let roles = [];
+      try {
+        const { data, error } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", session.user.id);
+        if (!error && Array.isArray(data)) roles = data.map(item => item.role);
+      } catch (_) {
+        // Accounts without an assigned platform role still receive the general workspace.
+      }
+      const staffRoles = new Set(["administrator", "editor", "moderator", "finance_operator"]);
+      const isStaff = roles.some(role => staffRoles.has(role));
+      window.location.replace(isStaff ? "/team-portal.html" : "/workspace.html");
+    } catch (error) {
+      redirectPromise = null;
+      throw error;
     }
-    const staffRoles = new Set(["administrator", "editor", "moderator", "finance_operator"]);
-    const isStaff = roles.some(role => staffRoles.has(role));
-    window.location.replace(isStaff ? "/team-portal.html" : "/workspace.html");
   })();
   return redirectPromise;
 }
