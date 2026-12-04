@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 
 type Service = {
   id: string;
@@ -99,7 +100,7 @@ export default function BusinessServicesPage() {
     <main className="min-h-screen bg-[#08090b] text-white">
       <div className="mx-auto max-w-7xl px-5 py-10 sm:px-8">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
-          <a href="/" className="text-lg font-black tracking-tight"><span className="text-red-500">RED</span> PLANET <span className="text-red-400">BUSINESS</span></a>
+          <Link href="/" className="text-lg font-black tracking-tight"><span className="text-red-500">RED</span> PLANET <span className="text-red-400">BUSINESS</span></Link>
           <nav className="flex flex-wrap gap-4 text-[10px] font-bold uppercase tracking-widest text-neutral-400">
             <a href="#services" className="hover:text-white">Services</a>
             <a href="#accounting" className="hover:text-white">Accounting tools</a>
