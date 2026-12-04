@@ -115,7 +115,9 @@ export async function POST(request: NextRequest) {
         is_official: false,
       }),
     });
-    return NextResponse.json({ persona: publicPersona(rows[0]), status: 'created' }, { status: 201 });
+    const created = rows[0];
+    if (!created) return NextResponse.json({ error: 'Character save returned no record.' }, { status: 502 });
+    return NextResponse.json({ persona: publicPersona(created), status: 'created' }, { status: 201 });
   } catch (error) {
     console.error('Studio persona creation failed:', error instanceof Error ? error.message : 'unknown error');
     return NextResponse.json({ error: 'Character could not be saved. Confirm the Studio database migration is applied.' }, { status: 503 });
