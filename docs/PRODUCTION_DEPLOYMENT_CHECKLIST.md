@@ -61,6 +61,7 @@ Required for checkout/capture/webhooks:
 - `PAYPAL_CLIENT_SECRET`
 - `PAYPAL_WEBHOOK_ID` (webhook)
 - `PAYPAL_PLAN_CATALOG` (server-side JSON plan catalogue)
+- `ALLOWED_ORIGIN` (`https://redplanet.com`)
 - `RP_SITE_URL` (`https://redplanet.com`)
 
 ### Flutterwave
@@ -69,6 +70,7 @@ Required for checkout/webhooks:
 - `FLW_SECRET_KEY`
 - `FLW_WEBHOOK_SECRET_HASH`
 - `FLW_PLAN_CATALOG` (server-side JSON plan catalogue)
+- `ALLOWED_ORIGIN` (`https://redplanet.com`)
 - `RP_SITE_URL` (`https://redplanet.com`)
 
 ### Music generation
@@ -76,6 +78,7 @@ Required for checkout/webhooks:
 Required to enable provider generation:
 - `MUSIC_PROVIDER_URL`
 - `MUSIC_PROVIDER_API_KEY`
+- `ALLOWED_ORIGIN` (`https://redplanet.com`)
 
 Provider secrets must be created directly in the production project. Do not copy development provider credentials into production without checking that they belong to the intended live/sandbox merchant accounts.
 
