@@ -135,9 +135,14 @@ export async function DELETE(request: NextRequest) {
     : [];
   const ownsPath = (value: string) => {
     const parts = value.split('/');
-    return parts.length === 3 && parts[0] === userId && UUID.test(parts[1])
-      && (parts[2].startsWith('audio.') || parts[2].startsWith('artwork.'))
-      && /^[a-z0-9]+$/.test(parts[2].split('.').pop() || '');
+    const owner = parts[0] ?? '';
+    const submission = parts[1] ?? '';
+    const fileName = parts[2] ?? '';
+    const dot = fileName.lastIndexOf('.');
+    const media = dot > 0 ? fileName.slice(0, dot) : '';
+    const extension = dot > 0 ? fileName.slice(dot + 1) : '';
+    return parts.length === 3 && owner === userId && UUID.test(submission)
+      && (media === 'audio' || media === 'artwork') && /^[a-z0-9]+$/.test(extension);
   };
   if (!paths.length || paths.some((value) => !ownsPath(value))) {
     return jsonError('Only your own incomplete submission uploads can be removed.', 400);
