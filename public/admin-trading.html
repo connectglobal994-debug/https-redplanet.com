@@ -4,6 +4,7 @@
 </style></head><body><main class="wrap"><p class="muted">RED PLANET · INTERNAL OPERATIONS</p><h1>Trading connections desk</h1><section id="gate" class="panel">Checking staff access…</section><section id="queue"></section></main>
 <script src="supabase-config.js"></script><script type="module">
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2";
+await window.RP_SUPABASE_CONFIG_READY;
 const cfg=window.RP_SUPABASE_CONFIG||{},db=createClient(cfg.url,cfg.anonKey),gate=document.getElementById("gate"),queue=document.getElementById("queue");
 const esc=v=>String(v??"").replace(/[&<>"']/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[x]));
 let user,roles=[];
