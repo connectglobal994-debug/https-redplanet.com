@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
-import { hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,8 +37,7 @@ function encodePath(path: string) {
 function env() {
   return {
     url: process.env.SUPABASE_URL?.replace(/\/$/, ''),
-    anon: process.env.SUPABASE_ANON_KEY,
-    service: process.env.SUPABASE_SERVICE_ROLE_KEY,
+    anon: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
   };
 }
 
@@ -63,20 +61,22 @@ async function userRest<T>(url: string, anon: string, token: string, path: strin
   return (raw ? JSON.parse(raw) : undefined) as T;
 }
 
-async function removePrivateObject(url: string, service: string, objectPath: string) {
+async function removePrivateObject(url: string, anon: string, token: string, objectPath: string) {
+  // Storage RLS limits this cleanup to the authenticated artist's own folder.
   await fetch(url + '/storage/v1/object/' + PRIVATE_BUCKET + '/' + encodePath(objectPath), {
     method: 'DELETE',
-    headers: { apikey: service, Authorization: 'Bearer ' + service },
+    headers: { apikey: anon, Authorization: 'Bearer ' + token },
     cache: 'no-store',
     signal: AbortSignal.timeout(8000),
   }).catch(() => undefined);
 }
 
-async function verifyPrivateObject(url: string, service: string, objectPath: string, maxBytes: number, expectedTypes: string[]) {
+async function verifyPrivateObject(url: string, anon: string, token: string, objectPath: string, maxBytes: number, expectedTypes: string[]) {
+  // Storage RLS ensures a caller can inspect only their own uploaded objects.
   const response = await fetch(
     url + '/storage/v1/object/info/' + PRIVATE_BUCKET + '/' + encodePath(objectPath),
     {
-      headers: { apikey: service, Authorization: 'Bearer ' + service },
+      headers: { apikey: anon, Authorization: 'Bearer ' + token },
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),
     },
@@ -126,11 +126,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId || !UUID.test(userId)) return jsonError('Sign in before submitting music.', 401);
-  if (!hasSupabaseAdminConfig()) return jsonError('Music submission storage is not configured.', 503);
-
-  const { url, anon, service } = env();
+  // Use the artist session and RLS for every profile, submission and storage action.
+  const { url, anon } = env();
   const token = getAccessToken(request);
-  if (!url || !anon || !service || !token) return jsonError('Music submission configuration is incomplete.', 503);
+  if (!url || !anon || !token) return jsonError('Music submission configuration is incomplete.', 503);
 
   let body: SubmissionBody;
   try { body = await request.json() as SubmissionBody; }
@@ -178,15 +177,15 @@ export async function POST(request: NextRequest) {
   const sampleDisclosure = typeof body.sampleDisclosure === 'string' ? body.sampleDisclosure.trim().slice(0, 1200) : null;
 
   try {
-    const audioCheck = await verifyPrivateObject(url, service, audioPath, 50 * 1024 * 1024,
+    const audioCheck = await verifyPrivateObject(url, anon, token, audioPath, 50 * 1024 * 1024,
       ['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/aac','audio/ogg','audio/flac','audio/webm']);
     if (!audioCheck.ok) return jsonError(audioCheck.error, 400);
 
     if (artworkPath) {
-      const artworkCheck = await verifyPrivateObject(url, service, artworkPath, 8 * 1024 * 1024,
+      const artworkCheck = await verifyPrivateObject(url, anon, token, artworkPath, 8 * 1024 * 1024,
         ['image/jpeg','image/png','image/webp']);
       if (!artworkCheck.ok) {
-        await removePrivateObject(url, service, audioPath);
+        await removePrivateObject(url, anon, token, audioPath);
         return jsonError(artworkCheck.error, 400);
       }
     }
@@ -263,8 +262,8 @@ export async function POST(request: NextRequest) {
     }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Music submission save failed:', error instanceof Error ? error.message : 'unknown error');
-    await removePrivateObject(url, service, audioPath);
-    if (artworkPath) await removePrivateObject(url, service, artworkPath);
+    await removePrivateObject(url, anon, token, audioPath);
+    if (artworkPath) await removePrivateObject(url, anon, token, artworkPath);
     return jsonError('Your submission could not be saved. Your private upload was cleaned up where possible; please try again.', 503);
   }
 }
