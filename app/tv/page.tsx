@@ -9,7 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Track, TRACKS as SEED_TRACKS } from '@/lib/tracks';
+import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
 
 interface BroadcastProgram {
@@ -62,7 +62,7 @@ const DEFAULT_CHANNEL: BroadcastChannel = {
 
 export default function RedPlanetTVPage() {
   const { currentTrack, isPlaying, playTrack, setPlaylist } = usePlayer();
-  const [tracks, setTracks] = useState<Track[]>(SEED_TRACKS);
+  const [tracks, setTracks] = useState<Track[]>([]);
   const [mounted, setMounted] = useState(false);
   
   const [channels, setChannels] = useState<BroadcastChannel[]>([]);
@@ -74,15 +74,18 @@ export default function RedPlanetTVPage() {
 
   useEffect(() => {
     setMounted(true);
-    fetch('/api/tracks')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.tracks && Array.isArray(data.tracks)) {
-          setTracks(data.tracks);
-          setPlaylist(data.tracks);
-        }
+    fetch('/api/tracks', { cache: 'no-store' })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Published music catalogue unavailable.');
+        const publishedTracks = Array.isArray(data.tracks) ? data.tracks as Track[] : [];
+        setTracks(publishedTracks);
+        setPlaylist(publishedTracks);
       })
-      .catch(() => {});
+      .catch(() => {
+        setTracks([]);
+        setPlaylist([]);
+      });
 
     fetch('/api/tv', { cache: 'no-store' })
       .then(async (res) => {
@@ -285,7 +288,12 @@ export default function RedPlanetTVPage() {
             <Link href="/music" className="text-xs text-marsRed hover:underline font-bold">Explore All Master Audio →</Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {tracks.length === 0 ? (
+            <p className="rounded-2xl border border-white/10 bg-white/[0.03] p-6 text-sm text-neutral-400">
+              No published Red Planet releases are available yet. Approved music will appear here automatically from the Music catalogue.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {tracks.map((track, i) => (
               <div
                 key={track.id}
@@ -310,7 +318,8 @@ export default function RedPlanetTVPage() {
                 <div className="text-xs text-neutral-400 truncate mt-0.5">{track.artist ?? 'Independent Artist'} · {track.album ?? 'Single'}</div>
               </div>
             ))}
-          </div>
+            </div>
+          )}
         </div>
 
       </div>
