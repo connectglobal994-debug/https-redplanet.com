@@ -69,6 +69,16 @@ The following variable is intentionally blank and must be populated before a pro
 
 Never put the service-role key in `NEXT_PUBLIC_*`, browser scripts, source control, or chat. Do not use a development project's service-role key in production.
 
+## Main AI workspace offline reference mode
+
+The `/ai` page and `/api/chat` route also support the no-cost reference mode:
+
+- The page checks the signed-in account session and enables the assistant only for an authenticated user.
+- The default request sets `allowExternalLLM=false`, so no Anthropic, Gemini or OpenAI provider is called.
+- The route uses the signed-in user's `rp_access_token` and the public Supabase key to read only published `visibility=team` rows from `rp_training_materials`. Supabase RLS remains the access-control boundary; it does not use the service-role key for offline retrieval.
+- Answers are matching source excerpts labelled as offline references. The UI shows the course codes and titles used.
+- External-model processing remains a separate explicit opt-in API path; the current page does not invoke it.
+
 ## AI Teacher no-cost offline reference mode
 
 The AI Teacher is currently configured to run without making paid OpenAI model requests:
