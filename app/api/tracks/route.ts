@@ -4,8 +4,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const CORS_ALLOWED_ORIGINS = new Set([
-  'https://redplanet.tv',
-  'https://www.redplanet.tv',
   'https://redplanet.com',
   'https://www.redplanet.com',
 ]);
@@ -74,7 +72,7 @@ async function signPublishedObject(
       method: 'POST',
       headers: {
         apikey: publishableKey,
-        Authorization: 'Bearer ' + publishableKey,
+        ...(publishableKey.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + publishableKey }),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ expiresIn }),
@@ -104,7 +102,7 @@ function durationLabel(seconds: number | null): string {
 
 export async function GET(request: NextRequest) {
   const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const publishableKey = process.env.SUPABASE_ANON_KEY;
+  const publishableKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!baseUrl || !publishableKey) {
     return jsonResponse(request, 
       { status: 'not_configured', tracks: [], message: 'Music catalogue configuration is not available.' },
@@ -131,7 +129,10 @@ export async function GET(request: NextRequest) {
       baseUrl + '/rest/v1/rp_public_music_catalogue?select=' + columns
         + '&order=published_at.desc.nullslast&limit=500',
       {
-        headers: { apikey: publishableKey, Authorization: 'Bearer ' + publishableKey },
+        headers: {
+          apikey: publishableKey,
+          ...(publishableKey.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + publishableKey }),
+        },
         cache: 'no-store',
         signal: AbortSignal.timeout(10000),
       },

@@ -15,7 +15,7 @@ function formatEarthRelayTime(date: Date) {
   }).format(date);
 }
 
-function MarsBroadcastCanvas() {
+export function MarsBroadcastCanvas() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -146,7 +146,7 @@ function MarsBroadcastCanvas() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} aria-hidden="true" className="absolute inset-0 h-full w-full" />;
+  return <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full" />;
 }
 
 export default function RNNBroadcastHeader() {

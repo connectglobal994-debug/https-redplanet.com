@@ -1,5 +1,6 @@
 import Image from 'next/image';
 import Link from 'next/link';
+import { MarsBroadcastCanvas } from '@/components/tv/RNNBroadcastHeader';
 
 const portals = [
   { number: '01', title: 'Red Planet Music', detail: 'Original releases, listening, artist submissions and studio services.', href: '/music', label: 'Explore music' },
@@ -47,8 +48,7 @@ export default function HomePage() {
         .rp-home-links{display:flex;flex:1 1 0;min-width:0;align-items:center;justify-content:space-between;gap:clamp(14px,2.1vw,34px);width:auto;padding-left:8px;overflow-x:auto;scrollbar-width:thin}
         .rp-home-links a{color:#d7d1d6;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap;transition:color .2s}
         .rp-home-links a:hover{color:#ff5265}
-        .rp-home-hero{min-height:620px;padding:48px clamp(24px,5vw,68px) 72px;display:flex;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(7,6,9,.96) 0%,rgba(9,7,10,.85) 52%,rgba(9,7,10,.3) 100%),radial-gradient(ellipse at 78% 42%,#9d1834,#1a0b12 65%)}
-        .rp-home-hero:after{content:'';position:absolute;width:min(43vw,520px);aspect-ratio:1;border:1px solid rgba(255,90,115,.12);border-radius:50%;right:6%;top:0;background:radial-gradient(circle,rgba(135,15,43,.18),transparent 70%);pointer-events:none}
+        .rp-home-hero{min-height:620px;padding:48px clamp(24px,5vw,68px) 72px;display:flex;align-items:center;position:relative;overflow:hidden;background:#08090e}
         .rp-home-copy{position:relative;z-index:1;max-width:820px}
         .rp-home-kicker{color:#ff6877;font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
         .rp-home-title{font-size:clamp(44px,6.4vw,86px);line-height:1.02;letter-spacing:-.045em;font-weight:950;margin:32px 0 24px;text-transform:uppercase}
@@ -66,6 +66,8 @@ export default function HomePage() {
         </nav>
       </header>
       <section className="rp-home-hero" id="hero" aria-label="Red Planet introduction">
+        <div className="pointer-events-none absolute inset-0 translate-x-[38%] opacity-90" aria-hidden="true"><MarsBroadcastCanvas /></div>
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(7,6,9,.96)_0%,rgba(7,6,9,.78)_38%,rgba(7,6,9,.12)_100%),linear-gradient(0deg,rgba(7,6,9,.58),transparent_58%)]" />
         <div className="rp-home-copy">
           <p className="rp-home-kicker">Music · AI · Artists · Culture · Technology</p>
           <h1 className="rp-home-title">Music. Media.<br />Intelligence.<br /><span>Built for what’s next.</span></h1>

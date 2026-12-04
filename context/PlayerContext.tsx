@@ -8,7 +8,7 @@
 'use client';
 
 import React, { createContext, useContext, useState, useRef, useEffect, ReactNode, useCallback } from 'react';
-import { Track, TRACKS as SEED_TRACKS } from '@/lib/tracks';
+import { Track } from '@/lib/tracks';
 
 interface PlayerContextType {
   currentTrack: Track | null;
@@ -39,7 +39,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [volume, setVolumeState] = useState<number>(0.8);
-  const [queue, setQueue] = useState<Track[]>(SEED_TRACKS);
+  const [queue, setQueue] = useState<Track[]>([]);
   const [hasError, setHasError] = useState<boolean>(false);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -53,7 +53,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // playTrack will be defined below or we can call the audio source update directly
       const audio = audioRef.current;
       if (audio) {
-        const sourceUrl = nextItem.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+        const sourceUrl = nextItem.audioUrl;
+        if (!sourceUrl) { setHasError(true); setIsPlaying(false); return; }
         audio.src = sourceUrl;
         setCurrentTrack(nextItem);
         setHasError(false);
@@ -95,7 +96,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audioRef.current || !track) return;
     const audio = audioRef.current;
 
-    const sourceUrl = track.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
+    const sourceUrl = track.audioUrl;
+    if (!sourceUrl) { setHasError(true); setIsPlaying(false); return; }
 
     if (currentTrack?.id !== track.id) {
       audio.src = sourceUrl;
@@ -161,11 +163,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setQueue(tracks);
     if (!currentTrack && tracks.length > 0) {
       const firstItem = tracks[0];
-      if (firstItem) {
+      if (firstItem?.audioUrl) {
         setCurrentTrack(firstItem);
-        if (audioRef.current) {
-          audioRef.current.src = firstItem.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-        }
+        if (audioRef.current) audioRef.current.src = firstItem.audioUrl;
       }
     }
   }, [currentTrack]);
