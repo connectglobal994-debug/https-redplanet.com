@@ -188,6 +188,40 @@ Both Supabase projects have the music schema, the `artwork_delivery_path` column
 Music-generation jobs remain separate from upload/review. The `generate-music` Edge Function requires `MUSIC_PROVIDER_URL` and `MUSIC_PROVIDER_API_KEY` to be configured in the relevant Supabase project. No generated audio is claimed to exist before provider credentials, a real provider response and successful private audio ingestion have been tested.
 
 ## Original Red Planet TV lineage and current RNN site
+### RNN cross-origin API contract
+
+The public TV and Music GET endpoints now allow browser requests from `https://redplanet.tv` and `https://www.redplanet.tv`, plus the canonical `redplanet.com` origins. Only GET and OPTIONS are allowed; no credentials are allowed or needed for these public catalogue reads.
+
+After the feature branch is merged and production is promoted, the existing RNN frontend can consume:
+
+- `GET https://redplanet.com/api/tv` — published channels, programmes, articles and one-hour signed media URLs.
+- `GET https://redplanet.com/api/tracks` — published music tracks and one-hour signed audio/artwork URLs.
+
+Example browser integration for the RNN site:
+
+```js
+const RP_API = 'https://redplanet.com';
+
+const [tvResponse, musicResponse] = await Promise.all([
+  fetch(RP_API + '/api/tv'),
+  fetch(RP_API + '/api/tracks'),
+]);
+
+if (!tvResponse.ok || !musicResponse.ok) {
+  throw new Error('Red Planet broadcast catalogue is unavailable.');
+}
+
+const [tv, music] = await Promise.all([
+  tvResponse.json(),
+  musicResponse.json(),
+]);
+
+// Render tv.channels / tv.programs / tv.articles
+// Render music.tracks in the RNN music player
+```
+
+Do not copy service-role keys or other secrets into the RNN browser application. The public API and signed media URLs are the only intended browser integration surface.
+
 
 The older TV implementation in this repository was traced to:
 - `655d53ed3c6de6fc08fa7bd577cae6e121e99f6b`: original `tv.html` Red Planet Broadcast Network editorial layout (music news, Red Planet updates, collaborations, football, world & culture).
