@@ -1,9 +1,37 @@
 import 'server-only';
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const CORS_ALLOWED_ORIGINS = new Set([
+  'https://redplanet.tv',
+  'https://www.redplanet.tv',
+  'https://redplanet.com',
+  'https://www.redplanet.com',
+]);
+
+function withPublicCors(request: NextRequest, response: NextResponse) {
+  const origin = request.headers.get('origin');
+  response.headers.set('Vary', 'Origin');
+  if (origin && CORS_ALLOWED_ORIGINS.has(origin)) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'apikey, authorization, content-type');
+    response.headers.set('Access-Control-Max-Age', '86400');
+  }
+  return response;
+}
+
+function jsonResponse(request: NextRequest, body: unknown, init?: ResponseInit) {
+  return withPublicCors(request, NextResponse.json(body, init));
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return withPublicCors(request, new NextResponse(null, { status: 204 }));
+}
+
 
 type ChannelRow = {
   id: string;
@@ -105,9 +133,9 @@ async function signTVAsset(objectPath: string): Promise<string | null> {
   }
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   if (!hasSupabaseAdminConfig() || !SUPABASE_URL || !SERVICE_ROLE_KEY) {
-    return NextResponse.json(
+    return jsonResponse(request, 
       { status: 'not_configured', message: 'TV catalogue service is not configured.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
@@ -185,7 +213,7 @@ export async function GET() {
       };
     });
 
-    return NextResponse.json(
+    return jsonResponse(request, 
       {
         status: 'ok',
         channels: publicChannels,
@@ -211,7 +239,7 @@ export async function GET() {
     );
   } catch (error) {
     console.error('TV catalogue retrieval failed:', error instanceof Error ? error.message : 'unknown error');
-    return NextResponse.json(
+    return jsonResponse(request, 
       { status: 'unavailable', message: 'TV catalogue is temporarily unavailable.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
