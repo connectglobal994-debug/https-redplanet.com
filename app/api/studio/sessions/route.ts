@@ -50,7 +50,8 @@ export async function POST(request: NextRequest) {
       'studio_personas?id=eq.' + personaId + '&select=id,owner_user_id,visibility,status,age_rating&limit=1'
     );
     const persona = personas[0];
-    const canEnterPersona = Boolean(persona) && persona.age_rating === 'general' && (
+    if (!persona) return NextResponse.json({ error: 'This character is not available to your account.' }, { status: 404 });
+    const canEnterPersona = persona.age_rating === 'general' && (
       persona.owner_user_id === userId ||
       (persona.visibility === 'public' && persona.status === 'approved')
     );
