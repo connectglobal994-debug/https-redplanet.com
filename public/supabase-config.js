@@ -1,6 +1,5 @@
-/* Public browser configuration only. The anon/publishable key is designed for browser use with RLS.
-   NEVER put a Supabase service_role key or provider secret in this file. */
+/* Browser configuration contains only the public runtime-config endpoint.
+   Supabase keys are injected by the server from environment variables; never commit credentials here. */
 window.RP_SUPABASE_CONFIG = Object.freeze({
-  url: "https://jizyoxviuaegmihezaih.supabase.co",
-  anonKey: "sb_publishable_FcNad_DPj3arSADIp0j8Rg_OleVOCNg"
+  endpoint: "/api/runtime-config"
 });
