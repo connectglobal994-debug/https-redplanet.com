@@ -83,8 +83,9 @@ function LiveVideoPlayer({ url, poster }: { url: string; poster: string | null }
 
     const startPlayback = () => {
       if (cancelled || !videoRef.current) return;
-      if (isHls && window.Hls?.isSupported()) {
-        hls = new window.Hls();
+      const Hls = window.Hls;
+      if (isHls && Hls?.isSupported()) {
+        hls = new Hls();
         hls.loadSource(url);
         hls.attachMedia(videoRef.current);
       } else {
