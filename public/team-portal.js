@@ -69,7 +69,7 @@ $("ai-teacher-form")?.addEventListener("submit",async e=>{
   if(error)throw error;
   const answer=String(data?.answer||"The AI teacher did not return an answer.");
   renderAiMessage("assistant",answer);aiConversation.push({role:"assistant",content:answer});
-  say("ai-teacher-status",data?.sources?.length?"Answered using "+data.sources.length+" approved team resource(s).":"Answered without a matching published team resource. Verify company-specific instructions with your manager.");
+  say("ai-teacher-status",data?.mode==="offline_reference"?(data?.sources?.length?"Offline reference mode · retrieved "+data.sources.length+" approved team resource(s). No OpenAI credits used.":"Offline reference mode · no matching published resource found. No OpenAI credits used."):(data?.sources?.length?"Answered using "+data.sources.length+" approved team resource(s).":"Answered without a matching published team resource. Verify company-specific instructions with your manager."));
  }catch(error){aiConversation.pop();renderAiMessage("assistant","I couldn't reach the AI teacher service. Your question has not been lost—please try again after the AI service is configured.");say("ai-teacher-status",error.message||"AI teacher service unavailable.");}
  finally{button.disabled=false;input.disabled=false;input.focus();}
 });
