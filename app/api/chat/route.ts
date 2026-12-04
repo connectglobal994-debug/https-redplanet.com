@@ -8,6 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { RED_PLANET_SYSTEM_PROMPT } from '@/lib/redPlanetKnowledge';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 // Enhanced Global System Prompt enforcing strict direct answers and universal intelligence
 const GLOBAL_INTELLIGENCE_PROMPT = `
