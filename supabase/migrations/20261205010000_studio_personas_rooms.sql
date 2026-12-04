@@ -25,6 +25,8 @@ create index if not exists studio_personas_owner_created_idx
   on public.studio_personas(owner_user_id, created_at desc);
 create index if not exists studio_personas_public_gallery_idx
   on public.studio_personas(status, visibility, age_rating, is_official desc, created_at desc);
+create unique index if not exists studio_personas_official_name_uidx
+  on public.studio_personas (lower(name)) where is_official = true;
 
 create table if not exists public.studio_rooms (
   id uuid primary key default gen_random_uuid(),
@@ -126,7 +128,15 @@ drop policy if exists studio_sessions_owner_all on public.studio_ai_sessions;
 create policy studio_sessions_owner_all on public.studio_ai_sessions
   for all to authenticated
   using (owner_user_id = (select auth.uid()))
-  with check (owner_user_id = (select auth.uid()));
+  with check (
+    owner_user_id = (select auth.uid())
+    and exists (
+      select 1 from public.studio_personas p
+      where p.id = persona_id
+        and p.age_rating = 'general'
+        and (p.owner_user_id = (select auth.uid()) or (p.visibility = 'public' and p.status = 'approved'))
+    )
+  );
 
 drop policy if exists studio_messages_owner_read on public.studio_ai_messages;
 create policy studio_messages_owner_read on public.studio_ai_messages
