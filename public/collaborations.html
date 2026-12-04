@@ -17,6 +17,7 @@
 \n<div class="notice"><b>Build status:</b> This is the collaboration hub and process foundation. The partner CRM, verified contact database and outreach automation are future backend features. Listing a company as a prospective partner does not imply endorsement or an existing relationship.</div></main><footer>RED PLANET · Build together, credit clearly, protect the work.</footer><script src="supabase-config.js"></script>
 <script type="module">
 import{createClient}from"https://esm.sh/@supabase/supabase-js@2";
+await window.RP_SUPABASE_CONFIG_READY;
 const cfg=window.RP_SUPABASE_CONFIG||{};const db=createClient(cfg.url,cfg.anonKey);
 const form=document.getElementById("collab-form"),status=document.getElementById("collab-status"),list=document.getElementById("my-inquiries");
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

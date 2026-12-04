@@ -43,8 +43,8 @@ export default function HomePage() {
     <main className="w-full flex-1 bg-[#09070a] text-white">
       <style>{`
         .rp-home-nav{min-height:112px;background:#100c10;border-bottom:1px solid rgba(255,255,255,.07);display:flex;align-items:center;gap:26px;padding:18px clamp(18px,5vw,68px);position:relative;z-index:20}
-        .rp-home-logo{display:inline-flex;align-items:center;gap:10px;color:#fff;font-weight:950;letter-spacing:.09em;white-space:nowrap;text-decoration:none;font-size:20px}
-        .rp-home-links{display:flex;align-items:center;justify-content:space-between;gap:clamp(14px,2.1vw,34px);width:100%;overflow-x:auto;scrollbar-width:thin}
+        .rp-home-logo{display:inline-flex;align-items:center;gap:10px;flex:0 0 auto;color:#fff;font-weight:950;letter-spacing:.09em;white-space:nowrap;text-decoration:none;font-size:20px}
+        .rp-home-links{display:flex;flex:1 1 0;min-width:0;align-items:center;justify-content:space-between;gap:clamp(14px,2.1vw,34px);width:auto;padding-left:8px;overflow-x:auto;scrollbar-width:thin}
         .rp-home-links a{color:#d7d1d6;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap;transition:color .2s}
         .rp-home-links a:hover{color:#ff5265}
         .rp-home-hero{min-height:620px;padding:48px clamp(24px,5vw,68px) 72px;display:flex;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(7,6,9,.96) 0%,rgba(9,7,10,.85) 52%,rgba(9,7,10,.3) 100%),radial-gradient(ellipse at 78% 42%,#9d1834,#1a0b12 65%)}

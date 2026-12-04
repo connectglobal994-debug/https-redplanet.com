@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09070a">
+<title>Red Planet | Your Workspace</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+.workspace-wrap{width:min(1120px,92%);margin:54px auto 84px}
+.workspace-hero{padding:clamp(24px,5vw,48px);border:1px solid var(--rp-line);border-radius:22px;background:linear-gradient(135deg,#21131d,#101116);box-shadow:var(--rp-shadow)}
+.workspace-hero h1{font-size:clamp(2.1rem,5vw,3.5rem);line-height:1.05;margin:10px 0}
+.workspace-hero p{color:var(--rp-muted);max-width:720px}
+.workspace-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+.workspace-chip{display:inline-flex;padding:7px 11px;border:1px solid var(--rp-line);border-radius:999px;color:#d7d3dc;font-size:.8rem}
+.workspace-section{margin-top:30px}
+.workspace-section h2{font-size:1.35rem;margin:0 0 14px}
+.workspace-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.workspace-card{display:block;min-height:145px;padding:21px;border:1px solid var(--rp-line);border-radius:16px;background:linear-gradient(145deg,#19151d,#101116);color:white;text-decoration:none;transition:transform .18s ease,border-color .18s ease}
+.workspace-card:hover{transform:translateY(-2px);border-color:#e91b3e}
+.workspace-card h3{margin:0 0 8px;font-size:1.05rem}
+.workspace-card p{margin:0;color:var(--rp-muted);font-size:.9rem;line-height:1.5}
+.workspace-card .arrow{display:block;margin-top:15px;color:#ff4962;font-size:.85rem;font-weight:700}
+.workspace-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+.workspace-button{border:1px solid var(--rp-line);border-radius:10px;padding:11px 16px;background:#1a171e;color:white;cursor:pointer}
+.workspace-status{margin-top:14px;color:var(--rp-muted);font-size:.88rem}
+[hidden]{display:none!important}
+@media(max-width:600px){.workspace-wrap{margin-top:28px}.workspace-card{min-height:125px}}
+</style>
+</head>
+<body>
+<header class="navbar">
+  <a class="logo" href="/"><img src="/red-planet-mark.svg" alt="" width="28" height="28" style="vertical-align:middle;margin-right:8px">RED PLANET</a>
+  <button class="menu-toggle" type="button" aria-label="Toggle navigation">☰</button>
+  <nav class="nav-links"><a href="/">Home</a><a href="/music.html">Music</a><a href="/tv">TV & News</a><a href="/jobs">Careers</a><a href="/trading">Trading</a></nav>
+</header>
+<main class="workspace-wrap">
+  <section class="workspace-hero">
+    <p class="section-tag">YOUR RED PLANET ACCOUNT</p>
+    <h1>Welcome to your workspace<span style="color:#f31b3d">.</span></h1>
+    <p>Choose what you want to do next. Your account connects your career profile and applications with Red Planet's music, collaboration, media and member services.</p>
+    <div class="workspace-meta"><span class="workspace-chip" id="workspace-name">Loading your account…</span><span class="workspace-chip" id="workspace-roles">Checking your access…</span></div>
+    <div class="workspace-actions"><a class="btn btn-secondary" href="/account.html?view=profile">Manage profile</a><button class="workspace-button" id="signout" type="button">Sign out</button></div>
+    <p id="workspace-status" class="workspace-status" role="status" aria-live="polite">Connecting securely…</p>
+  </section>
+
+  <section class="workspace-section">
+    <h2>Work & careers</h2>
+    <div class="workspace-grid">
+      <a class="workspace-card" href="/jobs/search"><h3>Find a job</h3><p>Search remote, local, hybrid, freelance and early-career opportunities.</p><span class="arrow">Explore jobs →</span></a>
+      <a class="workspace-card" href="/career/profile"><h3>Build my CV</h3><p>Create or update your private professional profile and reusable CV.</p><span class="arrow">Open CV builder →</span></a>
+      <a class="workspace-card" href="/career/applications"><h3>My applications</h3><p>Review the jobs you have applied for and follow their recorded status.</p><span class="arrow">View applications →</span></a>
+    </div>
+  </section>
+
+  <section class="workspace-section">
+    <h2>Red Planet services</h2>
+    <div class="workspace-grid">
+      <a class="workspace-card" href="/music/submit"><h3>Music & releases</h3><p>Manage your artist submissions and release workflow.</p><span class="arrow">Open music workspace →</span></a>
+      <a class="workspace-card" href="/collaborations.html"><h3>Collaborations</h3><p>Explore creative and business collaboration opportunities.</p><span class="arrow">Explore collaborations →</span></a>
+      <a class="workspace-card" href="/tv"><h3>TV & news</h3><p>Watch Red Planet programming and explore editorial content.</p><span class="arrow">Open TV & news →</span></a>
+      <a class="workspace-card" href="/ai"><h3>AI Studio</h3><p>Explore AI tools and supported creative workflows.</p><span class="arrow">Open AI Studio →</span></a>
+      <a class="workspace-card" href="/trading"><h3>Trading</h3><p>Open the trading area and review the available workspace.</p><span class="arrow">Open trading →</span></a>
+      <a class="workspace-card" href="/payments.html"><h3>Membership & plans</h3><p>Review Red Planet membership plans and account options.</p><span class="arrow">View plans →</span></a>
+    </div>
+  </section>
+
+  <section id="team-card" class="workspace-section" hidden>
+    <h2>Team workspace</h2>
+    <div class="workspace-grid">
+      <a class="workspace-card" href="/team-portal.html"><h3>Team OS & AI Academy</h3><p>Open your staff workspace for assigned tasks, learning progress and team operations.</p><span class="arrow">Open team workspace →</span></a>
+    </div>
+  </section>
+</main>
+<footer class="footer"><p>Red Planet © 2026 · Your workspace</p></footer>
+<script src="/supabase-config.js"></script>
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const status = document.getElementById("workspace-status");
+let client = null;
+
+function showStatus(text, isError = false) {
+  status.textContent = text;
+  status.style.color = isError ? "#ff9ba4" : "";
+}
+
+async function clearServerSession() {
+  await fetch("/api/account/session", { method: "DELETE" }).catch(() => undefined);
+}
+
+async function boot() {
+  try {
+    if (!window.RP_SUPABASE_CONFIG_READY) throw new Error("Account configuration is unavailable.");
+    const config = await window.RP_SUPABASE_CONFIG_READY;
+    if (!config?.url?.startsWith("https://") || !config?.anonKey?.startsWith("sb_publishable_")) {
+      throw new Error("The Red Planet account connection is not configured.");
+    }
+    client = createClient(config.url, config.anonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    const session = data.session;
+    if (!session?.user) {
+      window.location.replace("/account.html");
+      return;
+    }
+
+    // Keep Next.js career and application APIs in sync with the browser session.
+    const sync = await fetch("/api/account/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accessToken: session.access_token,
+        refreshToken: session.refresh_token,
+        expiresIn: session.expires_in
+      })
+    });
+    if (!sync.ok) {
+      const detail = await sync.json().catch(() => ({}));
+      throw new Error(detail.error || "Your secure portal session could not be established.");
+    }
+
+    const { data: profile } = await client.from("profiles")
+      .select("display_name")
+      .eq("id", session.user.id)
+      .maybeSingle();
+    const displayName = profile?.display_name || session.user.user_metadata?.full_name || session.user.email || "Red Planet member";
+    document.getElementById("workspace-name").textContent = displayName;
+
+    const { data: roleRows, error: rolesError } = await client.from("user_roles")
+      .select("role")
+      .eq("user_id", session.user.id);
+    const roles = !rolesError && Array.isArray(roleRows) ? roleRows.map(row => row.role) : [];
+    document.getElementById("workspace-roles").textContent = roles.length ? roles.join(" · ") : "General member access";
+    const staffRoles = new Set(["administrator", "editor", "moderator", "finance_operator"]);
+    document.getElementById("team-card").hidden = !roles.some(role => staffRoles.has(role));
+
+    if (rolesError) {
+      showStatus("You are signed in. Your general workspace is ready; role-specific access could not be checked.");
+    } else if (!roles.length) {
+      showStatus("Your account is active. Choose a service above; staff permissions are assigned separately when approved.");
+    } else {
+      showStatus("Your account is active. The workspace links above are ready.");
+    }
+  } catch (error) {
+    showStatus(error instanceof Error ? error.message : "Workspace could not be loaded.", true);
+  }
+}
+
+document.getElementById("signout").addEventListener("click", async () => {
+  const button = document.getElementById("signout");
+  button.disabled = true;
+  try {
+    if (client) {
+      const { error } = await client.auth.signOut();
+      if (error) throw error;
+    }
+    await clearServerSession();
+    window.location.replace("/account.html");
+  } catch (error) {
+    button.disabled = false;
+    showStatus(error instanceof Error ? error.message : "Sign-out failed.", true);
+  }
+});
+
+boot();
+</script>
+<script src="/script.js"></script>
+</body>
+</html>
