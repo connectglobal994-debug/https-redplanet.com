@@ -1,0 +1,38 @@
+name: Red Planet Production Smoke Checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 */2 * * *'
+  push:
+    branches:
+      - nextjs-portal-migration
+    paths:
+      - 'scripts/production-smoke.mjs'
+      - '.github/workflows/production-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: red-planet-production-smoke
+  cancel-in-progress: true
+
+jobs:
+  production-smoke:
+    name: Public API, page and access-control checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Test production
+        run: node scripts/production-smoke.mjs
+        env:
+          RED_PLANET_BASE_URL: https://www.redplanet.com
