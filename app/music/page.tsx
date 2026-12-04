@@ -392,11 +392,8 @@ export default function RedPlanetMusicHubPage() {
                 <div key={station.id} className="glass-panel p-6 rounded-3xl border border-white/15 space-y-4 hover:border-marsRed/50 transition-all flex flex-col justify-between shadow-xl">
                   <div className="space-y-2">
                     <div className="flex justify-between items-center text-[10px] text-neonCyan font-mono">
-                      <span>{station.frequency}</span>
-                      <span className="text-emerald-400 flex items-center gap-1">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                        Programming preview
-                      </span>
+                      <span>IN DEVELOPMENT</span>
+                      <span className="text-amber-300">NOT LIVE YET</span>
                     </div>
                     <h3 className="text-lg font-bold text-white uppercase font-sans">{station.title}</h3>
                     <p className="text-xs text-neutral-300">{station.subtitle}</p>
@@ -405,16 +402,8 @@ export default function RedPlanetMusicHubPage() {
                     <span className="text-[10px] text-neutral-500 uppercase">Stream delivery is not connected</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (tracks.length > 0) {
-                          const firstTrack = tracks[0];
-                          if (firstTrack) {
-                            setPlaylist(tracks);
-                            playTrack(firstTrack);
-                          }
-                        }
-                      }}
-                      className="px-4 py-2 rounded-xl bg-marsRed hover:bg-marsRed/80 text-xs text-white uppercase font-bold tracking-wider shadow-mars transition-all"
+                      disabled
+                      className="px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-xs text-neutral-500 uppercase font-bold tracking-wider cursor-not-allowed"
                     >
                       Coming Soon
                     </button>
