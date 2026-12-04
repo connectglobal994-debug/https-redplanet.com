@@ -84,7 +84,7 @@ type LiveStreamRow = {
 };
 
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
 const VIDEO_BUCKET = 'rp-tv-media';
 
 function isHttpsUrl(value: string | null): value is string {
@@ -114,7 +114,7 @@ async function signTVAsset(objectPath: string): Promise<string | null> {
       method: 'POST',
       headers: {
         apikey: SERVICE_ROLE_KEY,
-        Authorization: `Bearer ${SERVICE_ROLE_KEY}`,
+        ...(SERVICE_ROLE_KEY.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + SERVICE_ROLE_KEY }),
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ expiresIn: 3600 }),
