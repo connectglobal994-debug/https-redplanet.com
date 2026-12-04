@@ -1,0 +1,238 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const PRIVATE_BUCKET = 'rp-music-private';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const AUDIO_EXTENSIONS = new Set(['mp3','wav','m4a','mp4','aac','ogg','flac','webm']);
+const IMAGE_EXTENSIONS = new Set(['jpg','jpeg','png','webp']);
+
+type SubmissionBody = {
+  submissionId?: unknown;
+  artistName?: unknown;
+  title?: unknown;
+  submissionType?: unknown;
+  description?: unknown;
+  genre?: unknown;
+  releaseDate?: unknown;
+  audioPath?: unknown;
+  artworkPath?: unknown;
+  rightsDeclaration?: unknown;
+  aiAssistanceDisclosed?: unknown;
+  sampleDisclosure?: unknown;
+  contributorCredits?: unknown;
+  action?: unknown;
+};
+
+function jsonError(message: string, status: number) {
+  return NextResponse.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
+function encodePath(path: string) {
+  return path.split('/').map(encodeURIComponent).join('/');
+}
+
+function env() {
+  return {
+    url: process.env.SUPABASE_URL?.replace(/\/$/, ''),
+    anon: process.env.SUPABASE_ANON_KEY,
+    service: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  };
+}
+
+function getAccessToken(request: NextRequest) {
+  const authorization = request.headers.get('authorization');
+  return authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
+    ?? request.cookies.get('rp_access_token')?.value
+    ?? null;
+}
+
+async function userRest<T>(url: string, anon: string, token: string, path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set('apikey', anon);
+  headers.set('Authorization', 'Bearer ' + token);
+  headers.set('Content-Type', 'application/json');
+  const response = await fetch(url + '/rest/v1/' + path, {
+    ...init, headers, cache: 'no-store', signal: AbortSignal.timeout(10000),
+  });
+  const raw = await response.text();
+  if (!response.ok) throw new Error('Supabase request failed (' + response.status + '): ' + raw.slice(0, 240));
+  return (raw ? JSON.parse(raw) : undefined) as T;
+}
+
+async function removePrivateObject(url: string, service: string, objectPath: string) {
+  await fetch(url + '/storage/v1/object/' + PRIVATE_BUCKET + '/' + encodePath(objectPath), {
+    method: 'DELETE',
+    headers: { apikey: service, Authorization: 'Bearer ' + service },
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => undefined);
+}
+
+async function verifyPrivateObject(url: string, service: string, objectPath: string, maxBytes: number, expectedTypes: string[]) {
+  const response = await fetch(
+    url + '/storage/v1/object/info/' + PRIVATE_BUCKET + '/' + encodePath(objectPath),
+    {
+      headers: { apikey: service, Authorization: 'Bearer ' + service },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!response.ok) return { ok: false as const, error: 'Uploaded file was not found in private music storage.' };
+  const info = await response.json().catch(() => ({})) as {
+    size?: unknown; contentLength?: unknown; mimetype?: unknown; metadata?: { size?: unknown; mimetype?: unknown };
+  };
+  const sizeValue = Number(info.size ?? info.contentLength ?? info.metadata?.size ?? 0);
+  const mime = String(info.mimetype ?? info.metadata?.mimetype ?? '');
+  if (!Number.isFinite(sizeValue) || sizeValue <= 0 || sizeValue > maxBytes) {
+    return { ok: false as const, error: 'Uploaded file is empty or exceeds its size limit.' };
+  }
+  if (mime && !expectedTypes.includes(mime)) return { ok: false as const, error: 'Uploaded file type does not match the declared format.' };
+  return { ok: true as const, size: sizeValue };
+}
+
+export async function POST(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId || !UUID.test(userId)) return jsonError('Sign in before submitting music.', 401);
+  if (!hasSupabaseAdminConfig()) return jsonError('Music submission storage is not configured.', 503);
+
+  const { url, anon, service } = env();
+  const token = getAccessToken(request);
+  if (!url || !anon || !service || !token) return jsonError('Music submission configuration is incomplete.', 503);
+
+  let body: SubmissionBody;
+  try { body = await request.json() as SubmissionBody; }
+  catch { return jsonError('A valid JSON request is required.', 400); }
+
+  const submissionId = typeof body.submissionId === 'string' ? body.submissionId : '';
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  const artistName = typeof body.artistName === 'string' ? body.artistName.trim() : '';
+  const submissionType = typeof body.submissionType === 'string' ? body.submissionType : 'single';
+  const description = typeof body.description === 'string' ? body.description.trim().slice(0, 3000) : '';
+  const genre = typeof body.genre === 'string' ? body.genre.trim().slice(0, 100) : '';
+  const releaseDate = typeof body.releaseDate === 'string' && body.releaseDate ? body.releaseDate : null;
+  const audioPath = typeof body.audioPath === 'string' ? body.audioPath : '';
+  const artworkPath = typeof body.artworkPath === 'string' && body.artworkPath ? body.artworkPath : null;
+  const action = body.action === 'submit' ? 'submit' : 'draft';
+
+  if (!UUID.test(submissionId) || title.length < 2 || title.length > 160 || artistName.length < 2 || artistName.length > 120) {
+    return jsonError('Submission ID, artist name and a valid track title are required.', 400);
+  }
+  if (!['single','ep','album','demo','other'].includes(submissionType)) {
+    return jsonError('Choose a valid submission type.', 400);
+  }
+  if (body.rightsDeclaration !== true) {
+    return jsonError('Confirm that you own or have permission to submit this audio and artwork.', 400);
+  }
+  if (releaseDate && (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || Number.isNaN(Date.parse(releaseDate)))) {
+    return jsonError('Release date must be a valid calendar date.', 400);
+  }
+
+  const audioMatch = audioPath.match(new RegExp('^' + userId + '/' + submissionId + '/audio\\.([a-z0-9]+)$'));
+  const artworkMatch = artworkPath
+    ? artworkPath.match(new RegExp('^' + userId + '/' + submissionId + '/artwork\\.([a-z0-9]+)$'))
+    : null;
+  if (!audioMatch || !AUDIO_EXTENSIONS.has(audioMatch[1])) return jsonError('Audio upload path is invalid. Prepare a fresh upload and try again.', 400);
+  if (artworkPath && (!artworkMatch || !IMAGE_EXTENSIONS.has(artworkMatch[1]))) return jsonError('Artwork upload path is invalid.', 400);
+
+  const credits = Array.isArray(body.contributorCredits)
+    ? body.contributorCredits.filter((value): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null && !Array.isArray(value)
+      ).slice(0, 30)
+    : [];
+  const aiAssistanceDisclosed = body.aiAssistanceDisclosed === true;
+  const sampleDisclosure = typeof body.sampleDisclosure === 'string' ? body.sampleDisclosure.trim().slice(0, 1200) : null;
+
+  try {
+    const audioCheck = await verifyPrivateObject(url, service, audioPath, 50 * 1024 * 1024,
+      ['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/aac','audio/ogg','audio/flac','audio/webm']);
+    if (!audioCheck.ok) return jsonError(audioCheck.error, 400);
+
+    if (artworkPath) {
+      const artworkCheck = await verifyPrivateObject(url, service, artworkPath, 8 * 1024 * 1024,
+        ['image/jpeg','image/png','image/webp']);
+      if (!artworkCheck.ok) {
+        await removePrivateObject(url, service, audioPath);
+        return jsonError(artworkCheck.error, 400);
+      }
+    }
+
+    const existingProfiles = await userRest<Array<{ id: string; artist_name: string }>>(
+      url, anon, token,
+      'artist_profiles?select=id,artist_name&owner_user_id=eq.' + userId + '&limit=1',
+    );
+    let artistProfileId = existingProfiles[0]?.id;
+    if (!artistProfileId) {
+      const createdProfiles = await userRest<Array<{ id: string }>>(
+        url, anon, token, 'artist_profiles',
+        {
+          method: 'POST',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({ owner_user_id: userId, artist_name: artistName }),
+        },
+      );
+      artistProfileId = createdProfiles[0]?.id;
+    } else if (existingProfiles[0].artist_name !== artistName) {
+      await userRest(url, anon, token, 'artist_profiles?id=eq.' + artistProfileId, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({ artist_name: artistName, updated_at: new Date().toISOString() }),
+      });
+    }
+    if (!artistProfileId) throw new Error('Could not create the artist profile.');
+
+    await userRest(url, anon, token, 'music_submissions', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify({
+        id: submissionId,
+        artist_profile_id: artistProfileId,
+        title,
+        submission_type: submissionType,
+        status: 'draft',
+        description: description || null,
+        genre: genre || null,
+        release_date: releaseDate,
+        audio_object_path: audioPath,
+        artwork_object_path: artworkPath,
+        rights_declaration: true,
+        ai_assistance_disclosed: aiAssistanceDisclosed,
+        contributor_credits: credits,
+        sample_disclosure: sampleDisclosure,
+      }),
+    });
+
+    if (action === 'submit') {
+      try {
+        await userRest(url, anon, token, 'music_submissions?id=eq.' + submissionId, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
+        });
+      } catch (error) {
+        console.warn('Music submission saved as draft after submit transition failed:', error instanceof Error ? error.message : 'unknown error');
+        return NextResponse.json({
+          ok: true,
+          submissionId,
+          status: 'draft',
+          message: 'Your music files and draft are saved, but the submission step did not complete. You can submit it again from your artist workspace.',
+        }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      submissionId,
+      status: action === 'submit' ? 'submitted' : 'draft',
+      message: action === 'submit' ? 'Your music has been submitted for review.' : 'Your draft has been saved privately.',
+    }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('Music submission save failed:', error instanceof Error ? error.message : 'unknown error');
+    await removePrivateObject(url, service, audioPath);
+    if (artworkPath) await removePrivateObject(url, service, artworkPath);
+    return jsonError('Your submission could not be saved. Your private upload was cleaned up where possible; please try again.', 503);
+  }
+}
