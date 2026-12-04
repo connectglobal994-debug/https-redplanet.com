@@ -4,7 +4,6 @@ import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const PRIVATE_BUCKET = 'rp-music-private';
 const DELIVERY_BUCKET = 'rp-music-public';
 const MAX_LIMIT = 200;
 
@@ -25,6 +24,7 @@ type TrackRow = {
   title: string;
   track_number: number;
   audio_delivery_path: string | null;
+  artwork_delivery_path: string | null;
   duration_seconds: number | null;
   explicit_content: boolean;
 };
@@ -34,7 +34,6 @@ type SubmissionRow = {
   id: string;
   genre: string | null;
   description: string | null;
-  artwork_object_path: string | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -130,7 +129,7 @@ export async function GET(request: NextRequest) {
     const [trackRows, artists, submissions] = await Promise.all([
       releaseIds.length
         ? supabaseAdmin<TrackRow[]>(
-            'tracks?select=id,release_id,title,track_number,audio_delivery_path,duration_seconds,explicit_content'
+            'tracks?select=id,release_id,title,track_number,audio_delivery_path,artwork_delivery_path,duration_seconds,explicit_content'
             + `&release_id=in.(${releaseIds.join(',')})&order=track_number.asc&limit=500`,
           )
         : Promise.resolve([] as TrackRow[]),
@@ -141,7 +140,7 @@ export async function GET(request: NextRequest) {
         : Promise.resolve([] as ArtistRow[]),
       submissionIds.length
         ? supabaseAdmin<SubmissionRow[]>(
-            'music_submissions?select=id,genre,description,artwork_object_path'
+            'music_submissions?select=id,genre,description'
             + `&id=in.(${submissionIds.join(',')})`,
           )
         : Promise.resolve([] as SubmissionRow[]),
@@ -163,12 +162,12 @@ export async function GET(request: NextRequest) {
     const audioByTrackId = new Map(signedAudio.filter((item): item is { id: string; url: string } => Boolean(item.url)).map((item) => [item.id, item.url]));
 
     const artworkPaths = [...new Set(
-      releases.map((release) => submissionById.get(release.submission_id)?.artwork_object_path)
+      playable.map((track) => track.artwork_delivery_path)
         .filter((value): value is string => typeof value === 'string' && value.length > 0),
     )];
     const signedArtwork = await Promise.all(artworkPaths.map(async (path) => ({
       path,
-      url: await signMusicObject(PRIVATE_BUCKET, path),
+      url: await signMusicObject(DELIVERY_BUCKET, path),
     })));
     const artworkByPath = new Map(signedArtwork.filter((item): item is { path: string; url: string } => Boolean(item.url)).map((item) => [item.path, item.url]));
 
@@ -178,7 +177,7 @@ export async function GET(request: NextRequest) {
       if (!audioUrl || !release) return [];
       const artist = artistById.get(release.artist_profile_id);
       const submission = submissionById.get(release.submission_id);
-      const artwork = submission?.artwork_object_path ? artworkByPath.get(submission.artwork_object_path) : undefined;
+      const artwork = row.artwork_delivery_path ? artworkByPath.get(row.artwork_delivery_path) : undefined;
       return [{
         id: row.id,
         title: row.title,
