@@ -2,7 +2,10 @@
 
 **Status:** Approved product direction; implementation plan, not a claim that integrations are live.  
 **Primary repository:** `connectglobal994-debug/https-redplanet.com`  
-**Primary branch:** `main`
+**Default repository branch:** `main`  
+**Vercel production release branch (verified 4 Dec 2026):** `nextjs-portal-migration`  
+**Current TV/AI integration preview:** `feature/tv-backend-connection` (draft PR #21; not promoted to production)  
+**Detailed studio/live/integrations specification:** [RED_PLANET_STUDIO_LIVE_COMMERCIAL_BLUEPRINT.md](./RED_PLANET_STUDIO_LIVE_COMMERCIAL_BLUEPRINT.md)
 
 ## 1. Confirmed product decisions
 
@@ -177,3 +180,48 @@ Red Planet is ready for commercial launch only when:
 8. Monitoring, backups, incident response and support ownership are in place.
 
 **This document is an implementation plan. It does not mean any external account, backend, payment provider, AI provider or DNS setting has been connected.**
+
+## 9. December 4, 2026 — verified release state and new product scope
+
+This section supersedes earlier general status statements where they conflict with the branch-aware evidence below.
+
+### Release and backend status
+
+- The `redplanet.com` Vercel project has a READY production deployment mapped to the `nextjs-portal-migration` branch. A successful deployment proves the build/deployment completed; it does not prove every customer journey.
+- The more recent `feature/tv-backend-connection` branch is a READY preview and open draft PR #21. It is not on the public domain. Keep it in preview until the documented environment, migration, administrator and API smoke-test gates pass.
+- The production Supabase project is healthy and all 58 public tables in the inspected catalogue have RLS enabled. This is a positive control, not proof that every policy is least-privilege.
+- The production public TV catalogue, TV media, connected social accounts, social publishing jobs, payment records/intents and job listings are empty at the time of this review. The platform must not show invented catalogue items, connected-account status, viewing statistics or payment success.
+- The current `nextjs-portal-migration` static browser configuration file `public/supabase-config.js` contains the development Supabase project URL and publishable key. This is a release blocker for public browser-facing pages using that configuration; the PR #21 runtime-config change must be verified before promotion.
+- PR #21's release notes document a deliberately fail-closed/missing server-side service-role configuration for its preview and an empty production placeholder. Do not expose a service-role key or copy a development secret into production. Configure the correct project-specific key only in encrypted Vercel environment settings, then smoke-test the server API.
+- Applied migration history includes SQL not represented by corresponding committed migration source files. Recover and reconcile those definitions before any remote database push.
+- The six authenticated-callable SECURITY DEFINER functions and password-protection warning require policy-aware remediation and regression testing. Do not casually revoke access until the RLS call paths are proven.
+
+### TV, AI and Connect product gaps
+
+- PR #21's `GET /api/tv` returns published channels/programmes/articles and signed approved media. It does not implement live broadcast lifecycle, ingest credential rotation, provider event verification, stream monitoring or moderated real-time chat.
+- The reference's virtual female/male character creator is not present in the audited product. Build it as a separate member-facing Studio capability with named fictional personas, versions, sessions, consent-based memory, moderation and per-user usage controls.
+- The 15-provider social catalogue is a registry, not 15 working connections. Official OAuth, account authorization, provider webhooks, background publishing workers, retries, revocation and end-to-end provider approvals remain to be completed.
+- The AI Teacher has an approved-resource fallback, but the PR reports that the external model provider currently returns insufficient-quota errors. Clearly label source retrieval as reference material; do not describe it as a generated model answer.
+- PayPal and Flutterwave server functions are deployed, but payment records are empty and a complete sandbox checkout/refund/cancellation journey is not evidenced. Keep checkout disabled until the owner supplies requirements and approves sandbox testing.
+
+### New scope added to the roadmap
+
+Treat the product as one unified Red Planet platform. Implement the detailed design in `RED_PLANET_STUDIO_LIVE_COMMERCIAL_BLUEPRINT.md`, covering:
+- one platform navigation and shared member/account model;
+- the TV viewer, newsroom, producer CMS and broadcast control room;
+- a provider-neutral managed live-streaming pipeline and moderated chat;
+- a named female/male virtual-persona studio with secure session memory and usage accounting;
+- official WhatsApp Business, TikTok, YouTube and later social connectors;
+- transparent commercial products and the RED PLANET // CAPITAL ENGINE reporting boundaries;
+- the three-role technical hiring plan, paid trial rubric and security rules;
+- unit, API, RLS, provider, payment sandbox and desktop/mobile end-to-end acceptance tests.
+
+### Updated implementation order
+
+1. **Release safety:** correct environment routing, migrate source reconciliation, production administrator/RLS review, secrets and API smoke tests.
+2. **TV foundation:** complete producer workflow and one provider-backed live pilot; keep chat unavailable until moderation and identity tests pass.
+3. **Studio personas:** ship named female/male fictional persona creation, private sessions, AI disclosure, memory controls and cost limits.
+4. **Connect:** authorize one WhatsApp Business account and one TikTok creator account through official developer flows; build provider workers and prove revocation.
+5. **Commercial launch:** validate product/pricing, complete provider sandbox payment tests, legal and finance controls, backup/restore and incident drills.
+
+No phase is complete solely because its page, table, function or deployment exists. Each requires the acceptance evidence defined in the specification.
