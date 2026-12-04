@@ -42,7 +42,7 @@ function safePath(path: string) {
 
 function supabaseConfig() {
   return {
-    url: process.env.SUPABASE_URL?.replace(/\\/$/, ''),
+    url: process.env.SUPABASE_URL?.endsWith('/') ? process.env.SUPABASE_URL.slice(0, -1) : process.env.SUPABASE_URL,
     key: process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY,
   };
 }
