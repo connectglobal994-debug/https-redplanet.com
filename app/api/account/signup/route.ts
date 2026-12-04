@@ -4,7 +4,7 @@ export const runtime = 'nodejs';
 
 export async function POST(request: NextRequest) {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const key = process.env.SUPABASE_ANON_KEY;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   if (!url || !key) return NextResponse.json({ error: 'Account registration is not configured.' }, { status: 503 });
 
   let body: { email?: unknown; password?: unknown; fullName?: unknown };
