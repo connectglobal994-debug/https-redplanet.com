@@ -60,6 +60,18 @@ The current feature branch keeps the original broadcast intent while replacing u
 - Private uploads, producer/editor review, approved visibility and Supabase RLS remain the publishing boundary.
 - Demo channel URLs, made-up signal percentages, demo ticker headlines, fake chat and the old static track catalogue must not be reintroduced as live content.
 
+## Current portal integration update (2026-12-04)
+
+The current feature branch now incorporates the original broadcast design language without reverting the original prototype's fake live data:
+
+- `components/tv/RNNBroadcastHeader.tsx` provides the RedPlanet.TV masthead, News / Channels / Schedule / About navigation, Mars 2285 identity, an Earth UTC relay clock, a procedural Mars/orbital visual adapted from the original `Mars3DHero` idea, and a restrained CRT scanline overlay.
+- `app/tv/page.tsx` uses this masthead and connects each navigation item to the current TV page sections. The programme schedule is built from the published `programs` array returned by `GET /api/tv`; it is not a sample timetable.
+- News stories and channel choices remain bound to the existing published TV API; approved Music catalogue items remain bound to `GET /api/tracks`.
+- Audience chat is still clearly shown as not connected. No fabricated comments or viewer counts were reintroduced.
+- The feature branch's Vercel build completed successfully after these changes (Next.js compilation, TypeScript, static-page generation and route compilation); the preview reported no runtime errors in the monitored window. The protected preview could not be opened through the public web fetcher, so a staff-account visual smoke test remains required.
+
+**Production merge gate:** Vercel Production currently has `SUPABASE_SERVICE_ROLE_KEY` recorded as an explicitly empty fail-closed placeholder. The new `/api/tv` route requires that server-only key to query the TV catalogue and sign private media URLs. Do not merge this feature branch into the Vercel domain-serving `nextjs-portal-migration` branch until the production service-role secret is added securely in Vercel and a production TV API smoke test succeeds. Never place the key in source control or chat.
+
 ## Hosting boundary
 
 The connected Vercel team exposes the `redplanet-preview` project and the `redplanet.com` / `www.redplanet.com` project domains. `redplanet.tv` is not attached to that Vercel team. The external RNN site and its host/source project have not been proven to be the same deployment. Do not alter the external DNS, replace its live deployment, or claim that the new portal preview has upgraded `redplanet.tv`. The current feature branch only provides the shared read-only APIs and the portal-side link; the external RNN frontend must be updated on the hosting project that actually owns it.
