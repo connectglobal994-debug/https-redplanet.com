@@ -3,6 +3,34 @@ import { NextRequest, NextResponse } from 'next/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const CORS_ALLOWED_ORIGINS = new Set([
+  'https://redplanet.tv',
+  'https://www.redplanet.tv',
+  'https://redplanet.com',
+  'https://www.redplanet.com',
+]);
+
+function withPublicCors(request: NextRequest, response: NextResponse) {
+  const origin = request.headers.get('origin');
+  response.headers.set('Vary', 'Origin');
+  if (origin && CORS_ALLOWED_ORIGINS.has(origin)) {
+    response.headers.set('Access-Control-Allow-Origin', origin);
+    response.headers.set('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    response.headers.set('Access-Control-Allow-Headers', 'apikey, authorization, content-type');
+    response.headers.set('Access-Control-Max-Age', '86400');
+  }
+  return response;
+}
+
+function jsonResponse(request: NextRequest, body: unknown, init?: ResponseInit) {
+  return withPublicCors(request, NextResponse.json(body, init));
+}
+
+export async function OPTIONS(request: NextRequest) {
+  return withPublicCors(request, new NextResponse(null, { status: 204 }));
+}
+
+
 const DELIVERY_BUCKET = 'rp-music-public';
 const MAX_LIMIT = 200;
 
@@ -78,7 +106,7 @@ export async function GET(request: NextRequest) {
   const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
   const publishableKey = process.env.SUPABASE_ANON_KEY;
   if (!baseUrl || !publishableKey) {
-    return NextResponse.json(
+    return jsonResponse(request, 
       { status: 'not_configured', tracks: [], message: 'Music catalogue configuration is not available.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
@@ -110,7 +138,7 @@ export async function GET(request: NextRequest) {
     );
     if (!response.ok) {
       console.error('Published music catalogue view returned:', response.status);
-      return NextResponse.json(
+      return jsonResponse(request, 
         { status: 'unavailable', tracks: [], message: 'The published music catalogue is temporarily unavailable.' },
         { status: 503, headers: { 'Cache-Control': 'no-store' } },
       );
@@ -118,7 +146,7 @@ export async function GET(request: NextRequest) {
 
     const rows = await response.json() as CatalogueRow[];
     if (!rows.length) {
-      return NextResponse.json({
+      return jsonResponse(request, {
         status: 'catalog_empty',
         totalTracks: 0,
         returned: 0,
@@ -185,7 +213,7 @@ export async function GET(request: NextRequest) {
     }));
     const page = signed.filter((track): track is NonNullable<typeof track> => Boolean(track));
 
-    return NextResponse.json({
+    return jsonResponse(request, {
       status: 'success',
       totalTracks: total,
       returned: page.length,
@@ -197,7 +225,7 @@ export async function GET(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
     console.error('Published music catalogue retrieval failed:', error instanceof Error ? error.message : 'unknown error');
-    return NextResponse.json(
+    return jsonResponse(request, 
       { status: 'unavailable', tracks: [], message: 'The published music catalogue is temporarily unavailable.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
