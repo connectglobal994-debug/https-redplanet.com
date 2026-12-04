@@ -164,8 +164,10 @@ export async function POST(request: NextRequest) {
   const artworkMatch = artworkPath
     ? artworkPath.match(new RegExp('^' + userId + '/' + submissionId + '/artwork\\.([a-z0-9]+)$'))
     : null;
-  if (!audioMatch || !AUDIO_EXTENSIONS.has(audioMatch[1])) return jsonError('Audio upload path is invalid. Prepare a fresh upload and try again.', 400);
-  if (artworkPath && (!artworkMatch || !IMAGE_EXTENSIONS.has(artworkMatch[1]))) return jsonError('Artwork upload path is invalid.', 400);
+  const audioExtension = audioMatch?.[1] ?? '';
+  if (!audioExtension || !AUDIO_EXTENSIONS.has(audioExtension)) return jsonError('Audio upload path is invalid. Prepare a fresh upload and try again.', 400);
+  const artworkExtension = artworkMatch?.[1] ?? '';
+  if (artworkPath && (!artworkExtension || !IMAGE_EXTENSIONS.has(artworkExtension))) return jsonError('Artwork upload path is invalid.', 400);
 
   const credits = Array.isArray(body.contributorCredits)
     ? body.contributorCredits.filter((value): value is Record<string, unknown> =>
@@ -193,7 +195,8 @@ export async function POST(request: NextRequest) {
       url, anon, token,
       'artist_profiles?select=id,artist_name&owner_user_id=eq.' + userId + '&limit=1',
     );
-    let artistProfileId = existingProfiles[0]?.id;
+    const existingProfile = existingProfiles[0];
+    let artistProfileId = existingProfile?.id;
     if (!artistProfileId) {
       const createdProfiles = await userRest<Array<{ id: string }>>(
         url, anon, token, 'artist_profiles',
@@ -204,7 +207,7 @@ export async function POST(request: NextRequest) {
         },
       );
       artistProfileId = createdProfiles[0]?.id;
-    } else if (existingProfiles[0].artist_name !== artistName) {
+    } else if (existingProfile && existingProfile.artist_name !== artistName) {
       await userRest(url, anon, token, 'artist_profiles?id=eq.' + artistProfileId, {
         method: 'PATCH',
         headers: { Prefer: 'return=minimal' },
