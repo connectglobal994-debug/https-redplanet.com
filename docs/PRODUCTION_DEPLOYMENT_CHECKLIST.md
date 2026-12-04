@@ -11,6 +11,15 @@ Last updated: 2026-12-04
 - Development project remains separate: `jizyoxviuaegmihezaih`
 - Do not copy development customer, user, payment, trading, or private media data into production without a separately approved data migration.
 
+## Supabase CLI target selection
+
+`supabase/config.toml` uses the environment-neutral local project name `red-planet-platform`; it no longer embeds the development project reference. The hosted project is selected explicitly when linking the CLI:
+
+- Development: `npx supabase link --project-ref jizyoxviuaegmihezaih`
+- Production: `npx supabase link --project-ref zvrlblrjrjklypxwjkyf`
+
+Before any remote migration command, verify which project is linked. Do not run `db push` against production until the full migration history has been reviewed and the production target has been explicitly confirmed. The production schema described below is already applied.
+
 ## Database migration state
 
 The repository migrations have been applied to the production project. A production catch-up migration records the verified development-only schema additions that were missing from the repository migration history. The production database currently has 58 public tables and row-level security enabled on all 58.
