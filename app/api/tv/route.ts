@@ -75,10 +75,10 @@ export async function GET(request: NextRequest) {
   if (!SUPABASE_URL || !PUBLIC_KEY) return json(request, { status: 'not_configured', message: 'TV public catalogue configuration is unavailable.' }, 503);
   try {
     const [channels, programs, tvArticles, newsArticles] = await Promise.all([
-      publicRows<ChannelRow[]>('tv_channels?select=id,slug,title,description,category,channel_type,stream_url&status=eq.published&order=created_at.asc&limit=100'),
-      publicRows<ProgramRow[]>('tv_programs?select=id,channel_id,title,description,media_asset_id,poster_asset_id,program_type,published_at,scheduled_at&status=eq.published&order=published_at.desc&limit=200'),
-      publicRows<TvArticleRow[]>('tv_articles?select=id,title,slug,category,summary,source_name,source_url,published_at&status=eq.published&order=published_at.desc&limit=50'),
-      publicRows<NewsArticleRow[]>('news_articles?select=id,title,summary,url,source,category,published_at&published=eq.true&order=published_at.desc&limit=50'),
+      publicRows<ChannelRow>('tv_channels?select=id,slug,title,description,category,channel_type,stream_url&status=eq.published&order=created_at.asc&limit=100'),
+      publicRows<ProgramRow>('tv_programs?select=id,channel_id,title,description,media_asset_id,poster_asset_id,program_type,published_at,scheduled_at&status=eq.published&order=published_at.desc&limit=200'),
+      publicRows<TvArticleRow>('tv_articles?select=id,title,slug,category,summary,source_name,source_url,published_at&status=eq.published&order=published_at.desc&limit=50'),
+      publicRows<NewsArticleRow>('news_articles?select=id,title,summary,url,source,category,published_at&published=eq.true&order=published_at.desc&limit=50'),
     ]);
 
     // Approved private media can be signed when the privileged Production key exists.
