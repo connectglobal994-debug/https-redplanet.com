@@ -37,7 +37,6 @@ begin
  where public.rp_ai_usage_buckets.request_count < 12
  returning request_count into v_minute;
  if v_minute is null then raise exception 'AI minute quota exceeded' using errcode='P0001'; end if;
-
  insert into public.rp_ai_usage_buckets(user_id,bucket_scope,bucket_start,request_count,chars_total)
  values(p_user_id,'day',v_day_start,1,p_request_chars)
  on conflict(user_id,bucket_scope,bucket_start) do update

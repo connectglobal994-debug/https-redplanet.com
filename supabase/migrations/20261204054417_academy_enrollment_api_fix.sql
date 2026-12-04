@@ -18,10 +18,8 @@ begin
  if not found or v_cohort.status <> 'open' then raise exception 'Cohort is not open' using errcode='55000'; end if;
  select count(*) into v_count from public.rp_academy_enrollments where cohort_id=p_cohort_id and status <> 'withdrawn';
  if v_count >= v_cohort.capacity then raise exception 'Cohort is full' using errcode='23514'; end if;
- insert into public.rp_academy_enrollments(cohort_id,user_id)
- values(p_cohort_id,p_user_id)
- on conflict(cohort_id,user_id) do update set status='enrolled'
- returning * into v_result;
+ insert into public.rp_academy_enrollments(cohort_id,user_id) values(p_cohort_id,p_user_id)
+ on conflict(cohort_id,user_id) do update set status='enrolled' returning * into v_result;
  return v_result;
 end;
 $$;

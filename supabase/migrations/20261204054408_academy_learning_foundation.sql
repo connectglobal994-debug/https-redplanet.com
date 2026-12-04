@@ -88,31 +88,26 @@ create policy rp_academy_courses_read on public.rp_academy_courses
 create policy rp_academy_courses_admin on public.rp_academy_courses
  for all to authenticated using(public.has_redplanet_role(array['administrator','platform_owner','department_manager']))
  with check(public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
-
 create policy rp_academy_modules_read on public.rp_academy_modules
  for select to authenticated using(exists(select 1 from public.rp_academy_courses c where c.id=course_id and (c.status='published' or public.has_redplanet_role(array['administrator','platform_owner','department_manager']))));
 create policy rp_academy_modules_admin on public.rp_academy_modules
  for all to authenticated using(public.has_redplanet_role(array['administrator','platform_owner','department_manager']))
  with check(public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
-
 create policy rp_academy_lessons_read on public.rp_academy_lessons
  for select to authenticated using(published=true or public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
 create policy rp_academy_lessons_admin on public.rp_academy_lessons
  for all to authenticated using(public.has_redplanet_role(array['administrator','platform_owner','department_manager']))
  with check(public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
-
 create policy rp_academy_cohorts_admin on public.rp_academy_cohorts
  for all to authenticated using(public.has_redplanet_role(array['administrator','platform_owner','department_manager']))
  with check(public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
 create policy rp_academy_cohorts_member_read on public.rp_academy_cohorts
  for select to authenticated using(exists(select 1 from public.rp_academy_enrollments e where e.cohort_id=id and e.user_id=(select auth.uid())));
-
 create policy rp_academy_enrollments_member_read on public.rp_academy_enrollments
  for select to authenticated using(user_id=(select auth.uid()) or public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
 create policy rp_academy_enrollments_admin on public.rp_academy_enrollments
  for all to authenticated using(public.has_redplanet_role(array['administrator','platform_owner','department_manager']))
  with check(public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
-
 create policy rp_academy_progress_member_read on public.rp_academy_lesson_progress
  for select to authenticated using(user_id=(select auth.uid()) or public.has_redplanet_role(array['administrator','platform_owner','department_manager']));
 create policy rp_academy_progress_member_insert on public.rp_academy_lesson_progress
@@ -141,10 +136,8 @@ begin
  if not found or v_cohort.status <> 'open' then raise exception 'Cohort is not open' using errcode='55000'; end if;
  select count(*) into v_count from public.rp_academy_enrollments where cohort_id=p_cohort_id and status <> 'withdrawn';
  if v_count >= v_cohort.capacity then raise exception 'Cohort is full' using errcode='23514'; end if;
- insert into public.rp_academy_enrollments(cohort_id,user_id)
- values(p_cohort_id,p_user_id)
- on conflict(cohort_id,user_id) do update set status='enrolled'
- returning * into v_result;
+ insert into public.rp_academy_enrollments(cohort_id,user_id) values(p_cohort_id,p_user_id)
+ on conflict(cohort_id,user_id) do update set status='enrolled' returning * into v_result;
  return v_result;
 end;
 $$;

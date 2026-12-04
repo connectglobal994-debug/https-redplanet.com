@@ -1,6 +1,5 @@
 -- Reviewer workflow for Red Planet job applications.
--- The API authenticates the reviewer with Supabase Auth; this function performs
--- the status change and immutable audit insert in one database transaction.
+-- Applied to the development project as migration version 20261204054403.
 
 create table if not exists public.rp_job_application_reviews (
   id uuid primary key default gen_random_uuid(),
@@ -41,43 +40,30 @@ begin
       and ur.role in ('administrator','platform_owner','jobs_reviewer')
   ) into v_allowed;
 
-  if not v_allowed then
-    raise exception 'Reviewer permission required' using errcode = '42501';
-  end if;
-
+  if not v_allowed then raise exception 'Reviewer permission required' using errcode = '42501'; end if;
   if p_new_status not in ('viewed','shortlisted','interview','offered','rejected') then
     raise exception 'Unsupported review status' using errcode = '22023';
   end if;
 
-  select * into v_application
-  from public.rp_job_applications
-  where id = p_application_id
-  for update;
-
-  if not found then
-    raise exception 'Application not found' using errcode = 'P0002';
-  end if;
-
+  select * into v_application from public.rp_job_applications
+  where id = p_application_id for update;
+  if not found then raise exception 'Application not found' using errcode = 'P0002'; end if;
   if v_application.status not in ('submitted','viewed','shortlisted','interview') then
     raise exception 'This application is no longer reviewable' using errcode = '55000';
   end if;
-
   if v_application.status = 'offered' and p_new_status <> 'offered' then
     raise exception 'An offer cannot be overwritten by this workflow' using errcode = '55000';
   end if;
 
   v_previous_status := v_application.status;
-
   update public.rp_job_applications
   set status = p_new_status, updated_at = now()
-  where id = p_application_id
-  returning * into v_application;
+  where id = p_application_id returning * into v_application;
 
   insert into public.rp_job_application_reviews
     (application_id, actor_user_id, previous_status, new_status, review_note)
   values
-    (p_application_id, p_actor_user_id,
-     v_previous_status, p_new_status,
+    (p_application_id, p_actor_user_id, v_previous_status, p_new_status,
      nullif(left(coalesce(p_review_note,''),2000),''));
 
   return v_application;
