@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminRequest } from '@/lib/adminAuth';
-import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { hasSupabaseAdminConfig, supabaseAdmin, hasSupabasePublicConfig, supabasePublic } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,7 +36,7 @@ const validHttpUrl = (value: string) => {
 };
 
 export async function GET(request: NextRequest) {
-  if (!hasSupabaseAdminConfig()) {
+  if (!hasSupabasePublicConfig()) {
     return NextResponse.json({ jobs: [], status: 'not_configured' }, { status: 503 });
   }
 
@@ -57,7 +57,7 @@ export async function GET(request: NextRequest) {
   if (EMPLOYMENT_TYPES.has(type)) params.set('employment_type', 'eq.' + type);
 
   try {
-    const rows = await supabaseAdmin<Record<string, unknown>[]>(`rp_jobs?${params.toString()}`);
+    const rows = await supabasePublic<Record<string, unknown>[]>(`rp_jobs?${params.toString()}`);
     return NextResponse.json({ jobs: rows, status: 'ok' });
   } catch (error) {
     console.error('Jobs listing failed:', error instanceof Error ? error.message : 'unknown error');
