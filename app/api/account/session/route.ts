@@ -29,9 +29,36 @@ export async function POST(request: NextRequest) {
   if (!baseUrl() || !anonKey()) {
     return NextResponse.json({ error: 'Account authentication is not configured.' }, { status: 503 });
   }
-  let body: { email?: unknown; password?: unknown };
-  try { body = await request.json() as { email?: unknown; password?: unknown }; }
+  let body: { email?: unknown; password?: unknown; accessToken?: unknown; refreshToken?: unknown; expiresIn?: unknown };
+  try { body = await request.json() as typeof body; }
   catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
+
+  // A browser Supabase session can be exchanged for this site's HttpOnly cookies.
+  // Validate the access token with Supabase before accepting it.
+  const accessToken = typeof body.accessToken === 'string' ? body.accessToken : '';
+  const refreshToken = typeof body.refreshToken === 'string' ? body.refreshToken : '';
+  if (accessToken || refreshToken) {
+    if (!accessToken || !refreshToken || accessToken.length > 12000 || refreshToken.length > 4000) {
+      return NextResponse.json({ error: 'A valid authenticated session is required.' }, { status: 400 });
+    }
+    try {
+      const verified = await fetch(`${baseUrl()}/auth/v1/user`, {
+        headers: { apikey: anonKey()!, Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      });
+      const user = await verified.json() as { id?: string; email?: string; message?: string };
+      if (!verified.ok || !user.id) {
+        return NextResponse.json({ error: 'The Supabase session could not be verified. Please sign in again.' }, { status: 401 });
+      }
+      const requestedExpiry = typeof body.expiresIn === 'number' && Number.isFinite(body.expiresIn) ? body.expiresIn : 3600;
+      const response = NextResponse.json({ ok: true, user: { id: user.id, email: user.email } });
+      setSessionCookies(response, accessToken, refreshToken, requestedExpiry);
+      return response;
+    } catch {
+      return NextResponse.json({ error: 'Account service is temporarily unavailable.' }, { status: 502 });
+    }
+  }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 254) : '';
   const password = typeof body.password === 'string' ? body.password : '';
