@@ -187,6 +187,17 @@ Both Supabase projects have the music schema, the `artwork_delivery_path` column
 
 Music-generation jobs remain separate from upload/review. The `generate-music` Edge Function requires `MUSIC_PROVIDER_URL` and `MUSIC_PROVIDER_API_KEY` to be configured in the relevant Supabase project. No generated audio is claimed to exist before provider credentials, a real provider response and successful private audio ingestion have been tested.
 
+## Original Red Planet TV lineage and current RNN site
+
+The older TV implementation in this repository was traced to:
+- `655d53ed3c6de6fc08fa7bd577cae6e121e99f6b`: original `tv.html` Red Planet Broadcast Network editorial layout (music news, Red Planet updates, collaborations, football, world & culture).
+- `85a3cbd66737c7b6ec5f286d6966750e68a2ba3e`: later `tv.html` revision adding the published `tv_articles` feed.
+- `dcee2469823d7dd68948f0593b7b5270ff1f8b8b`: original `admin-tv.html` editorial review desk.
+
+The current portal's `/tv` is the Next.js TV player/editorial surface. It uses `/api/tv` for published channels/programmes/articles and the same `/api/tracks` published music catalogue as `/music`. It now links to the existing external `https://redplanet.tv` RNN site so visitors can reach the exact RNN experience shown in the supplied screenshot.
+
+The screenshot-specific RNN hero artwork/layout itself is not present in the current GitHub/Vercel project. An earlier Library text inventory mentions a local `RedPlanet_Main_Components_20261118.zip`, but the archive bytes are not attached or available in the connected Library. Do not replace the external RNN site or recreate its distinctive artwork from a guess. To merge that exact RNN design into the portal source, obtain the original ZIP/repository and the Vercel/Cloudflare hosting project that owns `redplanet.tv`.
+
 ## TV production setup
 
 - Private storage bucket `rp-tv-media` is created (50 MB per object, video/image MIME allowlist).
