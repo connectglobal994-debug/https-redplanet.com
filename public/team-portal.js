@@ -1,7 +1,6 @@
 /* Red Planet Team OS — Supabase-backed. Only the publishable anon key belongs in browser code. */
-const RP_CONFIG = window.RP_SUPABASE_CONFIG || {};
-const RP_SUPABASE_URL = RP_CONFIG.url || "";
-const RP_SUPABASE_ANON_KEY = RP_CONFIG.anonKey || "";
+let RP_SUPABASE_URL = "";
+let RP_SUPABASE_ANON_KEY = "";
 const courses = [
 {id:"mission",title:"Red Planet mission & operating standards",desc:"Understand the mission, team commitments, communication and daily execution."},
 {id:"ai-safe",title:"Using AI safely at work",desc:"Prompting, checking outputs, protecting confidential data and human review."},
@@ -75,7 +74,35 @@ $("ai-teacher-form")?.addEventListener("submit",async e=>{
  finally{button.disabled=false;input.disabled=false;input.focus();}
 });
 async function refresh(){await loadProfile();await Promise.all([loadTasks(),loadKpis(),loadProgress(),loadTrainingMaterials()]);setReady(true)}
-async function boot(){initCourses();if(!RP_SUPABASE_URL||!RP_SUPABASE_ANON_KEY||!window.supabase){$("setup-warning").hidden=false;$("auth-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);return}client=window.supabase.createClient(RP_SUPABASE_URL,RP_SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});const {data}=await client.auth.getSession();currentUser=data.session?.user||null;if(currentUser)await refresh();client.auth.onAuthStateChange(async(_event,session)=>{currentUser=session?.user||null;if(currentUser)await refresh();else setReady(false)})}
+async function boot(){
+ initCourses();
+ try{
+  const response=await fetch("/api/runtime-config",{cache:"no-store"});
+  const config=await response.json();
+  if(!response.ok)throw new Error(config.error||"Backend configuration is unavailable.");
+  RP_SUPABASE_URL=typeof config.url==="string"?config.url:"";
+  RP_SUPABASE_ANON_KEY=typeof config.anonKey==="string"?config.anonKey:"";
+ }catch(error){
+  $("setup-warning").hidden=false;
+  $("setup-warning").textContent="Secure backend configuration is unavailable. Please contact the platform administrator.";
+  $("auth-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);
+  return;
+ }
+ if(!RP_SUPABASE_URL||!RP_SUPABASE_ANON_KEY||!window.supabase){
+  $("setup-warning").hidden=false;
+  $("auth-form").querySelectorAll("input,button").forEach(x=>x.disabled=true);
+  return;
+ }
+ client=window.supabase.createClient(RP_SUPABASE_URL,RP_SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ const {data}=await client.auth.getSession();
+ currentUser=data.session?.user||null;
+ if(currentUser)await refresh();
+ client.auth.onAuthStateChange(async(_event,session)=>{
+  currentUser=session?.user||null;
+  if(currentUser)await refresh();
+  else setReady(false);
+ });
+}
 $("auth-form").addEventListener("submit",async e=>{e.preventDefault();if(!client)return;const {data,error}=await client.auth.signInWithPassword({email:$("email").value,password:$("password").value});say("auth-message",error?error.message:"Signed in.");if(!error){currentUser=data.user;await refresh()}});
 $("signup").addEventListener("click",async()=>{if(!client)return;const email=$("email").value.trim(),password=$("password").value;if(!email||!password){say("auth-message","Enter your email and password first.");return;}const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:window.location.origin+"/team-portal.html"}});if(error){say("auth-message",error.message);return;}say("auth-message","Signup request accepted. If this address already has an account, use Resend confirmation email below. Check Spam and Promotions too.");});
 const resendButton=document.createElement("button");resendButton.type="button";resendButton.id="resend-confirmation";resendButton.textContent="Resend confirmation email";resendButton.className="secondary";resendButton.style.marginTop="10px";$("signup").insertAdjacentElement("afterend",resendButton);
