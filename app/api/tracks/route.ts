@@ -131,7 +131,31 @@ export async function GET(request: NextRequest) {
       }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
-    const signed = await Promise.all(rows.map(async (row) => {
+    let filteredRows = rows;
+    if (query) {
+      filteredRows = filteredRows.filter((row) =>
+        row.track_title.toLowerCase().includes(query)
+        || row.artist_name.toLowerCase().includes(query)
+        || row.release_title.toLowerCase().includes(query)
+        || (row.genre ?? '').toLowerCase().includes(query)
+        || (row.description ?? '').toLowerCase().includes(query),
+      );
+    }
+    if (artistFilter) {
+      filteredRows = filteredRows.filter((row) => row.artist_name.toLowerCase() === artistFilter);
+    }
+
+    filteredRows.sort((a, b) => {
+      if (sort === 'artist') return a.artist_name.localeCompare(b.artist_name) || a.track_title.localeCompare(b.track_title);
+      if (sort === 'title') return a.track_title.localeCompare(b.track_title);
+      return String(b.release_date ?? b.published_at ?? '').localeCompare(String(a.release_date ?? a.published_at ?? ''))
+        || a.track_title.localeCompare(b.track_title);
+    });
+
+    const total = filteredRows.length;
+    // Only sign URLs for the requested page, not the entire release catalogue.
+    const pageRows = filteredRows.slice(offset, offset + limit);
+    const signed = await Promise.all(pageRows.map(async (row) => {
       const [audioUrl, artworkUrl] = await Promise.all([
         signPublishedObject(baseUrl, publishableKey, row.audio_delivery_path),
         row.artwork_delivery_path
@@ -159,27 +183,8 @@ export async function GET(request: NextRequest) {
         releaseType: row.release_type,
       };
     }));
+    const page = signed.filter((track): track is NonNullable<typeof track> => Boolean(track));
 
-    let filtered = signed.filter((track): track is NonNullable<typeof track> => Boolean(track));
-    if (query) {
-      filtered = filtered.filter((track) =>
-        track.title.toLowerCase().includes(query)
-        || track.artist.toLowerCase().includes(query)
-        || track.album.toLowerCase().includes(query)
-        || track.genre.toLowerCase().includes(query)
-        || track.description.toLowerCase().includes(query),
-      );
-    }
-    if (artistFilter) filtered = filtered.filter((track) => track.artist.toLowerCase() === artistFilter);
-
-    filtered.sort((a, b) => {
-      if (sort === 'artist') return a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
-      if (sort === 'title') return a.title.localeCompare(b.title);
-      return String(b.releaseDate ?? '').localeCompare(String(a.releaseDate ?? '')) || a.title.localeCompare(b.title);
-    });
-
-    const total = filtered.length;
-    const page = filtered.slice(offset, offset + limit);
     return NextResponse.json({
       status: 'success',
       totalTracks: total,
