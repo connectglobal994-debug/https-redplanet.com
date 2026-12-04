@@ -83,8 +83,7 @@ export default function InvestPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
-          destinationInbox: 'redplanetcodes@gmail.com',
-          founders: 'Deblaq & Win',
+          consentToExternalProcessing,
         }),
       });
       const data = await res.json();
@@ -254,7 +253,7 @@ export default function InvestPage() {
               Transmission Received — Welcome to the Syndicate
             </div>
             <p className="text-neutral-300 text-xs sm:text-sm font-mono max-w-md mx-auto leading-relaxed">
-              Your dossier has been securely routed to <span className="text-neonCyan">redplanetcodes@gmail.com</span>. Founders Deblaq & Win will review your proposal and establish secure contact.
+              Your enquiry has been saved to Red Planet's secure CRM. The team will review it and follow up using the contact details you provided.
             </p>
             <button
               type="button"
