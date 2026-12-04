@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -7,36 +6,24 @@ export const dynamic = 'force-dynamic';
 const DELIVERY_BUCKET = 'rp-music-public';
 const MAX_LIMIT = 200;
 
-type ReleaseRow = {
-  id: string;
-  slug: string;
-  title: string;
-  release_type: 'single' | 'ep' | 'album';
-  release_date: string | null;
-  published_at: string | null;
-  artist_profile_id: string;
-  submission_id: string;
-};
-
-type TrackRow = {
-  id: string;
+type CatalogueRow = {
+  track_id: string;
   release_id: string;
-  title: string;
+  track_title: string;
   track_number: number;
-  audio_delivery_path: string | null;
+  audio_delivery_path: string;
   artwork_delivery_path: string | null;
   duration_seconds: number | null;
   explicit_content: boolean;
-};
-
-type ArtistRow = { id: string; artist_name: string };
-type SubmissionRow = {
-  id: string;
+  release_slug: string;
+  release_title: string;
+  release_type: 'single' | 'ep' | 'album';
+  release_date: string | null;
+  published_at: string | null;
+  artist_name: string;
   genre: string | null;
   description: string | null;
 };
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function safeStoragePath(value: string): string | null {
   if (!value || value.length > 1024 || value.startsWith('/')) return null;
@@ -45,19 +32,21 @@ function safeStoragePath(value: string): string | null {
   return parts.map(encodeURIComponent).join('/');
 }
 
-async function signMusicObject(bucket: string, objectPath: string, expiresIn = 3600): Promise<string | null> {
-  const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+async function signPublishedObject(
+  baseUrl: string,
+  publishableKey: string,
+  objectPath: string,
+  expiresIn = 3600,
+): Promise<string | null> {
   const safePath = safeStoragePath(objectPath);
-  if (!baseUrl || !serviceKey || !safePath) return null;
-
+  if (!safePath) return null;
   const response = await fetch(
-    `${baseUrl}/storage/v1/object/sign/${bucket}/${safePath}`,
+    baseUrl + '/storage/v1/object/sign/' + DELIVERY_BUCKET + '/' + safePath,
     {
       method: 'POST',
       headers: {
-        apikey: serviceKey,
-        Authorization: `Bearer ${serviceKey}`,
+        apikey: publishableKey,
+        Authorization: 'Bearer ' + publishableKey,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({ expiresIn }),
@@ -66,29 +55,31 @@ async function signMusicObject(bucket: string, objectPath: string, expiresIn = 3
     },
   );
   if (!response.ok) {
-    console.error('Music delivery signing failed:', response.status, bucket);
+    console.warn('Published music signing failed:', response.status);
     return null;
   }
   const body = await response.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
-  const signedUrl = typeof body.signedURL === 'string'
+  const signed = typeof body.signedURL === 'string'
     ? body.signedURL
     : typeof body.signedUrl === 'string'
       ? body.signedUrl
       : null;
-  if (!signedUrl) return null;
-  try { return new URL(signedUrl, baseUrl).toString(); }
+  if (!signed) return null;
+  try { return new URL(signed, baseUrl).toString(); }
   catch { return null; }
 }
 
 function durationLabel(seconds: number | null): string {
   if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return 'Duration pending';
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
 }
 
 export async function GET(request: NextRequest) {
-  if (!hasSupabaseAdminConfig()) {
+  const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  const publishableKey = process.env.SUPABASE_ANON_KEY;
+  if (!baseUrl || !publishableKey) {
     return NextResponse.json(
-      { status: 'not_configured', tracks: [], message: 'Music catalogue storage is not configured.' },
+      { status: 'not_configured', tracks: [], message: 'Music catalogue configuration is not available.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } },
     );
   }
@@ -103,12 +94,30 @@ export async function GET(request: NextRequest) {
   const offset = Math.max(Number.isFinite(parsedOffset) ? parsedOffset : 0, 0);
 
   try {
-    const releases = await supabaseAdmin<ReleaseRow[]>(
-      'releases?select=id,slug,title,release_type,release_date,published_at,artist_profile_id,submission_id'
-      + '&published=eq.true&order=published_at.desc.nullslast&limit=200',
+    const columns = [
+      'track_id','release_id','track_title','track_number','audio_delivery_path',
+      'artwork_delivery_path','duration_seconds','explicit_content','release_slug',
+      'release_title','release_type','release_date','published_at','artist_name','genre','description',
+    ].join(',');
+    const response = await fetch(
+      baseUrl + '/rest/v1/rp_public_music_catalogue?select=' + columns
+        + '&order=published_at.desc.nullslast&limit=500',
+      {
+        headers: { apikey: publishableKey, Authorization: 'Bearer ' + publishableKey },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(10000),
+      },
     );
+    if (!response.ok) {
+      console.error('Published music catalogue view returned:', response.status);
+      return NextResponse.json(
+        { status: 'unavailable', tracks: [], message: 'The published music catalogue is temporarily unavailable.' },
+        { status: 503, headers: { 'Cache-Control': 'no-store' } },
+      );
+    }
 
-    if (!releases.length) {
+    const rows = await response.json() as CatalogueRow[];
+    if (!rows.length) {
       return NextResponse.json({
         status: 'catalog_empty',
         totalTracks: 0,
@@ -117,89 +126,41 @@ export async function GET(request: NextRequest) {
         offset,
         tracks: [],
         storage: 'supabase',
-        message: 'No music releases have been published yet. Approved and published Red Planet releases will appear here.',
+        message: 'No music releases have been published yet. Approved Red Planet releases will appear here and in RedPlanet.TV.',
         timestamp: new Date().toISOString(),
       }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
 
-    const releaseIds = releases.map((row) => row.id).filter((id) => UUID.test(id));
-    const artistIds = [...new Set(releases.map((row) => row.artist_profile_id).filter((id) => UUID.test(id)))];
-    const submissionIds = [...new Set(releases.map((row) => row.submission_id).filter((id) => UUID.test(id)))];
-
-    const [trackRows, artists, submissions] = await Promise.all([
-      releaseIds.length
-        ? supabaseAdmin<TrackRow[]>(
-            'tracks?select=id,release_id,title,track_number,audio_delivery_path,artwork_delivery_path,duration_seconds,explicit_content'
-            + `&release_id=in.(${releaseIds.join(',')})&order=track_number.asc&limit=500`,
-          )
-        : Promise.resolve([] as TrackRow[]),
-      artistIds.length
-        ? supabaseAdmin<ArtistRow[]>(
-            'artist_profiles?select=id,artist_name' + `&id=in.(${artistIds.join(',')})`,
-          )
-        : Promise.resolve([] as ArtistRow[]),
-      submissionIds.length
-        ? supabaseAdmin<SubmissionRow[]>(
-            'music_submissions?select=id,genre,description'
-            + `&id=in.(${submissionIds.join(',')})`,
-          )
-        : Promise.resolve([] as SubmissionRow[]),
-    ]);
-
-    const releaseById = new Map(releases.map((row) => [row.id, row]));
-    const artistById = new Map(artists.map((row) => [row.id, row]));
-    const submissionById = new Map(submissions.map((row) => [row.id, row]));
-
-    const playable = trackRows.filter((row) => {
-      const release = releaseById.get(row.release_id);
-      return Boolean(release && row.audio_delivery_path);
-    });
-
-    const signedAudio = await Promise.all(playable.map(async (row) => ({
-      id: row.id,
-      url: await signMusicObject(DELIVERY_BUCKET, row.audio_delivery_path!),
-    })));
-    const audioByTrackId = new Map(signedAudio.filter((item): item is { id: string; url: string } => Boolean(item.url)).map((item) => [item.id, item.url]));
-
-    const artworkPaths = [...new Set(
-      playable.map((track) => track.artwork_delivery_path)
-        .filter((value): value is string => typeof value === 'string' && value.length > 0),
-    )];
-    const signedArtwork = await Promise.all(artworkPaths.map(async (path) => ({
-      path,
-      url: await signMusicObject(DELIVERY_BUCKET, path),
-    })));
-    const artworkByPath = new Map(signedArtwork.filter((item): item is { path: string; url: string } => Boolean(item.url)).map((item) => [item.path, item.url]));
-
-    const allTracks = playable.flatMap((row) => {
-      const audioUrl = audioByTrackId.get(row.id);
-      const release = releaseById.get(row.release_id);
-      if (!audioUrl || !release) return [];
-      const artist = artistById.get(release.artist_profile_id);
-      const submission = submissionById.get(release.submission_id);
-      const artwork = row.artwork_delivery_path ? artworkByPath.get(row.artwork_delivery_path) : undefined;
-      return [{
-        id: row.id,
-        title: row.title,
+    const signed = await Promise.all(rows.map(async (row) => {
+      const [audioUrl, artworkUrl] = await Promise.all([
+        signPublishedObject(baseUrl, publishableKey, row.audio_delivery_path),
+        row.artwork_delivery_path
+          ? signPublishedObject(baseUrl, publishableKey, row.artwork_delivery_path)
+          : Promise.resolve(null),
+      ]);
+      if (!audioUrl) return null;
+      return {
+        id: row.track_id,
+        title: row.track_title,
         duration: durationLabel(row.duration_seconds),
-        description: submission?.description ?? '',
+        description: row.description ?? '',
         audioUrl,
-        coverUrl: artwork,
-        artist: artist?.artist_name ?? 'Red Planet Artist',
-        album: release.title,
-        genre: submission?.genre ?? 'Unspecified',
-        releaseDate: release.release_date ?? release.published_at ?? undefined,
+        coverUrl: artworkUrl ?? undefined,
+        artist: row.artist_name || 'Red Planet Artist',
+        album: row.release_title,
+        genre: row.genre ?? 'Unspecified',
+        releaseDate: row.release_date ?? row.published_at ?? undefined,
         featured: false,
         streamingStandard: 'Red Planet published delivery',
         mediaType: 'audio' as const,
         explicitContent: row.explicit_content,
         trackNumber: row.track_number,
-        releaseSlug: release.slug,
-        releaseType: release.release_type,
-      }];
-    });
+        releaseSlug: row.release_slug,
+        releaseType: row.release_type,
+      };
+    }));
 
-    let filtered = allTracks;
+    let filtered = signed.filter((track): track is NonNullable<typeof track> => Boolean(track));
     if (query) {
       filtered = filtered.filter((track) =>
         track.title.toLowerCase().includes(query)
