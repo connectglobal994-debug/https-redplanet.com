@@ -101,3 +101,31 @@ export async function POST(request: NextRequest) {
     return jsonError('Music storage could not be reached.', 502);
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId || !UUID.test(userId)) return jsonError('Sign in to remove incomplete uploads.', 401);
+  if (!hasSupabaseAdminConfig()) return jsonError('Music storage is not configured.', 503);
+  const baseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || !serviceKey) return jsonError('Music storage credentials are unavailable.', 503);
+
+  let body: { objectPaths?: unknown };
+  try { body = await request.json() as { objectPaths?: unknown }; }
+  catch { return jsonError('A valid JSON request is required.', 400); }
+  const paths = Array.isArray(body.objectPaths)
+    ? body.objectPaths.filter((value): value is string => typeof value === 'string').slice(0, 2)
+    : [];
+  if (!paths.length || paths.some((value) => !new RegExp('^' + userId + '/[0-9a-f-]{36}/(audio|artwork)\\.[a-z0-9]+$').test(value))) {
+    return jsonError('Only your own incomplete submission uploads can be removed.', 400);
+  }
+
+  const results = await Promise.all(paths.map(async (objectPath) => {
+    const response = await fetch(
+      baseUrl + '/storage/v1/object/' + BUCKET + '/' + safePath(objectPath),
+      { method: 'DELETE', headers: { apikey: serviceKey, Authorization: 'Bearer ' + serviceKey }, cache: 'no-store' },
+    );
+    return response.ok || response.status === 404;
+  }));
+  return NextResponse.json({ ok: results.every(Boolean) }, { headers: { 'Cache-Control': 'no-store' } });
+}
