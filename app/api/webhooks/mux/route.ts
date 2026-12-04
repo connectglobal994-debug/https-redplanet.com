@@ -27,11 +27,10 @@ const EVENT_STATUS: Record<string, string> = {
   'video.live_stream.connected': 'connected',
   'video.live_stream.recording': 'recording',
   'video.live_stream.active': 'active',
-  'video.live_stream.disconnected': 'disconnected',
+  'video.live_stream.disconnected': 'active',
   'video.live_stream.idle': 'idle',
   'video.live_stream.disabled': 'disabled',
   'video.live_stream.deleted': 'disabled',
-  'video.live_stream.warning': 'warning',
 };
 
 export async function POST(request: NextRequest) {
@@ -60,25 +59,27 @@ export async function POST(request: NextRequest) {
   const eventId = typeof event.id === 'string' ? event.id : '';
   const eventType = typeof event.type === 'string' ? event.type : '';
   const streamId = typeof event.data?.id === 'string' ? event.data.id : '';
-  const nextStatus = EVENT_STATUS[eventType];
+  const nextStatus = EVENT_STATUS[eventType] ?? (eventType === 'video.live_stream.warning' ? 'warning' : null);
 
   if (!eventId || !eventType.startsWith('video.live_stream.') || !streamId || !nextStatus) {
     return NextResponse.json({ received: true, ignored: true }, { status: 200 });
   }
 
   try {
+    const patch: Record<string, unknown> = {
+      last_event_type: eventType,
+      last_event_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    };
+    if (nextStatus !== 'warning') patch.status = nextStatus;
+    if (typeof event.data?.active_asset_id === 'string') patch.active_asset_id = event.data.active_asset_id;
+
     const rows = await supabaseAdmin<Array<Record<string, unknown>>>(
       'rp_tv_live_streams?provider=eq.mux&provider_stream_id=eq.' + encodeURIComponent(streamId),
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
-        body: JSON.stringify({
-          status: nextStatus,
-          active_asset_id: typeof event.data?.active_asset_id === 'string' ? event.data.active_asset_id : null,
-          last_event_type: eventType,
-          last_event_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }),
+        body: JSON.stringify(patch),
       },
     );
 
