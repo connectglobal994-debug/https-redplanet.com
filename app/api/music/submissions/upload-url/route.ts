@@ -88,11 +88,15 @@ export async function POST(request: NextRequest) {
       console.error('Music signed-upload URL request failed:', response.status);
       return jsonError('Could not prepare secure music upload.', 502);
     }
+    const signedUploadUrl = new URL(result.url, baseUrl);
+    // Supabase returns the signed upload token separately. The REST upload
+    // request must include it as ?token=... when PUTing the object.
+    signedUploadUrl.searchParams.set('token', result.token);
     return NextResponse.json({
       submissionId,
       mediaType,
       objectPath,
-      uploadUrl: new URL(result.url, baseUrl).toString(),
+      uploadUrl: signedUploadUrl.toString(),
       expiresInSeconds: 7200,
       maxBytes,
     }, { headers: { 'Cache-Control': 'no-store' } });
