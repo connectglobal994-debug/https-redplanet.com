@@ -94,6 +94,35 @@ async function verifyPrivateObject(url: string, service: string, objectPath: str
   return { ok: true as const, size: sizeValue };
 }
 
+export async function GET(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId || !UUID.test(userId)) return jsonError('Sign in to view your music submissions.', 401);
+  const { url, anon } = env();
+  const token = getAccessToken(request);
+  if (!url || !anon || !token) return jsonError('Music account configuration is incomplete.', 503);
+  try {
+    const profiles = await userRest<Array<{ id: string }>>(
+      url, anon, token,
+      'artist_profiles?select=id&owner_user_id=eq.' + userId + '&limit=1',
+    );
+    if (!profiles[0]) {
+      return NextResponse.json({ submissions: [] }, { headers: { 'Cache-Control': 'no-store' } });
+    }
+    const submissions = await userRest<Array<{
+      id: string; title: string; submission_type: string; status: string;
+      created_at: string; submitted_at: string | null; review_notes: string | null;
+    }>>(
+      url, anon, token,
+      'music_submissions?select=id,title,submission_type,status,created_at,submitted_at,review_notes'
+        + '&artist_profile_id=eq.' + profiles[0].id + '&order=created_at.desc&limit=50',
+    );
+    return NextResponse.json({ submissions }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    console.error('Music submission history read failed:', error instanceof Error ? error.message : 'unknown error');
+    return jsonError('Could not load your artist submissions.', 503);
+  }
+}
+
 export async function POST(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId || !UUID.test(userId)) return jsonError('Sign in before submitting music.', 401);
