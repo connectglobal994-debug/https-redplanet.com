@@ -1,0 +1,37 @@
+name: Red Planet Production Smoke Checks
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 */2 * * *'
+  push:
+    branches:
+      - main
+    paths:
+      - 'scripts/production-smoke.mjs'
+      - '.github/workflows/production-smoke.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: red-planet-production-smoke
+  cancel-in-progress: true
+
+jobs:
+  production-smoke:
+    name: Public API, TV, pages, auth and canonical domain
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+      - name: Test production deployment and custom domain
+        run: node scripts/production-smoke.mjs
+        env:
+          RED_PLANET_BASE_URL: https://redplanet-preview.vercel.app
+          RED_PLANET_CUSTOM_DOMAIN: https://redplanet.com
