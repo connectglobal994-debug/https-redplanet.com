@@ -427,7 +427,7 @@ export default function RedPlanetTVPage() {
           <p className="max-w-3xl text-xs leading-relaxed text-neutral-400">
             RNN is Red Planet's broadcast and editorial identity. This portal displays only channels, programmes and stories published through the authorised TV catalogue. Programme times, stories and media are supplied by the newsroom and TV publishing workflow rather than sample feeds.
           </p>
-          <a href="https://redplanet.tv" target="_blank" rel="noopener noreferrer" className="inline-flex text-xs font-bold text-[#ff9292] hover:text-white">Visit the RNN transmission site ↗</a>
+          <a href="#news" className="inline-flex text-xs font-bold text-[#ff9292] hover:text-white">Explore RNN stories →</a>
         </section>
 
       </div>
