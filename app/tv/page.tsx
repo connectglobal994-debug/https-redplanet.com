@@ -1,9 +1,9 @@
 // app/tv/page.tsx
 //
 // Enterprise-Grade Red Planet RedPlanet.tv Quantum Visualizer & Broadcast Network
-// Founders & Operations: Deblaq (Systems & Architecture), Win (Visuals & Music Syndicate)
-// Full-featured cinematic video streaming suite, multi-channel broadcast switching, interactive live chat,
-// real-time telemetry overlays, immersive lyrics modal, and responsive theater mode.
+// Red Planet portal TV player and editorial feed.
+// Uses published TV channels/articles and the same approved Music catalogue as /music.
+// Community chat remains visibly disabled until its own authenticated moderation backend exists.
 
 'use client';
 
@@ -129,6 +129,14 @@ export default function RedPlanetTVPage() {
           >
             📜 View Master Lyrics
           </button>
+          <a
+            href="https://redplanet.tv"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2 rounded-xl border border-white/20 text-white text-xs uppercase font-bold tracking-wide hover:border-marsRed hover:text-marsRed transition-all"
+          >
+            RNN · RedPlanet.TV ↗
+          </a>
           <Link
             href="/music"
             className="px-4 py-2 rounded-xl bg-marsRed text-white text-xs uppercase font-bold tracking-wide hover:bg-marsRed/80 transition-all shadow-mars"
@@ -158,14 +166,14 @@ export default function RedPlanetTVPage() {
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-obsidian via-deepSpace to-marsRed/20 flex flex-col items-center justify-center space-y-3">
                   <span className="text-4xl">🛰️</span>
-                  <span className="text-xs uppercase tracking-widest text-neutral-400">Broadcasting Orbital Signal...</span>
+                  <span className="text-xs uppercase tracking-widest text-neutral-400">Waiting for an approved video stream...</span>
                 </div>
               )}
 
               {/* HUD Telemetry Overlay */}
               <div className="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none">
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-neonCyan flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className={`h-2 w-2 rounded-full ${activeChannel.videoUrl ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'}`} />
                   {activeChannel.channelType.replace('_', ' ').toUpperCase()}
                 </div>
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-white">
