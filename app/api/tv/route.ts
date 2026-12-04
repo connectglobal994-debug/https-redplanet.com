@@ -73,6 +73,16 @@ type MediaAssetRow = {
   media_type: 'video' | 'image' | 'audio' | 'document';
 };
 
+type LiveStreamRow = {
+  channel_id: string;
+  provider: 'mux';
+  playback_id: string;
+  playback_url: string;
+  status: string;
+  test_mode: boolean;
+  last_event_at: string | null;
+};
+
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const VIDEO_BUCKET = 'rp-tv-media';
@@ -142,7 +152,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const [channels, programs, articles] = await Promise.all([
+    const [channels, programs, articles, liveStreams] = await Promise.all([
       supabaseAdmin<ChannelRow[]>(
         'tv_channels?select=id,slug,title,description,category,channel_type,stream_url&status=eq.published&order=created_at.asc&limit=100',
       ),
@@ -152,7 +162,11 @@ export async function GET(request: NextRequest) {
       supabaseAdmin<ArticleRow[]>(
         'tv_articles?select=id,title,slug,category,summary,source_name,source_url,published_at&status=eq.published&order=published_at.desc&limit=20',
       ),
+      supabaseAdmin<LiveStreamRow[]>(
+        'rp_tv_live_streams?select=channel_id,provider,playback_id,playback_url,status,test_mode,last_event_at&order=updated_at.desc&limit=100',
+      ),
     ]);
+    const liveStreamByChannel = new Map(liveStreams.map((stream) => [stream.channel_id, stream]));
 
     const assetIds = [...new Set(
       programs.flatMap((program) => [program.media_asset_id, program.poster_asset_id])
@@ -196,6 +210,18 @@ export async function GET(request: NextRequest) {
     const publicChannels = channels.map((channel) => {
       const channelPrograms = publicPrograms.filter((program) => program.channelId === channel.id);
       const currentProgram = channelPrograms[0] ?? null;
+      const liveStream = liveStreamByChannel.get(channel.id) ?? null;
+      const muxIsActive = liveStream?.provider === 'mux' && liveStream.status === 'active';
+      const muxPlaybackUrl = muxIsActive && isHttpsUrl(liveStream.playback_url)
+        ? liveStream.playback_url
+        : null;
+      const staticStreamUrl = !liveStream && isHttpsUrl(channel.stream_url)
+        ? channel.stream_url
+        : null;
+      const videoUrl = muxPlaybackUrl
+        ?? staticStreamUrl
+        ?? currentProgram?.mediaUrl
+        ?? null;
       return {
         id: channel.id,
         slug: channel.slug,
@@ -204,9 +230,10 @@ export async function GET(request: NextRequest) {
         description: channel.description,
         category: channel.category,
         channelType: channel.channel_type,
-        videoUrl: isHttpsUrl(channel.stream_url)
-          ? channel.stream_url
-          : currentProgram?.mediaUrl ?? null,
+        videoUrl,
+        playbackType: muxPlaybackUrl ? 'hls' : 'file',
+        liveStatus: liveStream?.status ?? (videoUrl ? 'available' : 'waiting'),
+        liveTestMode: liveStream?.test_mode ?? null,
         posterUrl: currentProgram?.posterUrl ?? null,
         currentProgram,
         programs: channelPrograms,
