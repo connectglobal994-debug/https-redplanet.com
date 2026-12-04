@@ -23,7 +23,10 @@ export type Track = {
   genre?: string;
   releaseDate?: string; // ISO format date for chronological sorting
   featured?: boolean;
-  streamingStandaexport const TRACKS: Track[] = [
+  streamingStandard?: string; // e.g., "Lossless FLAC" or "HD Video Stream"
+};
+
+export const TRACKS: Track[] = [
   {
     id: 'everything',
     title: 'EVERYTHING',
@@ -43,11 +46,6 @@ export type Track = {
     mediaType: 'audio' as const,
     streamingStandard: track.streamingStandard || 'Uploaded master audio',
   }))),
-];
-
-: false,
-    streamingStandard: 'Trap Master Feed',
-  },
 ];
 
 /* ---------------------------------------------------------
