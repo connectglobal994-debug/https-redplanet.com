@@ -35,4 +35,4 @@ jobs:
       - name: Test production
         run: node scripts/production-smoke.mjs
         env:
-          RED_PLANET_BASE_URL: https://www.redplanet.com
+          RED_PLANET_BASE_URL: https://redplanet-preview.vercel.app
