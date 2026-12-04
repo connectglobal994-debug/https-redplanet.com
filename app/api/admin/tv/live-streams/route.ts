@@ -35,9 +35,13 @@ export async function POST(request: NextRequest) {
   const channelId = typeof body.channelId === 'string' ? body.channelId.trim() : '';
   if (!UUID.test(channelId)) return NextResponse.json({ error: 'A valid published channel ID is required.' }, { status: 400 });
 
-  const testMode = body.productionMode !== true;
+  const requestProduction = body.productionMode === true;
+  if (requestProduction && muxTestMode()) {
+    return NextResponse.json({ error: 'Production mode is still disabled. Set MUX_LIVE_TEST_MODE=false before requesting a production broadcast.' }, { status: 403 });
+  }
+  const testMode = !requestProduction;
   if (!testMode && (!canCreateProductionMuxStream() || body.confirmProduction !== true)) {
-    return NextResponse.json({ error: 'Production broadcasting is disabled. Enable MUX_LIVE_PRODUCTION_ENABLED and explicitly confirm production mode.' }, { status: 403 });
+    return NextResponse.json({ error: 'Production broadcasting is disabled. Set MUX_LIVE_PRODUCTION_ENABLED=true and explicitly confirm production mode.' }, { status: 403 });
   }
 
   let streamId = '';
