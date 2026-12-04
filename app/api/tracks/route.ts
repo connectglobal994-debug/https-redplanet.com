@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
 
     const playable = trackRows.filter((row) => {
       const release = releaseById.get(row.release_id);
-      return release?.published === undefined && Boolean(row.audio_delivery_path);
+      return Boolean(release && row.audio_delivery_path);
     });
 
     const signedAudio = await Promise.all(playable.map(async (row) => ({
