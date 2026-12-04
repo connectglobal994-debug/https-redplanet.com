@@ -44,7 +44,17 @@ Production URL and publishable key variables are configured separately against t
 
 The database was provisioned using the Supabase management connector, which records the migration execution timestamp in `supabase_migrations.schema_migrations.version`, while preserving the migration file name in its `name` field. That means the remote version values may not yet match the timestamp prefixes in the repository migration filenames.
 
-Before running `supabase db push` on either remote project, run `npx supabase migration list` after linking and reconcile the history with the repository using `npx supabase migration repair --status applied <timestamp>` for migrations that are already present in the database. The repair command changes tracking metadata only; it does not run SQL. Do not run `db push` until the local/remote list has been reviewed and the exact pending migration list is understood. Never run `db reset --linked` against production.
+Before any remote `db push`, reconcile the connector-generated execution timestamps with the checked-in migration file prefixes. A guarded Windows PowerShell script is included at `scripts/reconcile-production-migration-history.ps1`. It contains the 38 verified old/new version pairs for this production database, requires the exact production project reference, shows the migration list, and asks for a second confirmation before changing migration history. It does not execute SQL or alter app data.
+
+To run it safely:
+
+1. Check out `feature/tv-backend-connection` and pull the latest commits.
+2. If needed, reset/set a production database password in Supabase Dashboard > Project Settings > Database. Do not send that password in chat.
+3. Run `npx supabase login`, then link production with `npx supabase link --project-ref zvrlblrjrjklypxwjkyf`.
+4. Run `powershell -ExecutionPolicy Bypass -File .\\scripts\\reconcile-production-migration-history.ps1`.
+5. Review the final `npx supabase migration list`; only when every local production migration shows applied should a later migration be considered.
+
+The script uses `supabase migration repair` to remove the connector-generated version markers and mark the matching repository versions as applied. This changes tracking metadata only; it does not run SQL. Do not run `db push` until the local/remote list has been reviewed and the exact pending migration list is understood. Never run `db reset --linked` against production.
 
 ## Vercel production environment
 
