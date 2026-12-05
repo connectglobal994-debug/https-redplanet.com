@@ -25,31 +25,102 @@ function clearSessionCookies(response: NextResponse) {
   response.cookies.set(refreshCookie, '', options);
 }
 
+type SessionBody = {
+  email?: unknown;
+  password?: unknown;
+  accessToken?: unknown;
+  refreshToken?: unknown;
+  expiresIn?: unknown;
+};
+
+/**
+ * Supports both account flows:
+ * - The Next.js account page sends email/password.
+ * - The legacy static account page sends an existing Supabase access/refresh
+ *   token pair after signInWithPassword().
+ *
+ * Existing tokens are verified with Supabase Auth before they are placed in
+ * HttpOnly cookies. Client-provided user IDs or metadata are never trusted.
+ */
 export async function POST(request: NextRequest) {
-  if (!baseUrl() || !publicKey()) {
+  const url = baseUrl();
+  const key = publicKey();
+  if (!url || !key) {
     return NextResponse.json({ error: 'Account authentication is not configured.' }, { status: 503 });
   }
-  let body: { email?: unknown; password?: unknown };
-  try { body = await request.json() as { email?: unknown; password?: unknown }; }
+
+  let body: SessionBody;
+  try { body = await request.json() as SessionBody; }
   catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
+
+  const suppliedAccessToken = typeof body.accessToken === 'string' ? body.accessToken.trim() : '';
+  const suppliedRefreshToken = typeof body.refreshToken === 'string' ? body.refreshToken.trim() : '';
+
+  if (suppliedAccessToken || suppliedRefreshToken) {
+    if (!suppliedAccessToken || !suppliedRefreshToken
+      || suppliedAccessToken.length > 8192 || suppliedRefreshToken.length > 8192) {
+      return NextResponse.json({ error: 'Your sign-in session is incomplete. Please sign in again.' }, { status: 400 });
+    }
+
+    try {
+      const verified = await fetch(`${url}/auth/v1/user`, {
+        headers: { apikey: key, Authorization: `Bearer ${suppliedAccessToken}` },
+        cache: 'no-store',
+        signal: AbortSignal.timeout(8000),
+      });
+      if (!verified.ok) {
+        return NextResponse.json({ error: 'Your existing account session could not be verified. Please sign in again.' }, { status: 401 });
+      }
+
+      const user = await verified.json() as { id?: unknown; email?: unknown };
+      if (typeof user.id !== 'string') {
+        return NextResponse.json({ error: 'Your existing account session is invalid. Please sign in again.' }, { status: 401 });
+      }
+
+      const expiresIn = typeof body.expiresIn === 'number' && Number.isFinite(body.expiresIn)
+        ? body.expiresIn
+        : 3600;
+      const response = NextResponse.json({
+        ok: true,
+        user: {
+          id: user.id,
+          email: typeof user.email === 'string' ? user.email : undefined,
+        },
+      });
+      setSessionCookies(response, suppliedAccessToken, suppliedRefreshToken, expiresIn);
+      return response;
+    } catch {
+      return NextResponse.json({ error: 'Account service is temporarily unavailable.' }, { status: 502 });
+    }
+  }
 
   const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 254) : '';
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
+  if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || password.length < 8 || password.length > 128) {
     return NextResponse.json({ error: 'Enter a valid email and a password of at least 8 characters.' }, { status: 400 });
   }
 
   try {
-    const upstream = await fetch(`${baseUrl()}/auth/v1/token?grant_type=password`, {
+    const upstream = await fetch(`${url}/auth/v1/token?grant_type=password`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: publicKey()! },
+      headers: { 'Content-Type': 'application/json', apikey: key },
       body: JSON.stringify({ email, password }),
       cache: 'no-store',
       signal: AbortSignal.timeout(10000),
     });
-    const data = await upstream.json() as { access_token?: string; refresh_token?: string; expires_in?: number; user?: { id?: string }; msg?: string; message?: string; error_description?: string };
+    const data = await upstream.json() as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+      user?: { id?: string };
+      msg?: string;
+      message?: string;
+      error_description?: string;
+    };
     if (!upstream.ok || !data.access_token || !data.refresh_token) {
-      return NextResponse.json({ error: data.error_description || data.msg || data.message || 'Sign-in failed. Check your credentials and email verification.' }, { status: 401 });
+      return NextResponse.json({
+        error: data.error_description || data.msg || data.message || 'Sign-in failed. Check your credentials and email verification.',
+      }, { status: 401 });
     }
     const response = NextResponse.json({ ok: true, user: { id: data.user?.id } });
     setSessionCookies(response, data.access_token, data.refresh_token, data.expires_in ?? 3600);
@@ -104,10 +175,12 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const token = request.cookies.get(accessCookie)?.value;
-  if (token && baseUrl() && publicKey()) {
-    await fetch(`${baseUrl()}/auth/v1/logout`, {
+  const url = baseUrl();
+  const key = publicKey();
+  if (token && url && key) {
+    await fetch(`${url}/auth/v1/logout`, {
       method: 'POST',
-      headers: { apikey: publicKey()!, Authorization: `Bearer ${token}` },
+      headers: { apikey: key, Authorization: `Bearer ${token}` },
       cache: 'no-store',
     }).catch(() => undefined);
   }
