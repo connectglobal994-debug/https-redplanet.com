@@ -64,7 +64,7 @@ const FEATURES: Feature[] = [
   {
     icon: 'ti-chart-line',
     title: 'Performance signals',
-    description: 'Surfaces what is working across your music and trading channels so you know where to focus next.',
+    description: 'Shows live platform health and catalogue checks. Social engagement and music performance metrics appear only after their provider accounts are connected.',
     gradient: 'gradient-amber',
   },
 ];
@@ -383,6 +383,7 @@ export default function RedPlanetAIPage() {
             <i className="ti ti-sparkles" /> Try the assistant
           </a>
           <a href="#automations" className="btn btn-secondary text-xs uppercase font-bold">See automations</a>
+          <a href="#ai-pricing" className="btn btn-secondary text-xs uppercase font-bold">AI plans</a>
         </div>
       </section>
 
@@ -395,7 +396,7 @@ export default function RedPlanetAIPage() {
               f.title === 'Live news digest' ? '/news'
                 : f.title === 'Automation workflows' ? '/automations'
                 : f.title === 'Conversational assistant' ? '#assistant'
-                : '/growth'
+                : '/control-center'
             } className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl block transition hover:border-neonCyan/40 hover:bg-white/[0.035] focus:outline-none focus:ring-2 focus:ring-neonCyan">
               <div className={`w-11 h-11 rounded-xl ${f.gradient} flex items-center justify-center mb-4 shadow-lg`}>
                 <i className={`ti ${f.icon} text-lg text-white`} />
@@ -420,6 +421,50 @@ export default function RedPlanetAIPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* AI membership preview — checkout deliberately disabled until providers and metering are configured. */}
+      <section id="ai-pricing" className="space-y-6">
+        <div className="text-center">
+          <p className="text-xs uppercase tracking-[0.2em] text-neonCyan">AI access plans</p>
+          <h3 className="mt-2 text-2xl font-black uppercase tracking-wider font-sans text-white">Start free. Upgrade when ready.</h3>
+          <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-neutral-400">The prices below are proposed launch prices from the RED PLANET commercial specification. They are not final approved prices, and checkout is not active.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+            <p className="text-xs uppercase tracking-wider text-neutral-400">Free</p>
+            <p className="mt-3 text-3xl font-black text-white">$0</p>
+            <p className="mt-1 text-[11px] text-neutral-500">No charge</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Approved Red Planet reference material</li>
+              <li>• Basic AI workspace and saved conversations</li>
+              <li>• No paid model usage included</li>
+            </ul>
+          </article>
+          <article className="rounded-2xl border border-neonCyan/30 bg-neonCyan/[0.04] p-6">
+            <p className="text-xs uppercase tracking-wider text-neonCyan">Pro monthly · proposed</p>
+            <p className="mt-3 text-3xl font-black text-white">$9.99</p>
+            <p className="mt-1 text-[11px] text-neutral-500">USD · monthly</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Higher model usage allowance</li>
+              <li>• More saved chats, projects and knowledge capacity</li>
+              <li>• Expanded document and media allowances as they are released</li>
+            </ul>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+            <p className="text-xs uppercase tracking-wider text-neutral-400">Pro annual · proposed</p>
+            <p className="mt-3 text-3xl font-black text-white">$99.00</p>
+            <p className="mt-1 text-[11px] text-neutral-500">USD · yearly · about $8.25/month</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Same proposed Pro allowances</li>
+              <li>• Lower effective monthly price</li>
+              <li>• Cancel and renewal terms to be confirmed before launch</li>
+            </ul>
+          </article>
+        </div>
+        <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-[11px] leading-5 text-neutral-300">
+          Setup status: model-provider keys, usage metering and payment checkout are not configured. Reference mode is available without model charges. Current private attachments support TXT, Markdown, CSV and JSON; broader PDF, image, audio and video processing is planned, not enabled. No subscription or charge can be started from this preview.
+        </p>
       </section>
 
       {/* Live Assistant Terminal */}

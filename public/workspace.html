@@ -75,95 +75,89 @@
 <footer class="footer"><p>Red Planet © 2026 · Your workspace</p></footer>
 <script src="/supabase-config.js"></script>
 <script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
 const status = document.getElementById("workspace-status");
-let client = null;
+const signout = document.getElementById("signout");
+const teamCard = document.getElementById("team-card");
+const nameChip = document.getElementById("workspace-name");
+const rolesChip = document.getElementById("workspace-roles");
 
-function showStatus(text, isError = false) {
-  status.textContent = text;
+function showStatus(message, isError = false) {
+  status.textContent = message;
   status.style.color = isError ? "#ff9ba4" : "";
 }
 
-async function clearServerSession() {
-  await fetch("/api/account/session", { method: "DELETE" }).catch(() => undefined);
+async function loadSharedAccountAuth() {
+  if (window.rpAccountAuth) return window.rpAccountAuth;
+  await new Promise((resolve, reject) => {
+    const ready = () => {
+      window.removeEventListener("rp-account-auth-ready", ready);
+      if (window.rpAccountAuth) resolve();
+      else reject(new Error(window.rpAccountAuthError || "The shared account service could not be loaded."));
+    };
+    window.addEventListener("rp-account-auth-ready", ready, { once: true });
+    let script = document.getElementById("rp-account-auth-client");
+    if (!script) {
+      script = document.createElement("script");
+      script.id = "rp-account-auth-client";
+      script.type = "module";
+      script.src = "/account-auth.js";
+      script.onerror = () => {
+        window.removeEventListener("rp-account-auth-ready", ready);
+        reject(new Error("Could not load the secure account service."));
+      };
+      document.head.appendChild(script);
+    }
+  });
+  return window.rpAccountAuth;
 }
 
 async function boot() {
   try {
-    if (!window.RP_SUPABASE_CONFIG_READY) throw new Error("Account configuration is unavailable.");
-    const config = await window.RP_SUPABASE_CONFIG_READY;
-    if (!config?.url?.startsWith("https://") || !config?.anonKey?.startsWith("sb_publishable_")) {
-      throw new Error("The Red Planet account connection is not configured.");
-    }
-    client = createClient(config.url, config.anonKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-    });
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    const session = data.session;
-    if (!session?.user) {
-      window.location.replace("/account.html");
+    const auth = await loadSharedAccountAuth();
+    const identity = await auth.getSession();
+    if (!identity?.authenticated) {
+      window.location.replace("/account");
       return;
     }
 
-    // Keep Next.js career and application APIs in sync with the browser session.
-    const sync = await fetch("/api/account/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        accessToken: session.access_token,
-        refreshToken: session.refresh_token,
-        expiresIn: session.expires_in
-      })
+    // The canonical account helper verifies and refreshes the browser + HttpOnly
+    // server session. Profile and roles are read through the member's own JWT.
+    const profileResponse = await fetch("/api/account/profile", {
+      cache: "no-store",
+      credentials: "same-origin",
     });
-    if (!sync.ok) {
-      const detail = await sync.json().catch(() => ({}));
-      throw new Error(detail.error || "Your secure portal session could not be established.");
-    }
+    const profileData = profileResponse.ok ? await profileResponse.json() : {};
+    const displayName = profileData.profile?.display_name || identity.user?.email || "Red Planet member";
+    nameChip.textContent = displayName;
 
-    const { data: profile } = await client.from("profiles")
-      .select("display_name")
-      .eq("id", session.user.id)
-      .maybeSingle();
-    const displayName = profile?.display_name || session.user.user_metadata?.full_name || session.user.email || "Red Planet member";
-    document.getElementById("workspace-name").textContent = displayName;
+    const roles = Array.isArray(identity.roles) ? identity.roles : [];
+    rolesChip.textContent = roles.length ? roles.join(" · ") : "General member access";
+    const staffRoles = new Set(["administrator", "platform_owner", "editor", "moderator", "finance_operator"]);
+    teamCard.hidden = !roles.some((role) => staffRoles.has(role));
 
-    const { data: roleRows, error: rolesError } = await client.from("user_roles")
-      .select("role")
-      .eq("user_id", session.user.id);
-    const roles = !rolesError && Array.isArray(roleRows) ? roleRows.map(row => row.role) : [];
-    document.getElementById("workspace-roles").textContent = roles.length ? roles.join(" · ") : "General member access";
-    const staffRoles = new Set(["administrator", "editor", "moderator", "finance_operator"]);
-    document.getElementById("team-card").hidden = !roles.some(role => staffRoles.has(role));
-
-    if (rolesError) {
-      showStatus("You are signed in. Your general workspace is ready; role-specific access could not be checked.");
-    } else if (!roles.length) {
-      showStatus("Your account is active. Choose a service above; staff permissions are assigned separately when approved.");
+    if (!profileResponse.ok) {
+      showStatus("Your account is active. Profile details could not be loaded; your sign-in is still valid.");
+    } else if (!roles.length || roles.includes("member")) {
+      showStatus("Your account is active. Staff permissions are assigned separately when approved.");
     } else {
-      showStatus("Your account is active. The workspace links above are ready.");
+      showStatus("Your account and assigned workspace access are active.");
     }
+
+    signout.addEventListener("click", async () => {
+      signout.disabled = true;
+      showStatus("Signing out of Red Planet…");
+      try {
+        await auth.signOut();
+        window.location.replace("/account");
+      } catch (error) {
+        signout.disabled = false;
+        showStatus(error instanceof Error ? error.message : "Sign-out failed.", true);
+      }
+    });
   } catch (error) {
     showStatus(error instanceof Error ? error.message : "Workspace could not be loaded.", true);
   }
 }
-
-document.getElementById("signout").addEventListener("click", async () => {
-  const button = document.getElementById("signout");
-  button.disabled = true;
-  try {
-    if (client) {
-      const { error } = await client.auth.signOut();
-      if (error) throw error;
-    }
-    await clearServerSession();
-    window.location.replace("/account.html");
-  } catch (error) {
-    button.disabled = false;
-    showStatus(error instanceof Error ? error.message : "Sign-out failed.", true);
-  }
-});
 
 boot();
 </script>
