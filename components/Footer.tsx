@@ -75,7 +75,7 @@ export default function Footer() {
               <li><Link href="/invest" className="text-neutral-400 hover:text-white transition-colors">Invest / Partner Portal</Link></li>
               <li><Link href="/members" className="text-neutral-400 hover:text-white transition-colors">Syndicate Membership</Link></li>
               <li><Link href="/about" className="text-neutral-400 hover:text-white transition-colors">About &amp; Lore (Win &amp; Deblaq)</Link></li>
-              <li><Link href="/admin/upload" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
+              <li><Link href="/admin-music.html" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
             </ul>
           </div>
 
