@@ -16,6 +16,8 @@ interface PlayerContextType {
   currentTime: number;
   duration: number;
   progress: number;
+  bufferedProgress: number;
+  isBuffering: boolean;
   volume: number;
   queue: Track[];
   hasError: boolean;
@@ -41,75 +43,140 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [volume, setVolumeState] = useState<number>(0.8);
   const [queue, setQueue] = useState<Track[]>(SEED_TRACKS);
   const [hasError, setHasError] = useState<boolean>(false);
+  const [isBuffering, setIsBuffering] = useState<boolean>(false);
+  const [bufferedProgress, setBufferedProgress] = useState<number>(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
-    const currentIndex = queue.findIndex((t) => t.id === currentTrack?.id);
+    const currentIndex = queue.findIndex((track) => track.id === currentTrack?.id);
     const nextIndex = currentIndex !== -1 && currentIndex < queue.length - 1 ? currentIndex + 1 : 0;
     const nextItem = queue[nextIndex];
-    if (nextItem) {
-      // playTrack will be defined below or we can call the audio source update directly
-      const audio = audioRef.current;
-      if (audio) {
-        const sourceUrl = nextItem.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-        audio.src = sourceUrl;
-        setCurrentTrack(nextItem);
-        setHasError(false);
-        audio.play().then(() => setIsPlaying(true)).catch(() => setIsPlaying(false));
-      }
+    const audio = audioRef.current;
+    if (!nextItem || !audio) return;
+    if (!nextItem.audioUrl) {
+      setHasError(true);
+      setIsPlaying(false);
+      setIsBuffering(false);
+      return;
     }
+    audio.pause();
+    audio.src = nextItem.audioUrl;
+    audio.load();
+    setCurrentTrack(nextItem);
+    setCurrentTime(0);
+    setDuration(0);
+    setBufferedProgress(0);
+    setHasError(false);
+    setIsBuffering(true);
+    audio.play()
+      .then(() => setIsPlaying(true))
+      .catch(() => {
+        setIsPlaying(false);
+        setIsBuffering(false);
+        setHasError(true);
+      });
   }, [queue, currentTrack]);
+
+  const nextTrackRef = useRef(nextTrack);
+  useEffect(() => { nextTrackRef.current = nextTrack; }, [nextTrack]);
 
   useEffect(() => {
     const audio = new Audio();
-    audioRef.current = audio;
+    audio.preload = 'auto';
     audio.volume = volume;
+    audioRef.current = audio;
 
     const updateTime = () => setCurrentTime(audio.currentTime);
-    const updateDuration = () => setDuration(audio.duration || 0);
-    const handleEnded = () => {
-      nextTrack();
+    const updateDuration = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
+    const updateBuffered = () => {
+      if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.buffered.length === 0) {
+        setBufferedProgress(0);
+        return;
+      }
+      const end = audio.buffered.end(audio.buffered.length - 1);
+      setBufferedProgress(Math.min(1, Math.max(0, end / audio.duration)));
     };
+    const startBuffering = () => setIsBuffering(true);
+    const stopBuffering = () => {
+      setIsBuffering(false);
+      updateBuffered();
+    };
+    const handleEnded = () => nextTrackRef.current();
     const handleError = () => {
       setHasError(true);
       setIsPlaying(false);
+      setIsBuffering(false);
+    };
+    const handleEmptied = () => {
+      setCurrentTime(0);
+      setDuration(0);
+      setBufferedProgress(0);
     };
 
     audio.addEventListener('timeupdate', updateTime);
     audio.addEventListener('loadedmetadata', updateDuration);
+    audio.addEventListener('progress', updateBuffered);
+    audio.addEventListener('loadstart', startBuffering);
+    audio.addEventListener('waiting', startBuffering);
+    audio.addEventListener('stalled', startBuffering);
+    audio.addEventListener('canplay', stopBuffering);
+    audio.addEventListener('playing', stopBuffering);
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
+    audio.addEventListener('emptied', handleEmptied);
 
     return () => {
       audio.removeEventListener('timeupdate', updateTime);
       audio.removeEventListener('loadedmetadata', updateDuration);
+      audio.removeEventListener('progress', updateBuffered);
+      audio.removeEventListener('loadstart', startBuffering);
+      audio.removeEventListener('waiting', startBuffering);
+      audio.removeEventListener('stalled', startBuffering);
+      audio.removeEventListener('canplay', stopBuffering);
+      audio.removeEventListener('playing', stopBuffering);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
+      audio.removeEventListener('emptied', handleEmptied);
       audio.pause();
+      audio.removeAttribute('src');
+      audio.load();
     };
-  }, [nextTrack, volume]);
+  }, []);
+
+  useEffect(() => {
+    if (audioRef.current) audioRef.current.volume = volume;
+  }, [volume]);
 
   const playTrack = useCallback((track: Track) => {
-    if (!audioRef.current || !track) return;
     const audio = audioRef.current;
-
-    const sourceUrl = track.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-
-    if (currentTrack?.id !== track.id) {
-      audio.src = sourceUrl;
-      setCurrentTrack(track);
-      setHasError(false);
+    if (!audio || !track) return;
+    if (!track.audioUrl) {
+      setHasError(true);
+      setIsPlaying(false);
+      setIsBuffering(false);
+      return;
     }
 
-    audio
-      .play()
+    if (currentTrack?.id !== track.id) {
+      audio.pause();
+      audio.src = track.audioUrl;
+      audio.load();
+      setCurrentTrack(track);
+      setCurrentTime(0);
+      setDuration(0);
+      setBufferedProgress(0);
+    }
+    setHasError(false);
+    setIsBuffering(true);
+    audio.play()
       .then(() => setIsPlaying(true))
-      .catch((err) => {
-        console.error('Audio playback error:', err);
+      .catch((error) => {
+        console.error('Audio playback error:', error);
         setHasError(true);
         setIsPlaying(false);
+        setIsBuffering(false);
       });
   }, [currentTrack]);
 
@@ -161,11 +228,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     setQueue(tracks);
     if (!currentTrack && tracks.length > 0) {
       const firstItem = tracks[0];
-      if (firstItem) {
+      if (firstItem && audioRef.current && firstItem.audioUrl) {
+        const audio = audioRef.current;
+        audio.pause();
+        audio.src = firstItem.audioUrl;
+        audio.load();
         setCurrentTrack(firstItem);
-        if (audioRef.current) {
-          audioRef.current.src = firstItem.audioUrl || 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3';
-        }
+        setCurrentTime(0);
+        setDuration(0);
+        setBufferedProgress(0);
+        setHasError(false);
       }
     }
   }, [currentTrack]);
@@ -180,6 +252,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         currentTime,
         duration,
         progress,
+        bufferedProgress,
+        isBuffering,
         volume,
         queue,
         hasError,
