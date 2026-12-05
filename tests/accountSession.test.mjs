@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { NextRequest } from 'next/server';
+import { NextRequest } from 'next/server.js';
 import { GET, POST } from '../app/api/account/session/route.ts';
 
 const originalFetch = globalThis.fetch;
