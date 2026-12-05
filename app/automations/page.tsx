@@ -1,0 +1,200 @@
+'use client';
+
+import Link from 'next/link';
+import { useCallback, useEffect, useState } from 'react';
+
+type Workflow = {
+  id: string;
+  workflow_key: string;
+  name: string;
+  category: string;
+  description: string;
+  integration_key: string;
+  trigger_type: string;
+  trigger_config: Record<string, unknown>;
+  requires_approval: boolean;
+  enabled: boolean;
+  status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
+  last_run_at: string | null;
+};
+
+type Identity = { authenticated?: boolean; roles?: string[] };
+type Integration = { configured: boolean; status: string };
+
+const statusStyles: Record<Workflow['status'], string> = {
+  needs_setup: 'border-amber-400/30 text-amber-300',
+  draft: 'border-white/15 text-neutral-300',
+  enabled: 'border-emerald-400/30 text-emerald-300',
+  paused: 'border-amber-400/30 text-amber-300',
+  error: 'border-red-400/30 text-red-300',
+};
+
+function triggerText(workflow: Workflow) {
+  const cron = typeof workflow.trigger_config?.cron === 'string' ? workflow.trigger_config.cron : '';
+  return cron ? workflow.trigger_type + ' · ' + cron + ' · Africa/Nairobi' : workflow.trigger_type;
+}
+
+export default function AutomationsPage() {
+  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [integration, setIntegration] = useState<Integration>({ configured: false, status: 'needs_setup' });
+  const [identity, setIdentity] = useState<Identity | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  const canManage = (identity?.roles || []).some((role) =>
+    ['administrator', 'platform_owner', 'department_manager'].includes(role)
+  );
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [sessionResponse, identityResponse, automationResponse] = await Promise.all([
+        fetch('/api/account/session', { cache: 'no-store' }),
+        fetch('/api/account/identity', { cache: 'no-store' }),
+        fetch('/api/automations', { cache: 'no-store' }),
+      ]);
+      const session = await sessionResponse.json();
+      if (!session.authenticated) {
+        setIdentity({ authenticated: false, roles: [] });
+        setWorkflows([]);
+        return;
+      }
+      const identityData = identityResponse.ok ? await identityResponse.json() as Identity : { authenticated: true, roles: ['member'] };
+      setIdentity(identityData);
+      const automationData = await automationResponse.json();
+      if (!automationResponse.ok) throw new Error(automationData.error || 'Workflow catalogue could not be loaded.');
+      setWorkflows(Array.isArray(automationData.workflows) ? automationData.workflows : []);
+      setIntegration(automationData.integration || { configured: false, status: 'needs_setup' });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function setWorkflowStatus(workflow: Workflow, status: 'enabled' | 'paused') {
+    if (!canManage || busyId) return;
+    setBusyId(workflow.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/automations/' + workflow.id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Workflow update failed.');
+      setWorkflows((current) => current.map((item) => item.id === workflow.id ? { ...item, ...data.workflow } : item));
+      setMessage(workflow.name + ' is now ' + status + '.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Workflow update failed.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function requestRun(workflow: Workflow) {
+    if (busyId) return;
+    setBusyId(workflow.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/automations/' + workflow.id + '/run', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ payload: { source: 'red-planet-automations-dashboard' } }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not request a workflow run.');
+      setMessage(data.message || 'Run request saved for approval.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not request a workflow run.');
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-obsidian px-5 py-12 text-white md:px-8">
+      <div className="mx-auto max-w-6xl">
+        <Link href="/ai" className="text-sm text-neonCyan hover:text-white">← Back to Neural AI Core</Link>
+        <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-neonCyan">Red Planet / Automation</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">Workflow control</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Nine database-backed workflow definitions. Each one stays off until the provider connection is verified and an authorized manager enables it.</p>
+          </div>
+          <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:border-neonCyan disabled:opacity-50">{loading ? 'Refreshing…' : '↻ Refresh'}</button>
+        </div>
+
+        <section className="mt-7 grid gap-3 md:grid-cols-3">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Saved workflows</p><p className="mt-2 text-3xl font-semibold">{workflows.length}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Enabled</p><p className="mt-2 text-3xl font-semibold">{workflows.filter((workflow) => workflow.enabled && workflow.status === 'enabled').length}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">n8n connection</p><p className="mt-2 text-lg font-semibold">{integration.configured ? 'Configured' : 'Needs setup'}</p></div>
+        </section>
+
+        <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-semibold">n8n webhook connection</h2>
+              <p className="mt-1 text-xs text-neutral-400">The website sends approved workflow requests to n8n using a timestamped HMAC signature.</p>
+            </div>
+            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.configured ? 'Configured' : 'Not connected'}</span>
+          </div>
+          {!integration.configured && (
+            <div className="mt-4 space-y-2 text-xs leading-5 text-neutral-400">
+              <p>To finish connecting n8n, add these as Sensitive, server-only variables in Vercel:</p>
+              <p className="rounded-lg bg-black/30 p-3 font-mono text-white">N8N_WEBHOOK_URL<br/>N8N_SHARED_SECRET</p>
+              <p>Do not put the shared secret in browser code, source control or a public page. Use the callback path <span className="font-mono text-white">/api/integrations/n8n/callback</span> for signed run results.</p>
+              <a href="https://docs.n8n.io/" target="_blank" rel="noreferrer" className="inline-flex text-neonCyan underline">Open n8n documentation ↗</a>
+            </div>
+          )}
+          {identity?.authenticated && <p className="mt-3 text-[10px] text-neutral-500">Signed in roles: {(identity.roles || ['member']).join(', ')}</p>}
+        </section>
+
+        {message && <p role="status" className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-300">{message}</p>}
+        {error && <p role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
+
+        {loading ? (
+          <p className="mt-8 text-sm text-neutral-400">Loading workflows…</p>
+        ) : !identity?.authenticated ? (
+          <div className="mt-8 rounded-2xl border border-white/10 p-6"><h2 className="text-xl font-semibold">Sign in to continue</h2><Link href="/account" className="mt-4 inline-flex rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Sign in</Link></div>
+        ) : (
+          <div className="mt-8 space-y-3">
+            {workflows.map((workflow) => (
+              <article key={workflow.id} className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="font-semibold">{workflow.name}</h3>
+                      <span className="rounded-full border border-white/15 px-2 py-1 text-[9px] uppercase text-neutral-300">{workflow.category}</span>
+                      <span className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase ${statusStyles[workflow.status]}`}>{workflow.status.replace('_',' ')}</span>
+                    </div>
+                    <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-400">{workflow.description}</p>
+                    <p className="mt-2 text-[10px] uppercase tracking-wider text-neutral-500">{triggerText(workflow)} · {workflow.integration_key} · {workflow.requires_approval ? 'Approval required' : 'No approval'}</p>
+                  </div>
+                  <div className="flex flex-shrink-0 flex-wrap gap-2">
+                    {canManage && (workflow.status === 'enabled' ? (
+                      <button type="button" disabled={busyId !== null} onClick={() => void setWorkflowStatus(workflow,'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Pause'}</button>
+                    ) : (
+                      <button type="button" disabled={busyId !== null || !integration.configured} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
+                    ))}
+                    <button type="button" disabled={busyId !== null || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        <p className="mt-8 text-xs leading-6 text-neutral-500">Social posts, WhatsApp messages and catalogue changes require human approval. Trading automation remains read-only until a separate reviewed live-trading authorization is implemented. Self-recovery is limited to safe health checks and transient retries; it cannot self-deploy or rewrite production code.</p>
+      </div>
+    </main>
+  );
+}
