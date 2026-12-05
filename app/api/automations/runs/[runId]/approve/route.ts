@@ -1,0 +1,87 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
+import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { dispatchN8nAutomation, isN8nConfigured } from '@/lib/n8n';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+
+export async function POST(
+  request: NextRequest,
+  context: { params: Promise<{ runId: string }> },
+) {
+  const identity = await getVerifiedRedPlanetRoles(request);
+  if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
+  if (!identity.roles.some((role) => ['administrator', 'platform_owner'].includes(role))) {
+    return NextResponse.json({ error: 'Only an administrator or platform owner can approve workflow execution.' }, { status: 403 });
+  }
+  if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Workflow execution is not configured.' }, { status: 503 });
+  if (!isN8nConfigured()) return NextResponse.json({ error: 'n8n is not connected. Configure the server-side webhook and shared secret first.' }, { status: 503 });
+
+  const { runId } = await context.params;
+  if (!UUID.test(runId)) return NextResponse.json({ error: 'Invalid run identifier.' }, { status: 400 });
+
+  try {
+    const runs = await supabaseAdmin<Array<{
+      id: string; workflow_id: string; requested_by: string; trigger_payload: Record<string, unknown>; status: string;
+    }>>('rp_automation_runs?id=eq.' + runId + '&select=id,workflow_id,requested_by,trigger_payload,status&limit=1');
+    const run = runs[0];
+    if (!run) return NextResponse.json({ error: 'Workflow run not found.' }, { status: 404 });
+    if (run.status !== 'awaiting_approval') return NextResponse.json({ error: 'This run is no longer awaiting approval.' }, { status: 409 });
+
+    const workflows = await supabaseAdmin<Array<{
+      id: string; workflow_key: string; name: string; enabled: boolean; status: string;
+      requires_approval: boolean; action_config: Record<string, unknown>;
+    }>>('rp_automation_workflows?id=eq.' + run.workflow_id + '&select=id,workflow_key,name,enabled,status,requires_approval,action_config&limit=1');
+    const workflow = workflows[0];
+    if (!workflow || !workflow.enabled || workflow.status !== 'enabled' || !workflow.requires_approval) {
+      return NextResponse.json({ error: 'The workflow is not enabled or its approval gate has changed.' }, { status: 409 });
+    }
+
+    const sentAt = new Date().toISOString();
+    try {
+      const dispatched = await dispatchN8nAutomation({
+        event: 'automation.approved_run',
+        runId: run.id,
+        workflowId: workflow.id,
+        workflowKey: workflow.workflow_key,
+        workflowName: workflow.name,
+        requestedBy: run.requested_by,
+        triggerPayload: run.trigger_payload || {},
+        actionConfig: workflow.action_config || {},
+        approvalRequired: true,
+        callbackPath: '/api/integrations/n8n/callback',
+        sentAt,
+      });
+      const updated = await supabaseAdmin<Array<{ id: string; status: string; external_execution_id: string | null }>>(
+        'rp_automation_runs?id=eq.' + runId,
+        {
+          method: 'PATCH',
+          headers: { Prefer: 'return=representation' },
+          body: JSON.stringify({
+            status: 'queued',
+            external_execution_id: dispatched.executionId,
+            started_at: new Date().toISOString(),
+          }),
+        },
+      );
+      return NextResponse.json({ ok: true, run: updated[0], message: 'Approved run dispatched to n8n.' });
+    } catch (error) {
+      await supabaseAdmin('rp_automation_runs?id=eq.' + runId, {
+        method: 'PATCH',
+        headers: { Prefer: 'return=minimal' },
+        body: JSON.stringify({
+          status: 'failed',
+          error_summary: error instanceof Error ? error.message.slice(0, 500) : 'n8n dispatch failed',
+          finished_at: new Date().toISOString(),
+        }),
+      }).catch(() => undefined);
+      throw error;
+    }
+  } catch (error) {
+    console.error('Approved automation dispatch failed:', error instanceof Error ? error.message : 'unknown error');
+    return NextResponse.json({ error: 'The approved workflow could not be dispatched to n8n.' }, { status: 502 });
+  }
+}
