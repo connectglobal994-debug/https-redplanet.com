@@ -258,7 +258,7 @@ export default function AutomationsPage() {
                     {canManage && (workflow.status === 'enabled' ? (
                       <button type="button" disabled={busyId !== null} onClick={() => void setWorkflowStatus(workflow,'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Pause'}</button>
                     ) : (
-                      <button type="button" disabled={busyId !== null || !integration.configured} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
+                      <button type="button" disabled={busyId !== null || !integration.dispatchReady} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
                     ))}
                     <button type="button" disabled={busyId !== null || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
                   </div>
