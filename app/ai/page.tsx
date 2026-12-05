@@ -13,10 +13,23 @@ type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?:
 
 type Automation = {
   id: string;
+  workflow_key: string;
   name: string;
-  trigger: string;
-  action: string;
-  status: 'active' | 'paused';
+  category: string;
+  description: string;
+  integration_key: string;
+  trigger_type: string;
+  trigger_config: Record<string, unknown>;
+  requires_approval: boolean;
+  enabled: boolean;
+  status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
+  last_run_at: string | null;
+};
+
+type AccountIdentity = {
+  authenticated?: boolean;
+  roles?: string[];
+  isAdministrator?: boolean;
 };
 
 type Feature = {
@@ -62,13 +75,6 @@ const INITIAL_MESSAGES: Message[] = [
   },
 ];
 
-// Illustrative workflow examples only. These cards are not persisted or scheduled jobs.
-const AUTOMATIONS: Automation[] = [
-  { id: 'a1', name: 'Daily news digest', trigger: 'Every day at 8:00 AM', action: 'Summarize top stories in your niche', status: 'active' },
-  { id: 'a2', name: 'New upload alert', trigger: 'When a track is uploaded', action: 'Notify the team on Telegram', status: 'active' },
-  { id: 'a3', name: 'Engagement follow-up', trigger: 'Post reaches 1,000 views', action: 'Draft a follow-up post for review', status: 'paused' },
-];
-
 const STEPS = [
   { step: '01', title: 'Connect your sources', description: 'Link your content channels, news feeds, and team tools.' },
   { step: '02', title: 'Set your automations', description: 'Define triggers and the actions that should follow them.' },
@@ -83,7 +89,12 @@ export default function RedPlanetAIPage() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [automations, setAutomations] = useState<Automation[]>(AUTOMATIONS);
+  const [automations, setAutomations] = useState<Automation[]>([]);
+  const [automationLoading, setAutomationLoading] = useState(true);
+  const [automationError, setAutomationError] = useState('');
+  const [n8nConfigured, setN8nConfigured] = useState(false);
+  const [identity, setIdentity] = useState<AccountIdentity | null>(null);
+  const [automationActionId, setAutomationActionId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,18 +103,36 @@ export default function RedPlanetAIPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/account/session', { cache: 'no-store' })
-      .then((response) => response.json())
-      .then((data) => {
+    async function load() {
+      try {
+        const response = await fetch('/api/account/session', { cache: 'no-store' });
+        const session = await response.json();
         if (!active) return;
-        setAuthenticated(data.authenticated === true);
+        const signedIn = session.authenticated === true;
+        setAuthenticated(signedIn);
         setSessionReady(true);
-      })
-      .catch(() => {
+        if (!signedIn) {
+          setAutomationLoading(false);
+          return;
+        }
+
+        const [identityResponse, automationResponse] = await Promise.all([
+          fetch('/api/account/identity', { cache: 'no-store' }),
+          fetch('/api/automations', { cache: 'no-store' }),
+        ]);
         if (!active) return;
-        setAuthenticated(false);
-        setSessionReady(true);
-      });
+        if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
+        const automationData = await automationResponse.json();
+        if (!automationResponse.ok) throw new Error(automationData.error || 'Automation catalogue is unavailable.');
+        setAutomations(Array.isArray(automationData.workflows) ? automationData.workflows : []);
+        setN8nConfigured(automationData.integration?.configured === true);
+      } catch (cause) {
+        if (active) setAutomationError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
+      } finally {
+        if (active) setAutomationLoading(false);
+      }
+    }
+    void load();
     return () => { active = false; };
   }, []);
 
@@ -148,11 +177,39 @@ export default function RedPlanetAIPage() {
     }
   }
 
-  const toggleAutomation = (id: string) => {
-    setAutomations((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: a.status === 'active' ? 'paused' : 'active' } : a))
-    );
-  };
+  const canManageAutomations = (identity?.roles || []).some((role) =>
+    ['administrator', 'platform_owner', 'department_manager'].includes(role)
+  );
+
+  async function updateAutomation(workflow: Automation, nextStatus: 'enabled' | 'paused') {
+    if (!canManageAutomations || automationActionId) return;
+    setAutomationActionId(workflow.id);
+    setAutomationError('');
+    try {
+      const response = await fetch('/api/automations/' + workflow.id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update this workflow.');
+      setAutomations((current) => current.map((item) =>
+        item.id === workflow.id ? { ...item, ...data.workflow } : item
+      ));
+    } catch (cause) {
+      setAutomationError(cause instanceof Error ? cause.message : 'Could not update this workflow.');
+    } finally {
+      setAutomationActionId(null);
+    }
+  }
+
+  function statusLabel(workflow: Automation) {
+    if (workflow.status === 'enabled' && workflow.enabled && n8nConfigured) return 'Connected · enabled';
+    if (workflow.status === 'paused') return 'Paused';
+    if (workflow.status === 'error') return 'Error · check logs';
+    if (workflow.status === 'draft') return 'Draft';
+    return 'Needs setup';
+  }
 
   return (
     <main className="flex-1 flex flex-col px-6 py-8 max-w-5xl mx-auto w-full min-h-screen space-y-16 font-mono">
@@ -202,13 +259,19 @@ export default function RedPlanetAIPage() {
         <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">What it does</h3>
         <div className="grid sm:grid-cols-2 gap-5 stagger">
           {FEATURES.map((f) => (
-            <div key={f.title} className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl">
+            <a key={f.title} href={
+              f.title === 'Live news digest' ? '/news'
+                : f.title === 'Automation workflows' ? '/automations'
+                : f.title === 'Conversational assistant' ? '#assistant'
+                : '/growth'
+            } className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl block transition hover:border-neonCyan/40 hover:bg-white/[0.035] focus:outline-none focus:ring-2 focus:ring-neonCyan">
               <div className={`w-11 h-11 rounded-xl ${f.gradient} flex items-center justify-center mb-4 shadow-lg`}>
                 <i className={`ti ${f.icon} text-lg text-white`} />
               </div>
               <h4 className="text-base font-bold text-white uppercase mb-1 font-sans">{f.title}</h4>
               <p className="text-xs text-neutral-400 leading-relaxed">{f.description}</p>
-            </div>
+              <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open workspace ↗</span>
+            </a>
           ))}
         </div>
       </section>
@@ -324,33 +387,60 @@ export default function RedPlanetAIPage() {
         )}
       </section>
 
-      {/* Automations Panel */}
+      {/* Database-backed automations */}
       <section id="automations" className="space-y-6 pb-12">
-        <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">Automation examples (preview only)</h3>
-        <div className="glass-panel divide-y divide-white/10 rounded-3xl border border-white/15 overflow-hidden">
-          {automations.map((a) => (
-            <div key={a.id} className="flex items-center justify-between gap-4 px-6 py-5">
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm font-bold text-white uppercase font-sans truncate">{a.name}</p>
-                <p className="text-xs text-neutral-400 truncate">
-                  {a.trigger} → {a.action}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => toggleAutomation(a.id)}
-                className={`badge flex-shrink-0 px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                  a.status === 'active' ? 'badge-live bg-emerald-500/15 text-emerald-400' : 'badge-warning bg-amber-500/15 text-amber-400'
-                }`}
-              >
-                {a.status === 'active' ? 'Active' : 'Paused'}
-              </button>
-            </div>
-          ))}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Automation workflows</h3>
+            <p className="mt-2 text-xs text-neutral-400">Live workflow records from Supabase. A workflow is not called active until n8n is connected and its status is enabled.</p>
+          </div>
+          <a href="/automations" className="btn btn-secondary rounded-xl px-4 py-2 text-[10px] uppercase font-bold">Manage workflows ↗</a>
         </div>
-        <button type="button" disabled className="btn btn-secondary w-full py-4 rounded-2xl text-xs uppercase font-bold opacity-50 cursor-not-allowed">
-          <i className="ti ti-plus" /> New automation
-        </button>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-obsidian p-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-white">n8n integration</p>
+            <p className="mt-1 text-[11px] text-neutral-400">{n8nConfigured ? 'Webhook credentials are configured. Individual workflows still need activation and connection tests.' : 'Not connected. Workflows are saved but cannot execute until the secure n8n webhook is configured.'}</p>
+          </div>
+          <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${n8nConfigured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>
+            {n8nConfigured ? 'Configured' : 'Needs setup'}
+          </span>
+        </div>
+
+        {automationError && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{automationError}</p>}
+
+        {automationLoading ? (
+          <p className="text-xs text-neutral-400">Loading workflows from Supabase…</p>
+        ) : !authenticated ? (
+          <p className="text-xs text-amber-300">Sign in to view the workflow catalogue. <a className="underline" href="/account">Sign in</a></p>
+        ) : automations.length === 0 ? (
+          <p className="text-xs text-neutral-400">No workflow definitions were returned from Supabase.</p>
+        ) : (
+          <div className="glass-panel divide-y divide-white/10 rounded-3xl border border-white/15 overflow-hidden">
+            {automations.map((workflow) => (
+              <div key={workflow.id} className="flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-white uppercase font-sans">{workflow.name}</p>
+                    <span className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase ${workflow.status === 'enabled' ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{statusLabel(workflow)}</span>
+                  </div>
+                  <p className="text-xs text-neutral-400">{workflow.description}</p>
+                  <p className="text-[10px] uppercase tracking-wider text-neutral-500">{workflow.category} · {workflow.integration_key} · {workflow.trigger_type} · {workflow.requires_approval ? 'Approval required' : 'No approval gate'}</p>
+                </div>
+                {canManageAutomations && (
+                  <div className="flex flex-shrink-0 flex-wrap gap-2">
+                    {workflow.status === 'enabled' ? (
+                      <button type="button" disabled={automationActionId !== null} onClick={() => void updateAutomation(workflow, 'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">Pause</button>
+                    ) : (
+                      <button type="button" disabled={automationActionId !== null || !n8nConfigured} onClick={() => void updateAutomation(workflow, 'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">Enable</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[11px] leading-5 text-neutral-500">All external publishing and messaging workflows remain approval-gated. Trading monitoring is read-only: it cannot place, close or modify trades. Health checks can retry transient tasks but cannot deploy code or change production settings on their own.</p>
       </section>
 
     </main>
