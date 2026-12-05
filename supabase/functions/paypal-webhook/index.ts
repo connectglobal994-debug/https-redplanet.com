@@ -102,23 +102,58 @@ Deno.serve(async req=>{
    return json({received:true,processed:false,reason:"membership_activation_failed"},202);
   }
  }else{
-  const updates:Record<string,unknown>={status:nextStatus,verified_at:new Date().toISOString()};
-  if(captureId)updates.provider_capture_id=captureId;
-  const {data:updated,error:updateError}=await db.from("payment_records").update(updates).eq("id",payment.id).select("id").maybeSingle();
-  if(updateError||!updated){
-   const message=updateError?.message||"Payment record could not be updated";
-   await db.from("payment_webhook_events").update({processing_status:"failed",error_message:message.slice(0,500)}).eq("id",deliveryId);
-   return json({received:true,processed:false,reason:"payment_record_not_updated"},202);
-  }
-  // A partial refund is recorded against the payment, but does not revoke the
-  // membership. Cancel only when the refunded/reversed amount covers the full
-  // original payment. Reversals are treated as full reversals by their provider event.
-  const isFullRefundOrReversal = nextStatus==="reversed" || eventAmountMinor===expectedAmount;
-  if((nextStatus==="refunded"||nextStatus==="reversed")&&isFullRefundOrReversal&&payment.membership_id){
-   const {error:membershipError}=await db.from("memberships").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",payment.membership_id);
-   if(membershipError){
-    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:membershipError.message.slice(0,500)}).eq("id",deliveryId);
-    return json({received:true,processed:false,reason:"membership_cancellation_failed"},202);
+  if(nextStatus==="refunded"||nextStatus==="reversed"){
+   // Keep a durable, idempotent refund ledger so multiple partial refunds are
+   // reconciled cumulatively instead of checking only the latest notification.
+   const refundAmount=nextStatus==="reversed"?expectedAmount:eventAmountMinor!;
+   const refundMinor=Number(refundAmount);
+   if(!Number.isSafeInteger(refundMinor)||refundMinor<=0){
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:"Refund amount is outside the supported range"}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"refund_amount_out_of_range"},202);
+   }
+   const {error:refundError}=await db.from("payment_refunds").upsert({
+    payment_id:payment.id,provider:"paypal",provider_refund_id:event.id,
+    amount_minor:refundMinor,currency:String(payment.currency).toUpperCase(),
+    status:"completed",provider_reference:captureId
+   },{onConflict:"provider,provider_refund_id"});
+   if(refundError){
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:refundError.message.slice(0,500)}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"refund_recording_failed"},202);
+   }
+   const {data:refundRows,error:refundSumError}=await db.from("payment_refunds").select("amount_minor")
+    .eq("payment_id",payment.id).eq("provider","paypal").eq("status","completed");
+   if(refundSumError||!refundRows){
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:"Could not reconcile PayPal refunds"}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"refund_reconciliation_failed"},202);
+   }
+   const totalRefunded=refundRows.reduce((sum,row)=>sum+BigInt(row.amount_minor),0n);
+   if(totalRefunded>expectedAmount){
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:"Cumulative refunds exceed original payment"}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"cumulative_refund_exceeds_payment"},202);
+   }
+   const fullyRefunded=totalRefunded===expectedAmount;
+   const {error:paymentUpdateError}=await db.from("payment_records").update({
+    status:fullyRefunded?"refunded":"completed",verified_at:new Date().toISOString()
+   }).eq("id",payment.id);
+   if(paymentUpdateError){
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:paymentUpdateError.message.slice(0,500)}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"payment_reconciliation_failed"},202);
+   }
+   if(fullyRefunded&&payment.membership_id){
+    const {error:membershipError}=await db.from("memberships").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",payment.membership_id);
+    if(membershipError){
+     await db.from("payment_webhook_events").update({processing_status:"failed",error_message:membershipError.message.slice(0,500)}).eq("id",deliveryId);
+     return json({received:true,processed:false,reason:"membership_cancellation_failed"},202);
+    }
+   }
+  }else{
+   const updates:Record<string,unknown>={status:nextStatus,verified_at:new Date().toISOString()};
+   if(captureId)updates.provider_capture_id=captureId;
+   const {data:updated,error:updateError}=await db.from("payment_records").update(updates).eq("id",payment.id).select("id").maybeSingle();
+   if(updateError||!updated){
+    const message=updateError?.message||"Payment record could not be updated";
+    await db.from("payment_webhook_events").update({processing_status:"failed",error_message:message.slice(0,500)}).eq("id",deliveryId);
+    return json({received:true,processed:false,reason:"payment_record_not_updated"},202);
    }
   }
  }
