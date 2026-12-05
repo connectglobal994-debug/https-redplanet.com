@@ -7,7 +7,14 @@ export const dynamic = 'force-dynamic';
 
 const DELIVERY_BUCKET = 'rp-music-public';
 const MAX_LIMIT = 200;
-const CORS_ALLOWED_ORIGINS = new Set(['https://redplanet.com', 'https://www.redplanet.com']);
+const CORS_ALLOWED_ORIGINS = new Set([
+  'https://redplanet.com',
+  'https://www.redplanet.com',
+  'https://xxxredplanet.com',
+  'https://www.xxxredplanet.com',
+  'https://redplanet.tv',
+  'https://www.redplanet.tv',
+]);
 
 type CatalogueRow = {
   track_id: string; release_id: string; track_title: string; track_number: number;

@@ -4,6 +4,8 @@ const configuredOrigins = Deno.env.get("ALLOWED_ORIGINS") ?? Deno.env.get("ALLOW
 const allowedOrigins = new Set([
   "https://redplanet.com",
   "https://www.redplanet.com",
+  "https://xxxredplanet.com",
+  "https://www.xxxredplanet.com",
   ...configuredOrigins.split(",").map((origin) => origin.trim()).filter(Boolean),
 ]);
 const corsHeadersFor = (request: Request) => {
