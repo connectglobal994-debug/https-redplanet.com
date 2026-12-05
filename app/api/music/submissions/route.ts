@@ -267,3 +267,79 @@ export async function POST(request: NextRequest) {
     return jsonError('Your submission could not be saved. Your private upload was cleaned up where possible; please try again.', 503);
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  const userId = await getAuthenticatedUserId(request);
+  if (!userId || !UUID.test(userId)) return jsonError('Sign in to delete your private music draft.', 401);
+
+  const { url, anon } = env();
+  const token = getAccessToken(request);
+  if (!url || !anon || !token) return jsonError('Music account configuration is incomplete.', 503);
+
+  let body: { submissionId?: unknown };
+  try { body = await request.json() as { submissionId?: unknown }; }
+  catch { return jsonError('A valid JSON request is required.', 400); }
+
+  const submissionId = typeof body.submissionId === 'string' ? body.submissionId : '';
+  if (!UUID.test(submissionId)) return jsonError('A valid submission ID is required.', 400);
+
+  try {
+    // RLS returns only submissions the signed-in artist is allowed to read.
+    const rows = await userRest<Array<{
+      id: string;
+      artist_profile_id: string;
+      audio_object_path: string | null;
+      artwork_object_path: string | null;
+      status: string;
+    }>>(
+      url, anon, token,
+      'music_submissions?select=id,artist_profile_id,audio_object_path,artwork_object_path,status'
+        + '&id=eq.' + submissionId + '&limit=1',
+    );
+    const submission = rows[0];
+    if (!submission) return jsonError('This submission was not found in your account.', 404);
+    if (!['draft', 'needs_changes', 'rejected', 'withdrawn'].includes(submission.status)) {
+      return jsonError('Only unpublished drafts or rejected/withdrawn submissions can be deleted. Contact the review team for a submitted or published release.', 409);
+    }
+
+    const profiles = await userRest<Array<{ id: string }>>(
+      url, anon, token,
+      'artist_profiles?select=id&owner_user_id=eq.' + userId + '&limit=1',
+    );
+    if (!profiles.some((profile) => profile.id === submission.artist_profile_id)) {
+      return jsonError('This submission does not belong to your artist account.', 404);
+    }
+
+    const objectPaths = [submission.audio_object_path, submission.artwork_object_path].filter(
+      (path): path is string => typeof path === 'string' && path.length > 0,
+    );
+    for (const objectPath of objectPaths) {
+      const response = await fetch(
+        url + '/storage/v1/object/' + PRIVATE_BUCKET + '/' + encodePath(objectPath),
+        {
+          method: 'DELETE',
+          headers: { apikey: anon, Authorization: 'Bearer ' + token },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        },
+      );
+      if (!response.ok && response.status !== 404) {
+        console.error('Private music object deletion failed:', response.status);
+        return jsonError('The stored audio could not be deleted. Your submission record has been kept.', 503);
+      }
+    }
+
+    await userRest(url, anon, token, 'music_submissions?id=eq.' + submissionId, {
+      method: 'DELETE',
+      headers: { Prefer: 'return=minimal' },
+    });
+
+    return NextResponse.json(
+      { ok: true, submissionId, message: 'Your private music draft and stored files have been deleted.' },
+      { headers: { 'Cache-Control': 'no-store' } },
+    );
+  } catch (error) {
+    console.error('Music submission deletion failed:', error instanceof Error ? error.message : 'unknown error');
+    return jsonError('The music draft could not be deleted. Please try again.', 503);
+  }
+}

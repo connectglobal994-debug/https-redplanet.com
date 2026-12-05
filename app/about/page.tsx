@@ -95,7 +95,7 @@ export default function AboutPage() {
             Win is the creative genius and lead cinematic artist behind Red Planet music and broadcasting. Crafting high-impact soundscapes that prepare humanity for Mars colonization, Win’s cinematic style hits the body before the brain catches up, setting a new standard for global music rollouts.
           </p>
           <div className="pt-4 border-t border-white/10 text-xs font-mono text-neutral-400 flex flex-col gap-1">
-            <span>Instagram: @pillar.alliance / @_african_motivation</span>
+            <span>Instagram: @pillar.alliance / @wwwinana · Official Instagram Channel</span>
             <span>Red Planet TV Anchor Node</span>
           </div>
         </div>
@@ -173,9 +173,9 @@ export default function AboutPage() {
             <div className="text-white">@pillar.alliance</div>
           </a>
 
-          <a href="https://instagram.com/_african_motivation/" target="_blank" rel="noreferrer" className="p-4 rounded-2xl bg-obsidian border border-white/10 hover:border-marsRed transition-colors space-y-1">
-            <div className="text-marsRed font-bold">African Motivation IG</div>
-            <div className="text-white">@_african_motivation</div>
+          <a href="https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/" target="_blank" rel="noreferrer" className="p-4 rounded-2xl bg-obsidian border border-white/10 hover:border-marsRed transition-colors space-y-1">
+            <div className="text-marsRed font-bold">WIN Official Instagram</div>
+            <div className="text-white">@wwwinana · Official Instagram Channel</div>
           </a>
 
           <div className="p-4 rounded-2xl bg-obsidian border border-white/10 space-y-1">

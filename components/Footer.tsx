@@ -4,14 +4,14 @@
 // Founders: Deblaq & Win | Core Builder & Operations: Deblaq
 // Implements an elite glassmorphic footer featuring brand manifesto, direct contact links
 // (redplanetcodes@gmail.com / WhatsApp: +254 794 190 600), platform node navigation, syndicate gateway,
-// fully corrected verified creator channels including flagship African Motivation (@_african_motivation),
+// verified creator channels including WIN’s official Instagram channel (@wwwinana),
 // and encrypted orbital relay telemetry notices.
 
 import Link from 'next/link';
 import Image from 'next/image';
 
 const SYNDICATE_FOOTER_CHANNELS = [
-  { name: 'African Motivation', handle: '@_african_motivation', href: 'https://www.instagram.com/_african_motivation/', featured: true },
+  { name: 'WIN', handle: '@wwwinana', href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/', featured: true },
   { name: 'Pillar Alliance', handle: '@pillar.alliance', href: 'https://instagram.com/pillar.alliance/', featured: true },
   { name: 'Deblaq443', handle: '@deblaq443', href: 'https://youtube.com', featured: false },
   { name: 'Win Syndicate', handle: '@kidsoulwin', href: 'https://youtube.com', featured: false },
@@ -63,6 +63,7 @@ export default function Footer() {
               <li><Link href="/tv" className="text-neutral-400 hover:text-white transition-colors">RedPlanet.tv Live</Link></li>
               <li><Link href="/trading" className="text-neutral-400 hover:text-white transition-colors">Trading Bot Telemetry</Link></li>
               <li><Link href="/ai" className="text-neutral-400 hover:text-white transition-colors">Neural AI Core</Link></li>
+              <li><Link href="/control-center" className="text-neutral-400 hover:text-white transition-colors">Control Center</Link></li>
             </ul>
           </div>
 
@@ -75,7 +76,7 @@ export default function Footer() {
               <li><Link href="/invest" className="text-neutral-400 hover:text-white transition-colors">Invest / Partner Portal</Link></li>
               <li><Link href="/members" className="text-neutral-400 hover:text-white transition-colors">Syndicate Membership</Link></li>
               <li><Link href="/about" className="text-neutral-400 hover:text-white transition-colors">About &amp; Lore (Win &amp; Deblaq)</Link></li>
-              <li><Link href="/admin/upload" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
+              <li><Link href="/admin-music.html" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
             </ul>
           </div>
 

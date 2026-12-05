@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
-const SUPABASE_PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLIC_KEY;
+const SUPABASE_PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLIC_KEY || process.env.SUPABASE_ANON_KEY;
 const ACCESS_COOKIE = 'rp_access_token';
 
 export async function getAuthenticatedUserId(request: NextRequest): Promise<string | null> {
