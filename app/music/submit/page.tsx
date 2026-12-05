@@ -37,6 +37,7 @@ export default function MusicSubmissionPage() {
   const [sampleDisclosure, setSampleDisclosure] = useState('');
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [loading, setLoading] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
 
@@ -186,6 +187,30 @@ export default function MusicSubmissionPage() {
     }
   }
 
+  async function deleteSubmission(submissionId: string) {
+    if (deletingId) return;
+    const confirmed = window.confirm('Delete this unpublished music draft and its stored audio/artwork? This cannot be undone.');
+    if (!confirmed) return;
+    setDeletingId(submissionId);
+    setError('');
+    setStatus('');
+    try {
+      const response = await fetch('/api/music/submissions', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submissionId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not delete this music draft.');
+      setSubmissions((current) => current.filter((item) => item.id !== submissionId));
+      setStatus(data.message || 'Your private music draft was deleted.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not delete this music draft.');
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   const inputClass = 'mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
   const labelClass = 'block text-xs text-neutral-400';
 
@@ -290,9 +315,24 @@ export default function MusicSubmissionPage() {
                         <h3 className="font-semibold">{item.title}</h3>
                         <p className="mt-1 text-xs text-neutral-500">{item.submission_type.toUpperCase()} · {new Date(item.created_at).toLocaleDateString()}</p>
                       </div>
-                      <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] uppercase tracking-wide">{item.status.replace('_', ' ')}</span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] uppercase tracking-wide">{item.status.replace('_', ' ')}</span>
+                        {['draft', 'needs_changes', 'rejected', 'withdrawn'].includes(item.status) && (
+                          <button
+                            type="button"
+                            disabled={deletingId !== null}
+                            onClick={() => void deleteSubmission(item.id)}
+                            className="rounded-lg border border-red-500/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wide text-red-300 hover:bg-red-500/10 disabled:opacity-40"
+                          >
+                            {deletingId === item.id ? 'Deleting…' : 'Delete draft'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                     {item.review_notes && <p className="mt-3 text-xs text-neutral-400">Review note: {item.review_notes}</p>}
+                    {['submitted', 'approved', 'scheduled', 'published'].includes(item.status) && (
+                      <p className="mt-3 text-[11px] text-neutral-500">This item is in or past editorial review. Contact the Red Planet review team for withdrawal or takedown requests.</p>
+                    )}
                   </article>
                 ))}
                 {submissions.length === 0 && <p className="text-sm text-neutral-500">No music submissions yet.</p>}
