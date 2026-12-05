@@ -31,6 +31,7 @@ export async function resolveMembershipEntitlement(userId: string): Promise<Memb
     'memberships?select=id,plan_code,status,provider,current_period_start,current_period_end'
       + '&user_id=eq.' + encodeURIComponent(userId)
       + '&status=eq.active'
+      + '&plan_code=ilike.pro*'
       + '&current_period_end=gt.' + encodeURIComponent(now)
       + '&order=current_period_end.desc'
       + '&limit=1',
