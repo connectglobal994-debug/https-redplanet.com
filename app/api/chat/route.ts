@@ -182,7 +182,7 @@ async function retrieveOfflineTraining(
   query: string,
 ): Promise<{ answer: string; sources: Array<{ title: string; course_code: string }> }> {
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');
-  const anonKey = process.env.SUPABASE_ANON_KEY;
+  const anonKey = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
   const accessToken = getAccessToken(request);
   if (!url || !anonKey || !accessToken) {
     throw new Error('Authenticated training reference access is not configured.');
