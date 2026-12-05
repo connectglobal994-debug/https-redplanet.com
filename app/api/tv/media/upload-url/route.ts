@@ -36,12 +36,14 @@ export async function POST(request:NextRequest){
     const projectOrigin = new URL(url).origin;
     const returnedUrl = result.url.trim();
     let uploadUrl: URL;
-    if (/^https?:\\/\\//i.test(returnedUrl)) {
+    if (returnedUrl.startsWith('https://') || returnedUrl.startsWith('http://')) {
       uploadUrl = new URL(returnedUrl);
     } else if (returnedUrl.startsWith('/storage/v1/')) {
       uploadUrl = new URL(projectOrigin + returnedUrl);
     } else {
-      uploadUrl = new URL(projectOrigin + '/storage/v1/' + returnedUrl.replace(/^\\/+/, ''));
+      let relativePath = returnedUrl;
+      while (relativePath.startsWith('/')) relativePath = relativePath.slice(1);
+      uploadUrl = new URL(projectOrigin + '/storage/v1/' + relativePath);
     }
     if (uploadUrl.origin !== projectOrigin || !uploadUrl.pathname.startsWith('/storage/v1/object/upload/sign/')) {
       return fail('Supabase returned an invalid TV upload URL.', 502);
