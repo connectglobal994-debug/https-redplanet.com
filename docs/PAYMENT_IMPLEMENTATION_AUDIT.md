@@ -10,7 +10,7 @@ Production already has the payment activation functions `complete_paypal_members
 
 Existing Edge Functions: `flutterwave-list-plans`, `flutterwave-create-checkout`, `flutterwave-webhook`, `paypal-list-plans`, `paypal-create-order`, `paypal-capture-order`, and `paypal-webhook`.
 
-Plan amounts are controlled by server-side JSON catalogues `FLW_PLAN_CATALOG` and `PAYPAL_PLAN_CATALOG`; each plan contains `amount_minor`, `currency`, and `period_days`. The browser does not supply the amount. Payment records use integer minor units and webhook handlers verify provider events before membership activation.
+Plan amounts are controlled by server-side JSON catalogues `FLW_PLAN_CATALOG` and `PAYPAL_PLAN_CATALOG`; each plan contains `amount_minor`, `currency`, and `period_days`. The browser does not supply the amount. Payment records use integer minor units and webhook handlers verify provider events before membership activation. The current create-order/capture functions are one-time checkout flows; automatic recurring subscription billing, renewal and cancellation are not yet implemented or verified.
 
 ## Gaps to close
 
@@ -54,4 +54,8 @@ Configure secrets only through Supabase Edge Function Secrets after the provider
 - `PAYPAL_ENV` (`sandbox` or `live`)
 - Shared settings above.
 
-The explicit checkout switch must remain unset/false until sandbox validation is complete. Live activation requires separate approval.
+Example USD plan catalogue shape (values remain administrator-managed server secrets):
+
+    {"pro_monthly":{"amount_minor":999,"currency":"USD","period_days":30},"pro_annual":{"amount_minor":9900,"currency":"USD","period_days":365}}
+
+The explicit checkout switch must remain unset/false until sandbox validation is complete. Live activation requires separate approval. Until recurring billing is implemented, the monthly and annual options grant 30-day and 365-day access terms respectively; they must not be described as automatic renewals.
