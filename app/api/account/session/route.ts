@@ -16,7 +16,7 @@ function setSessionCookies(response: NextResponse, accessToken: string, refreshT
     path: '/',
   };
   response.cookies.set(accessCookie, accessToken, { ...options, maxAge: Math.max(60, Math.min(expiresIn, 3600)) });
-  response.cookies.set(refreshCookie, refreshToken, { ...options, maxAge: 60 * 60 * 24 * 30 });
+  response.cookies.set(refreshCookie, refreshToken, { ...options, maxAge: 60 * 60 * 24 * 365 });
 }
 
 function clearSessionCookies(response: NextResponse) {
