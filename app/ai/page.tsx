@@ -32,6 +32,8 @@ type AccountIdentity = {
   isAdministrator?: boolean;
 };
 
+type AIProvider = { id: string; name: string; configured: boolean };
+
 type Feature = {
   icon: string;
   title: string;
@@ -88,6 +90,8 @@ export default function RedPlanetAIPage() {
   const [loading, setLoading] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
+  const [providers, setProviders] = useState<AIProvider[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [automationLoading, setAutomationLoading] = useState(true);
@@ -116,12 +120,17 @@ export default function RedPlanetAIPage() {
           return;
         }
 
-        const [identityResponse, automationResponse] = await Promise.all([
+        const [identityResponse, automationResponse, providerResponse] = await Promise.all([
           fetch('/api/account/identity', { cache: 'no-store' }),
           fetch('/api/automations', { cache: 'no-store' }),
+          fetch('/api/chat/status', { cache: 'no-store' }),
         ]);
         if (!active) return;
         if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
+        if (providerResponse.ok) {
+          const providerData = await providerResponse.json() as { providers?: AIProvider[] };
+          setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
+        }
         const automationData = await automationResponse.json();
         if (!automationResponse.ok) throw new Error(automationData.error || 'Automation catalogue is unavailable.');
         setAutomations(Array.isArray(automationData.workflows) ? automationData.workflows : []);
@@ -151,7 +160,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: false }),
+        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model' }),
       });
 
       const data = await res.json();
@@ -230,9 +239,16 @@ export default function RedPlanetAIPage() {
             {!sessionReady ? 'Checking your account session…' : authenticated ? 'Your session is ready. No OpenAI, Anthropic or Gemini request will be made in this mode.' : 'Sign in to retrieve team training material.'}
           </p>
         </div>
-        <div className="flex items-center gap-3 bg-obsidian border border-white/10 px-4 py-2 rounded-xl text-xs">
-          <span className="text-marsRed font-bold">NEURAL STATUS:</span>
-          <span className="text-emerald-300">OFFLINE REFERENCE MODE · NO MODEL BILLING</span>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2 bg-obsidian border border-white/10 p-2 rounded-xl text-xs">
+            <span className="px-2 text-marsRed font-bold">AI MODE</span>
+            <button type="button" onClick={() => setAiMode('reference')} className={`rounded-lg px-3 py-2 font-semibold ${aiMode === 'reference' ? 'bg-white/10 text-white' : 'text-neutral-400 hover:text-white'}`}>Reference</button>
+            <button type="button" disabled={!providers.some((provider) => provider.configured)} onClick={() => setAiMode('model')} className={`rounded-lg px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${aiMode === 'model' ? 'bg-neonCyan text-deepSpace' : 'text-neutral-400 hover:text-white'}`}>AI model</button>
+          </div>
+          <p className="text-[10px] text-neutral-500">
+            {aiMode === 'reference' ? 'Approved training excerpts · no model billing' : 'Live model answers · provider usage may incur charges'}
+            {providers.length > 0 ? ' · ' + providers.filter((provider) => provider.configured).map((provider) => provider.name).join(' + ') : ' · No provider key configured'}
+          </p>
         </div>
       </header>
 
@@ -382,7 +398,7 @@ export default function RedPlanetAIPage() {
           </p>
         ) : (
           <p className="text-[11px] text-neutral-500 text-center">
-            This assistant retrieves published team references through your signed-in Supabase session. It does not call a paid model in offline mode.
+            {aiMode === 'reference' ? 'This mode retrieves approved team references from Supabase; it does not generate new model answers.' : 'This mode sends your prompt and recent conversation to the configured server-side AI provider. Do not include passwords or private keys.'}
           </p>
         )}
       </section>
