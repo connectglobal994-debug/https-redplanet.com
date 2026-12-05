@@ -98,9 +98,9 @@ When the organization later adds OpenAI API balance, change `AI_TEACHER_OFFLINE_
 
 In the production Supabase dashboard, configure Authentication > URL Configuration:
 
-- Site URL: `https://redplanet.com`
-- Additional redirect URL: `https://redplanet.com/team-portal.html`
-- Additional redirect URL: `https://www.redplanet.com/team-portal.html`
+- Site URL: `https://www.xxxredplanet.com`
+- Additional redirect URL: `https://xxxredplanet.com/team-portal.html`
+- Additional redirect URL: `https://www.xxxredplanet.com/team-portal.html`
 
 Confirm the production email sender/SMTP configuration and email confirmation flow before opening public registration. Do not disable email confirmation simply to bypass setup.
 
@@ -115,7 +115,7 @@ Required:
 
 Optional:
 - `OPENAI_MODEL` (defaults to `gpt-4.1-mini`)
-- `ALLOWED_ORIGINS` (defaults to allowing `https://redplanet.com` and `https://www.redplanet.com`)
+- `ALLOWED_ORIGINS` (defaults to allowing `https://www.xxxredplanet.com` and `https://www.xxxredplanet.com`)
 
 ### PayPal
 
@@ -125,8 +125,8 @@ Required for checkout/capture/webhooks:
 - `PAYPAL_CLIENT_SECRET`
 - `PAYPAL_WEBHOOK_ID` (webhook)
 - `PAYPAL_PLAN_CATALOG` (server-side JSON plan catalogue)
-- `ALLOWED_ORIGIN` (`https://redplanet.com`)
-- `RP_SITE_URL` (`https://redplanet.com`)
+- `ALLOWED_ORIGIN` (`https://www.xxxredplanet.com`)
+- `RP_SITE_URL` (`https://www.xxxredplanet.com`)
 
 ### Flutterwave
 
@@ -134,15 +134,15 @@ Required for checkout/webhooks:
 - `FLW_SECRET_KEY`
 - `FLW_WEBHOOK_SECRET_HASH`
 - `FLW_PLAN_CATALOG` (server-side JSON plan catalogue)
-- `ALLOWED_ORIGIN` (`https://redplanet.com`)
-- `RP_SITE_URL` (`https://redplanet.com`)
+- `ALLOWED_ORIGIN` (`https://www.xxxredplanet.com`)
+- `RP_SITE_URL` (`https://www.xxxredplanet.com`)
 
 ### Music generation
 
 Required to enable provider generation:
 - `MUSIC_PROVIDER_URL`
 - `MUSIC_PROVIDER_API_KEY`
-- `ALLOWED_ORIGIN` (`https://redplanet.com`)
+- `ALLOWED_ORIGIN` (`https://www.xxxredplanet.com`)
 
 Provider secrets must be created directly in the production project. Do not copy development provider credentials into production without checking that they belong to the intended live/sandbox merchant accounts.
 
@@ -210,13 +210,13 @@ The public TV and Music GET endpoints now allow browser requests from `https://r
 
 After the feature branch is merged and production is promoted, the existing RNN frontend can consume:
 
-- `GET https://redplanet.com/api/tv` — published channels, programmes, articles and one-hour signed media URLs.
-- `GET https://redplanet.com/api/tracks` — published music tracks and one-hour signed audio/artwork URLs.
+- `GET https://www.xxxredplanet.com/api/tv` — published channels, programmes, articles and one-hour signed media URLs.
+- `GET https://www.xxxredplanet.com/api/tracks` — published music tracks and one-hour signed audio/artwork URLs.
 
 Example browser integration for the RNN site:
 
 ```js
-const RP_API = 'https://redplanet.com';
+const RP_API = 'https://www.xxxredplanet.com';
 
 const [tvResponse, musicResponse] = await Promise.all([
   fetch(RP_API + '/api/tv'),
