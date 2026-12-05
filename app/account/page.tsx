@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type Identity = {
   authenticated: boolean;
@@ -63,7 +63,7 @@ export default function AccountPage() {
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
 
-  async function loadProfile() {
+  const loadProfile = useCallback(async () => {
     try {
       const response = await fetch('/api/account/profile', {
         cache: 'no-store',
@@ -78,7 +78,7 @@ export default function AccountPage() {
     } catch (cause) {
       setProfileError(cause instanceof Error ? cause.message : 'Could not load your profile.');
     }
-  }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -134,7 +134,7 @@ export default function AccountPage() {
       active = false;
       window.removeEventListener('rp-account-auth-ready', onReady);
     };
-  }, []);
+  }, [loadProfile]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
