@@ -69,7 +69,7 @@ export async function GET(request: NextRequest) {
   try {
     const articles = await rest<Array<Record<string, unknown>>>(
       ctx.url, ctx.key, ctx.token,
-      'news_articles?select=id,title,summary,url,source,category,published,published_at,created_at,updated_at&order=updated_at.desc&limit=100',
+      'news_articles?select=id,title,summary,url,source,category,published,published_at,editorial_rights_confirmed,editorial_rights_note,created_at,updated_at&order=updated_at.desc&limit=100',
     );
     return NextResponse.json({ articles }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {
@@ -86,6 +86,10 @@ export async function POST(request: NextRequest) {
   catch { return jsonError('A valid JSON body is required.', 400); }
   const parsed = validArticle(body);
   if (parsed.error || !parsed.value) return jsonError(parsed.error || 'Article details are incomplete.', 400);
+  const rightsNote = clean(body.editorialRightsNote, 800);
+  if (body.editorialRightsConfirmed !== true || rightsNote.length < 10) {
+    return jsonError('Confirm your rights to use the summary and source, and record the basis for that permission.', 400);
+  }
   const publish = body.publish === true;
   const now = new Date().toISOString();
   try {
@@ -94,6 +98,8 @@ export async function POST(request: NextRequest) {
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         ...parsed.value,
+        editorial_rights_confirmed: true,
+        editorial_rights_note: rightsNote,
         published: publish,
         published_at: publish ? now : null,
         updated_at: now,
@@ -116,6 +122,10 @@ export async function PATCH(request: NextRequest) {
   if (!UUID.test(id)) return jsonError('A valid article ID is required.', 400);
   const parsed = validArticle(body);
   if (parsed.error || !parsed.value) return jsonError(parsed.error || 'Article details are incomplete.', 400);
+  const rightsNote = clean(body.editorialRightsNote, 800);
+  if (body.editorialRightsConfirmed !== true || rightsNote.length < 10) {
+    return jsonError('Confirm your rights to use the summary and source, and record the basis for that permission.', 400);
+  }
   const publish = body.publish === true;
   const now = new Date().toISOString();
   try {
@@ -127,6 +137,8 @@ export async function PATCH(request: NextRequest) {
         headers: { Prefer: 'return=representation' },
         body: JSON.stringify({
           ...parsed.value,
+          editorial_rights_confirmed: true,
+          editorial_rights_note: rightsNote,
           published: publish,
           published_at: publish ? now : null,
           updated_at: now,
