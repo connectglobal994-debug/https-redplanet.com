@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -9,9 +9,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const ALLOWED_STATUS = new Set(['active', 'suspended', 'closed']);
 
 export async function POST(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Sign in is required.' }, { status: 401 });
+  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) {
+    return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
   }
 
   if (!hasSupabaseAdminConfig()) {
@@ -32,13 +31,6 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const roles = await supabaseAdmin<Array<{ role: string }>>(
-      `user_roles?user_id=eq.${userId}&role=in.(administrator,platform_owner)&select=role&limit=1`,
-    );
-    if (!roles.length) {
-      return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
-    }
-
     const updated = await supabaseAdmin<Array<{ id: string; name: string; status: string; owner_user_id: string; updated_at: string }>>(
       `studios?id=eq.${studioId}&select=id,name,status,owner_user_id,updated_at`,
       {
