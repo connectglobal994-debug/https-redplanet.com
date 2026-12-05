@@ -22,6 +22,49 @@ function extensionOf(filename: string) {
   return dot >= 0 ? filename.slice(dot).toLowerCase() : '';
 }
 
+export async function GET(req: NextRequest) {
+  if (!isAdminRequest(req)) {
+    return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return NextResponse.json({ error: 'Persistent music storage is not configured.' }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  let probeUrl = '';
+  try {
+    const { put, del } = await import('@vercel/blob');
+    const probe = await put(`health-check/${crypto.randomUUID()}.txt`, 'Red Planet storage health check', {
+      access: 'public',
+      addRandomSuffix: false,
+      contentType: 'text/plain',
+    });
+    probeUrl = probe.url;
+    const tracks = await getUploadedTracks();
+    await del(probeUrl);
+    probeUrl = '';
+    return NextResponse.json({
+      ok: true,
+      storage: 'vercel_blob',
+      writeAndDeleteTest: true,
+      uploadedTracks: tracks.length,
+      message: 'Persistent music storage is responding.',
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
+    if (probeUrl) {
+      try {
+        const { del } = await import('@vercel/blob');
+        await del(probeUrl);
+      } catch {
+        console.error('Music storage health-check cleanup failed.');
+      }
+    }
+    console.error('Music storage health check failed:', error instanceof Error ? error.message : 'unknown error');
+    return NextResponse.json({
+      error: 'Music storage could not complete its upload, manifest-read and cleanup test. Check the Vercel Blob connection.',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+}
+
 export async function POST(req: NextRequest) {
   if (!isAdminRequest(req)) {
     return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
