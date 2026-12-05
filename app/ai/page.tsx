@@ -242,6 +242,12 @@ export default function RedPlanetAIPage() {
     setAttachmentMessage('Preparing private upload…');
     setError(null);
     try {
+      const extension = file.name.split('.').pop()?.toLowerCase() || '';
+      const inferredMime: Record<string, string> = {
+        txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', json: 'application/json',
+      };
+      const contentType = file.type || inferredMime[extension] || '';
+      if (!contentType) throw new Error('Choose a TXT, Markdown, CSV or JSON file.');
       let activeConversationId = conversationId;
       if (!activeConversationId) {
         const created = await fetch('/api/ai/conversations', {
@@ -268,7 +274,7 @@ export default function RedPlanetAIPage() {
       if (!intentResponse.ok) throw new Error(intent.error || 'Could not prepare file upload.');
       const uploadResponse = await fetch(intent.uploadUrl, {
         method: 'PUT',
-        headers: { 'Content-Type': file.type, 'x-upsert': 'false' },
+        headers: { 'Content-Type': contentType, 'x-upsert': 'false' },
         body: file,
       });
       if (!uploadResponse.ok) throw new Error('Private file upload failed (' + uploadResponse.status + ').');
@@ -279,7 +285,7 @@ export default function RedPlanetAIPage() {
           conversationId: activeConversationId,
           objectPath: intent.objectPath,
           fileName: file.name,
-          contentType: file.type,
+          contentType,
           size: file.size,
         }),
       });
