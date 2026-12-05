@@ -96,7 +96,7 @@ export default function AutomationCommandPage() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {AREAS.map(([number, title, description, category]) => {
-          const related = payload?.workflows.filter(w => category.includes(w.category.toLowerCase()) || (number === '03' && w.integration_key.toLowerCase().includes('n8n'))) ?? [];
+          const related = payload?.workflows.filter(w => (category as readonly string[]).includes(w.category.toLowerCase()) || (number === '03' && w.integration_key.toLowerCase().includes('n8n'))) ?? [];
           return <article key={number} className="group rounded-2xl border border-white/10 bg-[#0c111b] p-5 transition hover:border-red-400/50 hover:shadow-[0_0_28px_rgba(239,68,68,.10)]">
             <div className="flex items-start justify-between gap-3"><span className="text-3xl font-black text-red-400/80">{number}</span><span className="rounded-lg border border-cyan-300/20 px-2 py-1 text-[9px] tracking-widest text-cyan-200">{related.length ? related.length + ' REGISTERED' : 'FOUNDATION'}</span></div>
             <h3 className="mt-4 text-lg font-bold text-white">{title}</h3><p className="mt-2 min-h-12 text-xs leading-5 text-neutral-400">{description}</p>
