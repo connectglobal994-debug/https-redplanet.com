@@ -19,6 +19,7 @@ import { usePathname } from 'next/navigation';
 --------------------------------------------------------- */
 const MAIN_LINKS = [
   { href: '/', label: 'Command Center', icon: 'ti-bolt' },
+  { href: '/control-center', label: 'RED PLANET Control Center', icon: 'ti-layout-dashboard' },
   { href: '/music', label: 'Music Syndicate', icon: 'ti-disc' },
   { href: '/tv', label: 'RedPlanet.tv', icon: 'ti-broadcast' },
   { href: '/ai', label: 'Neural AI', icon: 'ti-sparkles' },
