@@ -12,6 +12,8 @@ function minorToMajor(minor:number,currency:string){
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
+ const environment=Deno.env.get("PAYMENTS_ENVIRONMENT");
+ if(Deno.env.get("PAYMENTS_CHECKOUT_ENABLED")!=="true"||!(environment==="sandbox"||environment==="live"))return reply({error:"RED PLANET checkout is disabled until the administrator enables an approved sandbox or live configuration"},503);
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  const secret=Deno.env.get("FLW_SECRET_KEY"),catalogSecret=Deno.env.get("FLW_PLAN_CATALOG"),site=Deno.env.get("RP_SITE_URL");
  if(!origin||!url||!anon||!service||!secret||!catalogSecret||!site)return reply({error:"Flutterwave checkout is not configured"},503);
