@@ -121,6 +121,7 @@ export default function AutomationsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not request a workflow run.');
       setMessage(data.message || 'Run request saved for approval.');
+      await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not request a workflow run.');
     } finally {
