@@ -202,7 +202,7 @@ export default function Sidebar() {
       {/* Admin Studio & Executive Actions */}
       <div className="mt-auto pt-4 border-t border-white/10 space-y-3 px-1">
         <Link
-          href="/admin/upload"
+          href="/admin-music.html"
           onClick={() => setMobileOpen(false)}
           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors uppercase font-bold"
         >
