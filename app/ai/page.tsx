@@ -133,18 +133,18 @@ export default function RedPlanetAIPage() {
         ]);
         if (!active) return;
         if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
+        let availableProviders: AIProvider[] = [];
         if (providerResponse.ok) {
           const providerData = await providerResponse.json() as { providers?: AIProvider[] };
-          const availableProviders = Array.isArray(providerData.providers) ? providerData.providers : [];
+          availableProviders = Array.isArray(providerData.providers) ? providerData.providers : [];
           setProviders(availableProviders);
-          if (latest?.mode === 'model' && availableProviders.some((provider) => provider.configured)) setAiMode('model');
         }
         if (conversationsResponse.ok) {
           const conversationData = await conversationsResponse.json() as { conversations?: Array<{ id: string; mode?: string }> };
           const latest = Array.isArray(conversationData.conversations) ? conversationData.conversations[0] : null;
           if (latest?.id) {
             setConversationId(latest.id);
-            if (latest.mode === 'model' && providers.some((provider) => provider.configured)) setAiMode('model');
+            if (latest.mode === 'model' && availableProviders.some((provider) => provider.configured)) setAiMode('model');
             const historyResponse = await fetch('/api/ai/conversations/' + latest.id + '/messages', { cache: 'no-store' });
             if (historyResponse.ok) {
               const history = await historyResponse.json() as { messages?: Array<{ id: string; role: 'user' | 'assistant'; content: string; provider?: string; metadata?: { sources?: Array<{ title: string; course_code: string }> } }> };
