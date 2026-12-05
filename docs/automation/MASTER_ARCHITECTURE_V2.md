@@ -236,7 +236,56 @@ Do not provision every department at once. Establish a repeatable golden stack, 
 4. **Department ownership:** confirm accountable human owners and authorized approvers.
 5. **Existing workflow baseline:** export any live n8n workflows before migration. Existing Supabase catalogue rows are not proof of live workflows.
 
-## 15. Definition of done
+## 15. Self-hosted cloud deployment standard
+
+Leadership has selected **self-hosting on RED PLANET-controlled cloud infrastructure**. n8n Cloud is not the departmental execution platform.
+
+The cloud provider is still a separate decision. The target deployment must satisfy these provider-neutral requirements:
+
+- The cloud organization and billing ownership belong to RED PLANET, not an individual contractor.
+- Use a separate cloud account/project/subscription per department where the provider supports it. Otherwise, use a dedicated VPC/network, isolated compute, database, encryption keys, secret namespace, object-storage bucket and IAM boundary per department.
+- Deploy n8n as pinned container images on a managed container service or hardened Linux hosts. Do not expose the n8n editor/database ports directly to the public internet.
+- Use PostgreSQL for production n8n persistence. Do not use SQLite for production departmental stacks.
+- Put public webhooks behind HTTPS ingress/reverse proxy with correct public webhook URL and trusted-proxy configuration.
+- Keep the n8n encryption key stable, unique per department and backed up separately in a protected secret manager. Never reuse an encryption key between departments.
+- Add Redis and worker processes for queue-mode workloads when required by measured throughput; keep Redis private to the department. n8n's official queue-mode model uses a main process, Redis queue and workers, and workers must share that department's encryption key.
+- Store backups off-host, encrypt them, and test restoration of both database state and credential-decryption material.
+- Pin n8n and database versions; deploy upgrades to staging first and promote only after workflow and restore tests.
+- Restrict ingress/egress, use private subnets for databases and Redis, enforce TLS, apply OS/container patching, and centralize security alerts without centralizing workflow payloads or credentials.
+
+### Reference implementation profile
+
+For the first pilot, use a single-department production-grade container stack:
+- HTTPS ingress / reverse proxy;
+- n8n main service;
+- dedicated PostgreSQL database;
+- department-specific persistent volume;
+- department-specific secret and encryption key;
+- off-host encrypted backup;
+- health checks, logs, metrics and alerting.
+
+Add Redis and separate workers when workload requirements justify queue mode. Avoid Kubernetes at the first pilot unless the chosen provider, team capacity and workload justify its operational complexity. Build infrastructure-as-code so each department can be provisioned from the same reviewed template with separate state and secrets.
+
+### AWS reference option (not yet selected)
+
+AWS is a viable candidate because n8n publishes an official ECS Fargate hosting example using RDS PostgreSQL, ElastiCache Redis, S3 binary storage, HTTPS ingress and worker scaling. A strong isolated design would use AWS Organizations with separate department accounts, VPCs, IAM roles, KMS keys, Secrets Manager paths, RDS databases and ECS services. The central governance account would receive only approved metadata/events.
+
+This is a reference design, not a decision that AWS has been selected or that any AWS resources exist. Confirm the cloud provider, account ownership, region and cost envelope before provisioning.
+
+### n8n licensing check
+
+For internal RED PLANET use, n8n's Community edition may be suitable where only RED PLANET personnel create or edit workflows. If RED PLANET exposes workflow creation/configuration to customers or third parties through the Portal, API or agents, or offers n8n as a hosted service, obtain written licensing guidance and any required commercial agreement before launch. Paid features such as SSO, environments, external secrets, projects and Git-based version control vary by edition; verify required capabilities and current plan terms before selecting the operating model.
+
+## 16. Decisions still required
+
+1. **Cloud provider:** AWS, Azure, Google Cloud, or another provider.
+2. **Cloud ownership:** confirm the RED PLANET-controlled organization/account and billing owner.
+3. **Primary region:** choose based on data residency, latency, service availability and recovery requirements.
+4. **Pilot department:** CORE/Technology is recommended.
+5. **Pilot budget and availability target:** approve monthly spend, backup retention, RPO/RTO and on-call ownership.
+6. **n8n edition/license:** confirm internal-only usage or obtain commercial licensing guidance if the Portal will expose workflow authoring/configuration to external users.
+
+## 17. Definition of done
 
 The architecture is operational only when each pilot department can authenticate, authorize, approve, execute and reconcile a workflow within its own stack; prove that other departments cannot access its data or credentials; publish only approved minimal status to the Portal; survive another department's outage; and restore from its own backup.
 
@@ -245,6 +294,9 @@ The architecture is operational only when each pilot department can authenticate
 ## Official technical references
 - n8n API: https://docs.n8n.io/api/
 - n8n API authentication: https://docs.n8n.io/api/authentication/
+- n8n official hosting examples: https://github.com/n8n-io/n8n-hosting
+- n8n queue mode: https://docs.n8n.io/hosting/scaling/queue-mode
+- n8n licensing FAQ: https://support.n8n.io/article/can-i-use-your-license-for-my-use-case
 - Supabase database migrations: https://supabase.com/docs/guides/deployment/database-migrations
 - Supabase Row Level Security: https://supabase.com/docs/guides/database/postgres/row-level-security
 - Supabase production security: https://supabase.com/docs/guides/security/production-checklist
