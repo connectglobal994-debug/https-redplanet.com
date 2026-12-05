@@ -31,6 +31,7 @@ export default function MusicSubmissionPage() {
   const [genre, setGenre] = useState('');
   const [releaseDate, setReleaseDate] = useState('');
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null);
   const [artworkFile, setArtworkFile] = useState<File | null>(null);
   const [rightsDeclaration, setRightsDeclaration] = useState(false);
   const [aiAssistanceDisclosed, setAiAssistanceDisclosed] = useState(false);
@@ -46,6 +47,12 @@ export default function MusicSubmissionPage() {
     const data = await response.json();
     if (response.ok) setSubmissions(Array.isArray(data.submissions) ? data.submissions : []);
   }
+
+  useEffect(() => {
+    return () => {
+      if (audioPreviewUrl) URL.revokeObjectURL(audioPreviewUrl);
+    };
+  }, [audioPreviewUrl]);
 
   useEffect(() => {
     let active = true;
@@ -172,6 +179,7 @@ export default function MusicSubmissionPage() {
       setReleaseDate('');
       setSampleDisclosure('');
       setAudioFile(null);
+      setAudioPreviewUrl(null);
       setArtworkFile(null);
       const audioInput = document.getElementById('music-audio-file') as HTMLInputElement | null;
       const artworkInput = document.getElementById('music-artwork-file') as HTMLInputElement | null;
@@ -265,9 +273,20 @@ export default function MusicSubmissionPage() {
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelClass}>Audio master · up to 50 MB
-                  <input id="music-audio-file" required type="file" accept=".mp3,.wav,.m4a,.mp4,.aac,.ogg,.flac,.webm,audio/*" onChange={(event) => setAudioFile(event.target.files?.[0] ?? null)} className={inputClass}/>
+                  <input id="music-audio-file" required type="file" accept=".mp3,.wav,.m4a,.mp4,.aac,.ogg,.flac,.webm,audio/*" onChange={(event) => {
+                    const file = event.target.files?.[0] ?? null;
+                    setAudioFile(file);
+                    setAudioPreviewUrl(file ? URL.createObjectURL(file) : null);
+                  }} className={inputClass}/>
                   {audioFile && <span className="mt-1 block text-[11px] text-neutral-500">{audioFile.name} · {(audioFile.size / 1024 / 1024).toFixed(1)} MB</span>}
                 </label>
+                {audioPreviewUrl && (
+                  <div className="sm:col-span-2 rounded-xl border border-neonCyan/20 bg-black/20 p-4">
+                    <p className="mb-2 text-xs font-semibold text-neonCyan">Private local preview · not uploaded yet</p>
+                    <audio controls preload="metadata" src={audioPreviewUrl} className="w-full" aria-label="Preview selected audio master" />
+                    <p className="mt-2 text-[11px] text-neutral-500">Listen before submitting. The audio is stored in your private Red Planet account only after you choose Save private draft or Submit for review.</p>
+                  </div>
+                )}
                 <label className={labelClass}>Artwork · optional, up to 8 MB
                   <input id="music-artwork-file" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" onChange={(event) => setArtworkFile(event.target.files?.[0] ?? null)} className={inputClass}/>
                   {artworkFile && <span className="mt-1 block text-[11px] text-neutral-500">{artworkFile.name} · {(artworkFile.size / 1024 / 1024).toFixed(1)} MB</span>}
