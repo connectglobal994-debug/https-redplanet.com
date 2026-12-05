@@ -43,9 +43,15 @@ export default function MusicSubmissionPage() {
   const [error, setError] = useState('');
 
   async function loadSubmissions() {
-    const response = await fetch('/api/music/submissions', { cache: 'no-store' });
-    const data = await response.json();
-    if (response.ok) setSubmissions(Array.isArray(data.submissions) ? data.submissions : []);
+    let response: Response;
+    try {
+      response = await fetch('/api/music/submissions', { cache: 'no-store' });
+    } catch {
+      throw new Error('Could not refresh your submissions list because the network connection failed.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not load your artist submissions.');
+    setSubmissions(Array.isArray(data.submissions) ? data.submissions : []);
   }
 
   useEffect(() => {
@@ -76,35 +82,48 @@ export default function MusicSubmissionPage() {
   }, []);
 
   async function prepareUpload(submissionId: string, mediaType: 'audio' | 'artwork', file: File): Promise<UploadIntent> {
-    const response = await fetch('/api/music/submissions/upload-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        submissionId,
-        mediaType,
-        fileName: file.name,
-        contentType: file.type,
-        size: file.size,
-      }),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Could not prepare secure upload.');
+    let response: Response;
+    try {
+      response = await fetch('/api/music/submissions/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          submissionId,
+          mediaType,
+          fileName: file.name,
+          contentType: file.type,
+          size: file.size,
+        }),
+      });
+    } catch {
+      throw new Error('Could not reach Red Planet while preparing the ' + mediaType + ' upload link. Your file has not been uploaded yet.');
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not prepare the private ' + mediaType + ' upload.');
+    if (typeof data.objectPath !== 'string' || typeof data.uploadUrl !== 'string') {
+      throw new Error('Red Planet returned an incomplete ' + mediaType + ' upload link. No file was uploaded.');
+    }
     return { objectPath: data.objectPath, uploadUrl: data.uploadUrl };
   }
 
-  async function uploadToSignedUrl(intent: UploadIntent, file: File) {
-    const response = await fetch(intent.uploadUrl, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': file.type,
-        'x-upsert': 'false',
-        'cache-control': '3600',
-      },
-      body: file,
-    });
+  async function uploadToSignedUrl(intent: UploadIntent, file: File, mediaType: 'audio' | 'artwork') {
+    let response: Response;
+    try {
+      response = await fetch(intent.uploadUrl, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': file.type,
+          'x-upsert': 'false',
+          'cache-control': '3600',
+        },
+        body: file,
+      });
+    } catch {
+      throw new Error('Could not reach private Supabase storage while uploading ' + mediaType + '. Check the network/storage connection and retry. The submission record has not been saved.');
+    }
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw new Error('Private upload failed (' + response.status + '). ' + detail.slice(0, 160));
+      throw new Error('Private ' + mediaType + ' upload failed (' + response.status + '). ' + detail.slice(0, 160));
     }
   }
 
@@ -134,23 +153,28 @@ export default function MusicSubmissionPage() {
     setLoading(true);
     const submissionId = crypto.randomUUID();
     const uploadedPaths: string[] = [];
+    let preserveUploadedFiles = false;
     try {
-      setStatus('Preparing secure private upload…');
+      setStatus('Preparing a secure audio upload link…');
       const audioIntent = await prepareUpload(submissionId, 'audio', audioFile);
-      await uploadToSignedUrl(audioIntent, audioFile);
       uploadedPaths.push(audioIntent.objectPath);
+      setStatus('Uploading audio to private storage…');
+      await uploadToSignedUrl(audioIntent, audioFile, 'audio');
 
       let artworkPath: string | null = null;
       if (artworkFile) {
-        setStatus('Uploading artwork to private storage…');
+        setStatus('Preparing a secure artwork upload link…');
         const artworkIntent = await prepareUpload(submissionId, 'artwork', artworkFile);
-        await uploadToSignedUrl(artworkIntent, artworkFile);
         uploadedPaths.push(artworkIntent.objectPath);
+        setStatus('Uploading artwork to private storage…');
+        await uploadToSignedUrl(artworkIntent, artworkFile, 'artwork');
         artworkPath = artworkIntent.objectPath;
       }
 
       setStatus(action === 'submit' ? 'Saving your submission for editorial review…' : 'Saving your private draft…');
-      const response = await fetch('/api/music/submissions', {
+      let response: Response;
+      try {
+        response = await fetch('/api/music/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -169,11 +193,19 @@ export default function MusicSubmissionPage() {
           contributorCredits: [],
           action,
         }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not save your music submission.');
+        });
+      } catch {
+        // The server may have committed the record before the connection dropped.
+        // Preserve uploaded media so a refresh can confirm the saved submission.
+        preserveUploadedFiles = true;
+        throw new Error('The connection dropped while saving your submission. Your private audio is being preserved because the submission may already have been saved. Refresh your submissions before trying again.');
+      }
+      if (response.ok) preserveUploadedFiles = true;
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Red Planet could not save your music submission.');
 
-      setStatus(data.message || (action === 'submit' ? 'Submitted for review.' : 'Draft saved.'));
+      const savedMessage = data.message || (action === 'submit' ? 'Submitted for review.' : 'Draft saved.');
+      setStatus(savedMessage);
       setTitle('');
       setDescription('');
       setReleaseDate('');
@@ -185,9 +217,13 @@ export default function MusicSubmissionPage() {
       const artworkInput = document.getElementById('music-artwork-file') as HTMLInputElement | null;
       if (audioInput) audioInput.value = '';
       if (artworkInput) artworkInput.value = '';
-      await loadSubmissions();
+      try {
+        await loadSubmissions();
+      } catch {
+        setStatus(savedMessage + ' Your file and submission are saved, but the submissions list could not refresh. Refresh this page to see the saved record.');
+      }
     } catch (cause) {
-      await cleanupUploads(uploadedPaths);
+      if (!preserveUploadedFiles) await cleanupUploads(uploadedPaths);
       setError(cause instanceof Error ? cause.message : 'Music submission failed.');
       setStatus('');
     } finally {
