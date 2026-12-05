@@ -169,7 +169,7 @@ export default function StudioPage() {
             <a href="#rooms" className="hover:text-white">Hidden Rooms</a>
             <a href="#create" className="hover:text-white">Create</a>
             <Link href="/music" className="hover:text-white">Music</Link>
-            <Link href="/members" className="hover:text-white">Community</Link>
+            <Link href="/members" className="hover:text-white">Community</Link>\n            <Link href="/studio/apply" className="hover:text-white">Apply as a Studio</Link>
           </nav>
           <div className="flex items-center gap-2">
             <Link href="/account.html" className="rounded border border-white/15 px-3 py-2 text-[10px] font-bold uppercase tracking-widest hover:border-red-500">Login</Link>
