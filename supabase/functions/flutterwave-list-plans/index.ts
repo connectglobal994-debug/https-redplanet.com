@@ -13,5 +13,7 @@ Deno.serve(async req=>{
  const {data:{user},error}=await client.auth.getUser();if(error||!user)return reply({error:"Invalid session"},401);
  let catalog:Record<string,Plan>;try{catalog=JSON.parse(catalogSecret);}catch{return reply({error:"Plan catalog is invalid"},503);}
  const plans=Object.entries(catalog).filter(([code,p])=>/^[a-z0-9_-]{2,40}$/i.test(code)&&Number.isSafeInteger(p?.amount_minor)&&p.amount_minor>0&&Number.isInteger(p.period_days)&&p.period_days>=1&&p.period_days<=3660&&/^[A-Z]{3}$/.test(p.currency)).map(([code,p])=>({code,amount_minor:p.amount_minor,currency:p.currency,period_days:p.period_days}));
- return reply({plans});
+ const environment=Deno.env.get("PAYMENTS_ENVIRONMENT")??null;
+ const checkoutEnabled=Deno.env.get("PAYMENTS_CHECKOUT_ENABLED")==="true"&&(environment==="sandbox"||environment==="live")&&Boolean(Deno.env.get("FLW_SECRET_KEY")&&Deno.env.get("FLW_WEBHOOK_SECRET_HASH")&&Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")&&Deno.env.get("RP_SITE_URL"));
+ return reply({plans,checkout_enabled:checkoutEnabled,environment});
 });
