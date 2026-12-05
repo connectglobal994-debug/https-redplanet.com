@@ -24,6 +24,8 @@ export default function AdminUploadPage() {
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [status, setStatus] = useState<'idle' | 'uploading' | 'done' | 'error'>('idle');
   const [errorMsg, setErrorMsg] = useState('');
+  const [storageCheck, setStorageCheck] = useState<'idle' | 'checking' | 'ready' | 'error'>('idle');
+  const [storageMessage, setStorageMessage] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
 
   const PRIMARY_ADMIN_EMAIL = 'redplanetcodes@gmail.com';
@@ -66,6 +68,24 @@ export default function AdminUploadPage() {
     }
   }
 
+  async function handleStorageCheck() {
+    setStorageCheck('checking');
+    setStorageMessage('');
+    try {
+      const response = await fetch('/api/upload', { cache: 'no-store' });
+      const raw = await response.text();
+      let data: { ok?: boolean; error?: string; uploadedTracks?: number; message?: string } = {};
+      try { data = raw ? JSON.parse(raw) as typeof data : {}; }
+      catch { throw new Error(`Storage check returned an invalid response (HTTP ${response.status}).`); }
+      if (!response.ok || !data.ok) throw new Error(data.error || `Storage check failed (HTTP ${response.status}).`);
+      setStorageCheck('ready');
+      setStorageMessage(`Storage is responding. ${data.uploadedTracks ?? 0} uploaded tracks are in the catalogue manifest.`);
+    } catch (error) {
+      setStorageCheck('error');
+      setStorageMessage(error instanceof Error ? error.message : 'Storage check failed.');
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!audioFile) {
@@ -85,9 +105,12 @@ export default function AdminUploadPage() {
 
     try {
       const res = await fetch('/api/upload', { method: 'POST', body: formData });
-      const data = await res.json();
+      const raw = await res.text();
+      let data: { ok?: boolean; error?: string } = {};
+      try { data = raw ? JSON.parse(raw) as typeof data : {}; }
+      catch { throw new Error(`Upload endpoint returned an invalid response (HTTP ${res.status}).`); }
 
-      if (!res.ok) {
+      if (!res.ok || !data.ok) {
         setStatus('error');
         setErrorMsg(data.error ?? 'Upload failed.');
         return;
@@ -99,9 +122,9 @@ export default function AdminUploadPage() {
       setAudioFile(null);
       setCoverFile(null);
       formRef.current?.reset();
-    } catch {
+    } catch (error) {
       setStatus('error');
-      setErrorMsg('Could not reach the server. Try again.');
+      setErrorMsg(error instanceof Error ? error.message : 'Upload request failed. Check the connection and try again.');
     }
   }
 
@@ -183,6 +206,14 @@ export default function AdminUploadPage() {
           <Link href="/admin/ai-knowledge" className="px-4 py-2 rounded-xl bg-neonCyan/10 hover:bg-neonCyan/20 text-xs text-white border border-neonCyan/30 transition-colors uppercase font-bold">Train AI</Link>
           <button
             type="button"
+            onClick={() => void handleStorageCheck()}
+            disabled={storageCheck === 'checking'}
+            className="px-4 py-2 rounded-xl bg-neonCyan/10 hover:bg-neonCyan/20 disabled:opacity-50 text-xs text-white border border-neonCyan/30 transition-colors uppercase font-bold"
+          >
+            {storageCheck === 'checking' ? 'Testing Storage…' : 'Test Storage'}
+          </button>
+          <button
+            type="button"
             onClick={() => void lockSession()}
             className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-xs text-neutral-400 hover:text-white border border-white/10 transition-colors uppercase font-bold"
           >
@@ -190,6 +221,12 @@ export default function AdminUploadPage() {
           </button>
         </div>
       </header>
+
+      {storageMessage && (
+        <div role="status" className={`rounded-xl border px-4 py-3 text-xs ${storageCheck === 'ready' ? 'border-emerald-500/30 bg-emerald-950/20 text-emerald-300' : 'border-red-500/30 bg-red-950/20 text-red-300'}`}>
+          {storageMessage}
+        </div>
+      )}
 
       {/* Upload Form Container */}
       <form
@@ -258,7 +295,7 @@ export default function AdminUploadPage() {
 
         {status === 'done' && (
           <div className="text-xs text-emerald-400 bg-emerald-950/30 border border-emerald-900/40 rounded-xl px-4 py-3 flex items-center justify-between">
-            <span>✓ Track successfully uploaded and deployed live to catalog.</span>
+            <span>✓ Track successfully stored in the Red Planet music catalogue.</span>
             <Link href="/music" className="underline font-bold text-white hover:text-neonCyan">
               View /music
             </Link>
@@ -270,7 +307,7 @@ export default function AdminUploadPage() {
           disabled={status === 'uploading'}
           className="bg-marsRed hover:bg-marsRed/80 disabled:opacity-40 text-white font-bold py-4 px-8 rounded-xl text-xs tracking-widest uppercase transition-all glow-mars shadow-lg"
         >
-          {status === 'uploading' ? 'Encrypting & Uploading Track...' : 'Deploy Track to Global Network'}
+          {status === 'uploading' ? 'Uploading Track…' : 'Deploy Track to Global Network'}
         </button>
       </form>
 
