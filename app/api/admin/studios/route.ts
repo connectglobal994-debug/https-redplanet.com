@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
-  if (!userId) {
-    return NextResponse.json({ error: 'Sign in is required.' }, { status: 401 });
+  const identity = await getVerifiedRedPlanetRoles(request);
+  if (!identity) return NextResponse.json({ error: 'Sign in is required.' }, { status: 401 });
+  if (!identity.roles.some((role) => role === 'administrator' || role === 'platform_owner')) {
+    return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
   }
 
   if (!hasSupabaseAdminConfig()) {
@@ -16,13 +17,6 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const roles = await supabaseAdmin<Array<{ role: string }>>(
-      `user_roles?user_id=eq.${encodeURIComponent(userId)}&role=in.(administrator,platform_owner)&select=role&limit=1`,
-    );
-    if (!roles.length) {
-      return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
-    }
-
     const studios = await supabaseAdmin<Array<{
       id: string;
       name: string;
