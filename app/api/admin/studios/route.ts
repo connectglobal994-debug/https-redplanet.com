@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
+import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
-  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) {
+  const identity = await getVerifiedRedPlanetRoles(request);
+  if (!identity) return NextResponse.json({ error: 'Sign in is required.' }, { status: 401 });
+  if (!identity.roles.some((role) => role === 'administrator' || role === 'platform_owner')) {
     return NextResponse.json({ error: 'Administrator access is required.' }, { status: 403 });
   }
 
