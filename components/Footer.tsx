@@ -63,6 +63,7 @@ export default function Footer() {
               <li><Link href="/tv" className="text-neutral-400 hover:text-white transition-colors">RedPlanet.tv Live</Link></li>
               <li><Link href="/trading" className="text-neutral-400 hover:text-white transition-colors">Trading Bot Telemetry</Link></li>
               <li><Link href="/ai" className="text-neutral-400 hover:text-white transition-colors">Neural AI Core</Link></li>
+              <li><Link href="/control-center" className="text-neutral-400 hover:text-white transition-colors">Control Center</Link></li>
             </ul>
           </div>
 
