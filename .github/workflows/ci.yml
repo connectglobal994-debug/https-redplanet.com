@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Automated membership and payment tests
+        run: npm test
       - name: Lint
         run: npm run lint
       - name: Type check
