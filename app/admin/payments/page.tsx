@@ -22,6 +22,7 @@ export default function AdminPaymentsPage() {
  async function refresh() {
   setLoading(true); setError('');
   try {
+   await fetch('/api/account/session', { cache: 'no-store', credentials: 'same-origin' });
    const response = await fetch('/api/admin/payments/status', { cache: 'no-store', credentials: 'same-origin' });
    const data = await response.json();
    if (!response.ok) throw new Error(data.error || 'Payment configuration could not be loaded.');
