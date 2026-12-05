@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 const items = [
-  { title:'Automation Intelligence', detail:'Workflow command centre, n8n orchestration, integrations, AI agents and reliability controls.', href:'/automation', tag:'TECHNOLOGY & AI' },
+  { title:'Automation Intelligence', detail:'Workflow command centre, approved n8n dispatch, integrations, AI agents and reliability controls.', href:'/automations', tag:'TECHNOLOGY & AI' },
   { title:'TV Newsroom', detail:'Editorial drafts, review queue and controlled publishing.', href:'/tv/newsroom', tag:'MEDIA' },
   { title:'Academy & Training', detail:'Learning paths, training resources, assignments and AI Teacher foundations.', href:'/academy', tag:'LEARNING' },
   { title:'AI Workstation', detail:'AI assistants, knowledge tools and approved model access.', href:'/ai', tag:'INTELLIGENCE' },
