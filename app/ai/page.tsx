@@ -9,7 +9,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; sources?: Array<{ title: string; course_code: string }> };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: Array<{ title: string; course_code: string }> };
+type AttachedFile = { id: string; name: string; mimeType: string };
 
 type Automation = {
   id: string;
@@ -90,6 +91,10 @@ export default function RedPlanetAIPage() {
   const [loading, setLoading] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<AttachedFile[]>([]);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentMessage, setAttachmentMessage] = useState('');
   const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
   const [providers, setProviders] = useState<AIProvider[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -120,16 +125,37 @@ export default function RedPlanetAIPage() {
           return;
         }
 
-        const [identityResponse, automationResponse, providerResponse] = await Promise.all([
+        const [identityResponse, automationResponse, providerResponse, conversationsResponse] = await Promise.all([
           fetch('/api/account/identity', { cache: 'no-store' }),
           fetch('/api/automations', { cache: 'no-store' }),
           fetch('/api/chat/status', { cache: 'no-store' }),
+          fetch('/api/ai/conversations', { cache: 'no-store' }),
         ]);
         if (!active) return;
         if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
         if (providerResponse.ok) {
           const providerData = await providerResponse.json() as { providers?: AIProvider[] };
           setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
+        }
+        if (conversationsResponse.ok) {
+          const conversationData = await conversationsResponse.json() as { conversations?: Array<{ id: string; mode?: string }> };
+          const latest = Array.isArray(conversationData.conversations) ? conversationData.conversations[0] : null;
+          if (latest?.id) {
+            setConversationId(latest.id);
+            if (latest.mode === 'model' && providers.some((provider) => provider.configured)) setAiMode('model');
+            const historyResponse = await fetch('/api/ai/conversations/' + latest.id + '/messages', { cache: 'no-store' });
+            if (historyResponse.ok) {
+              const history = await historyResponse.json() as { messages?: Array<{ id: string; role: 'user' | 'assistant'; content: string; provider?: string; metadata?: { sources?: Array<{ title: string; course_code: string }> } }> };
+              const saved = Array.isArray(history.messages) ? history.messages.map((item) => ({
+                id: item.id,
+                role: item.role,
+                content: item.content,
+                provider: item.provider,
+                sources: item.metadata?.sources || [],
+              })) : [];
+              setMessages([...INITIAL_MESSAGES, ...saved]);
+            }
+          }
         }
         const automationData = await automationResponse.json();
         if (!automationResponse.ok) throw new Error(automationData.error || 'Automation catalogue is unavailable.');
@@ -160,7 +186,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model' }),
+        body: JSON.stringify({ messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model', conversationId, attachmentIds: attachments.map((item) => item.id) }),
       });
 
       const data = await res.json();
@@ -171,7 +197,10 @@ export default function RedPlanetAIPage() {
         return;
       }
 
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, sources: Array.isArray(data.sources) ? data.sources : [] }]);
+      if (typeof data.conversationId === 'string') setConversationId(data.conversationId);
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, provider: data.source, sources: Array.isArray(data.sources) ? data.sources : [] }]);
+      setAttachments([]);
+      setAttachmentMessage('');
     } catch {
       setError('Could not reach the Red Planet neural cluster. Check connection and try again.');
     } finally {
@@ -183,6 +212,85 @@ export default function RedPlanetAIPage() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
+    }
+  }
+
+  async function startNewConversation() {
+    try {
+      const response = await fetch('/api/ai/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New conversation', mode: aiMode }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not start a new conversation.');
+      setConversationId(data.conversation.id);
+      setMessages(INITIAL_MESSAGES);
+      setAttachments([]);
+      setError(null);
+      setAttachmentMessage('New private conversation started.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start a new conversation.');
+    }
+  }
+
+  async function uploadAttachment(file: File) {
+    if (!authenticated || attachmentBusy) return;
+    setAttachmentBusy(true);
+    setAttachmentMessage('Preparing private upload…');
+    setError(null);
+    try {
+      let activeConversationId = conversationId;
+      if (!activeConversationId) {
+        const created = await fetch('/api/ai/conversations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'New conversation', mode: aiMode }),
+        });
+        const createdData = await created.json();
+        if (!created.ok) throw new Error(createdData.error || 'Could not prepare conversation storage.');
+        activeConversationId = createdData.conversation.id;
+        setConversationId(activeConversationId);
+      }
+      const intentResponse = await fetch('/api/ai/attachments/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: activeConversationId,
+          fileName: file.name,
+          contentType: file.type,
+          size: file.size,
+        }),
+      });
+      const intent = await intentResponse.json();
+      if (!intentResponse.ok) throw new Error(intent.error || 'Could not prepare file upload.');
+      const uploadResponse = await fetch(intent.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type, 'x-upsert': 'false' },
+        body: file,
+      });
+      if (!uploadResponse.ok) throw new Error('Private file upload failed (' + uploadResponse.status + ').');
+      const finalizeResponse = await fetch('/api/ai/attachments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: activeConversationId,
+          objectPath: intent.objectPath,
+          fileName: file.name,
+          contentType: file.type,
+          size: file.size,
+        }),
+      });
+      const finalized = await finalizeResponse.json();
+      if (!finalizeResponse.ok) throw new Error(finalized.error || 'Could not save attachment metadata.');
+      const attachment = finalized.attachment as { id: string; original_filename: string; mime_type: string };
+      setAttachments((current) => [...current, { id: attachment.id, name: attachment.original_filename, mimeType: attachment.mime_type }].slice(-3));
+      setAttachmentMessage('Saved privately: ' + attachment.original_filename + '. Add a question and transmit to analyse it in AI model mode.');
+    } catch (cause) {
+      setAttachmentMessage('');
+      setError(cause instanceof Error ? cause.message : 'Could not upload this file.');
+    } finally {
+      setAttachmentBusy(false);
     }
   }
 
@@ -308,7 +416,10 @@ export default function RedPlanetAIPage() {
 
       {/* Live Assistant Terminal */}
       <section id="assistant" className="space-y-6">
-        <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">Ask the assistant</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Ask the assistant</h3>
+          <button type="button" disabled={!authenticated || !conversationId} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
+        </div>
         <div className="glass-panel-strong rounded-3xl border border-white/15 overflow-hidden flex flex-col shadow-2xl h-[600px]">
           
           {/* Chat Feed */}
@@ -369,6 +480,23 @@ export default function RedPlanetAIPage() {
             <div ref={bottomRef} />
           </div>
 
+          {/* Private text file attachments */}
+          <div className="border-t border-white/10 px-4 pt-3 bg-obsidian/90">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan">
+                {attachmentBusy ? 'Saving file…' : 'Attach TXT / MD / CSV / JSON'}
+                <input type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" disabled={!authenticated || attachmentBusy} className="hidden" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadAttachment(file);
+                  event.currentTarget.value = '';
+                }} />
+              </label>
+              {attachments.map((item) => (
+                <span key={item.id} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">{item.name}</span>
+              ))}
+              {attachmentMessage && <span role="status" className="text-[10px] text-neonCyan">{attachmentMessage}</span>}
+            </div>
+          </div>
           {/* Input Terminal */}
           <div className="border-t border-white/10 p-4 bg-obsidian/90 backdrop-blur flex gap-3 items-end">
             <textarea
