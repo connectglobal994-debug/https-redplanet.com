@@ -85,7 +85,6 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = new Audio();
     audio.preload = 'auto';
-    audio.volume = volume;
     audioRef.current = audio;
 
     const updateTime = () => setCurrentTime(audio.currentTime);
@@ -191,7 +190,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio
         .play()
         .then(() => setIsPlaying(true))
-        .catch(() => setIsPlaying(false));
+        .catch(() => {
+          setIsPlaying(false);
+          setHasError(true);
+          setIsBuffering(false);
+        });
     }
   }, [isPlaying, currentTrack]);
 
