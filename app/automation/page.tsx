@@ -10,15 +10,15 @@ type Workflow = {
 type Run = { id: string; workflow_id: string; status: string; error_summary: string | null; created_at: string; finished_at: string | null };
 type Payload = { workflows: Workflow[]; runs: Run[]; integration: { n8n: string } };
 const AREAS = [
-  ['01','Workflow Architecture','Map processes, owners, triggers and dependencies','workflow'],
-  ['02','API Research & Integration','Connect approved platforms and validate data exchange','integration'],
-  ['03','n8n Automation','Orchestrate tasks, alerts, approvals and scheduled jobs','automation'],
-  ['04','CRM Integration','Manage leads, partners, creators and follow-ups','crm'],
-  ['05','Data Security & Access','Enforce roles, least privilege and audit trails','security'],
-  ['06','Testing & Quality Control','Validate workflows before enabling execution','quality'],
-  ['07','Error Handling & Recovery','Detect failures, retry safe jobs and escalate incidents','reliability'],
-  ['08','AI Tools & Agents','Build department assistants and grounded knowledge tools','ai'],
-  ['09','Scalable Infrastructure','Monitor capacity, performance and system health','infrastructure'],
+  ['01','Workflow Architecture','Map processes, owners, triggers and dependencies',['operations','analytics']],
+  ['02','API Research & Integration','Connect approved platforms and validate data exchange',['communications','social']],
+  ['03','n8n Automation','Orchestrate tasks, alerts, approvals and scheduled jobs',['media','music']],
+  ['04','CRM Integration','Manage leads, partners, creators and follow-ups',['communications']],
+  ['05','Data Security & Access','Enforce roles, least privilege and audit trails',['operations']],
+  ['06','Testing & Quality Control','Validate workflows before enabling execution',['operations']],
+  ['07','Error Handling & Recovery','Detect failures, retry safe jobs and escalate incidents',['operations']],
+  ['08','AI Tools & Agents','Build department assistants and grounded knowledge tools',['knowledge']],
+  ['09','Scalable Infrastructure','Monitor capacity, performance and system health',['operations','analytics']],
 ] as const;
 
 export default function AutomationCommandPage() {
@@ -96,7 +96,7 @@ export default function AutomationCommandPage() {
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {AREAS.map(([number, title, description, category]) => {
-          const related = payload?.workflows.filter(w => w.category.toLowerCase().includes(category) || (category === 'automation' && w.integration_key === 'n8n')) ?? [];
+          const related = payload?.workflows.filter(w => category.includes(w.category.toLowerCase()) || (number === '03' && w.integration_key.toLowerCase().includes('n8n'))) ?? [];
           return <article key={number} className="group rounded-2xl border border-white/10 bg-[#0c111b] p-5 transition hover:border-red-400/50 hover:shadow-[0_0_28px_rgba(239,68,68,.10)]">
             <div className="flex items-start justify-between gap-3"><span className="text-3xl font-black text-red-400/80">{number}</span><span className="rounded-lg border border-cyan-300/20 px-2 py-1 text-[9px] tracking-widest text-cyan-200">{related.length ? related.length + ' REGISTERED' : 'FOUNDATION'}</span></div>
             <h3 className="mt-4 text-lg font-bold text-white">{title}</h3><p className="mt-2 min-h-12 text-xs leading-5 text-neutral-400">{description}</p>
