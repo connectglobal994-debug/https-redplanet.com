@@ -3,7 +3,7 @@
 // Enterprise-Grade Red Planet Navigation & Global Command Bar (Tesla / Apple / SpaceX Scale)
 // Founders: Deblaq & Win | Core Builder & Operations: Deblaq
 // Implements an elite glassmorphic navigation bar and sidebar system, featuring direct routing
-// to all core nodes, a prominent spotlight for African Motivation (@_african_motivation) as the
+// to all core nodes, a prominent spotlight for Win (@_african_motivation) as the
 // flagship sovereign channel (123K+ followers), active syndicate channel dropdowns, secure direct
 // email uplink (redplanetcodes@gmail.com), and mobile drawer controls.
 
@@ -53,11 +53,11 @@ const ORIGINAL_WORKSPACES = [
 
 /* ---------------------------------------------------------
    Official Syndicate Channel Roster
-   Flagship Spotlight: African Motivation (@_african_motivation)
+   Flagship Spotlight: Win (@_african_motivation)
 --------------------------------------------------------- */
 const SYNDICATE_CHANNELS = [
   {
-    name: 'African Motivation',
+    name: 'Win',
     handle: '@_african_motivation',
     type: 'Instagram · 123K+ Followers · Flagship Node',
     href: 'https://www.instagram.com/_african_motivation/',
@@ -133,7 +133,7 @@ export default function Sidebar() {
         </div>
       </Link>
 
-      {/* Flagship Spotlight Card: African Motivation */}
+      {/* Flagship Spotlight Card: Win */}
       <a
         href="https://www.instagram.com/_african_motivation/"
         target="_blank"
@@ -147,7 +147,7 @@ export default function Sidebar() {
           <span className="text-[10px] text-neonCyan font-bold">123K+</span>
         </div>
         <div className="text-xs font-bold text-white group-hover:text-marsRed transition-colors font-sans">
-          African Motivation
+          Win
         </div>
         <div className="text-[10px] text-neutral-400 truncate mt-0.5">
           @_african_motivation (IG)
