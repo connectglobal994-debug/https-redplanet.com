@@ -48,7 +48,9 @@ export default function HomePage() {
         .rp-home-links a{color:#d7d1d6;font-size:14px;font-weight:750;text-decoration:none;white-space:nowrap;transition:color .2s}
         .rp-home-links a:hover{color:#ff5265}
         .rp-home-hero{min-height:620px;padding:48px clamp(24px,5vw,68px) 72px;display:flex;align-items:center;position:relative;overflow:hidden;background:linear-gradient(90deg,rgba(7,6,9,.96) 0%,rgba(9,7,10,.85) 52%,rgba(9,7,10,.3) 100%),radial-gradient(ellipse at 78% 42%,#9d1834,#1a0b12 65%)}
-        .rp-home-hero:after{content:'';position:absolute;width:min(43vw,520px);aspect-ratio:1;border:1px solid rgba(255,90,115,.12);border-radius:50%;right:6%;top:0;background:radial-gradient(circle,rgba(135,15,43,.18),transparent 70%);pointer-events:none}
+        .rp-home-hero:before{content:'';position:absolute;z-index:0;width:min(38vw,470px);aspect-ratio:1;right:12%;top:50%;transform:translateY(-50%);border-radius:50%;background:radial-gradient(circle at 31% 25%,#ffc0a5 0%,#f17a58 8%,#b84635 27%,#6e2530 54%,#2a101d 72%,#0d080d 84%);box-shadow:inset -48px -28px 88px rgba(0,0,0,.78),inset 18px 12px 32px rgba(255,190,165,.18),0 0 110px rgba(227,36,68,.34);animation:rpMarsDrift 16s ease-in-out infinite;pointer-events:none}
+        .rp-home-hero:after{content:'';position:absolute;z-index:0;width:min(43vw,520px);aspect-ratio:1;border:1px solid rgba(255,90,115,.18);border-radius:50%;right:6%;top:0;background:radial-gradient(circle,rgba(135,15,43,.18),transparent 70%);pointer-events:none}
+        @keyframes rpMarsDrift{0%,100%{transform:translateY(-50%) rotate(-3deg)}50%{transform:translateY(calc(-50% - 12px)) rotate(3deg)}}
         .rp-home-copy{position:relative;z-index:1;max-width:820px}
         .rp-home-kicker{color:#ff6877;font-size:12px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
         .rp-home-title{font-size:clamp(44px,6.4vw,86px);line-height:1.02;letter-spacing:-.045em;font-weight:950;margin:32px 0 24px;text-transform:uppercase}
@@ -57,7 +59,7 @@ export default function HomePage() {
         .rp-home-actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
         .rp-home-actions a{padding:14px 20px;border-radius:9px;font-size:14px;font-weight:800;text-decoration:none}
         .rp-home-primary{background:#ed1c35;color:white}.rp-home-secondary{border:1px solid rgba(255,255,255,.3);color:white}
-        @media(max-width:820px){.rp-home-nav{min-height:auto;align-items:flex-start;flex-direction:column;gap:14px;padding:18px 20px}.rp-home-links{justify-content:flex-start;padding-bottom:8px;gap:22px}.rp-home-hero{min-height:620px;padding:40px 22px 60px}.rp-home-title{font-size:clamp(42px,11vw,64px)}.rp-home-sub{font-size:16px}.rp-home-hero:after{width:75vw;right:-25%;top:20%}}
+        @media(max-width:820px){.rp-home-nav{min-height:auto;align-items:flex-start;flex-direction:column;gap:14px;padding:18px 20px}.rp-home-links{justify-content:flex-start;padding-bottom:8px;gap:22px}.rp-home-hero{min-height:620px;padding:40px 22px 60px}.rp-home-title{font-size:clamp(42px,11vw,64px)}.rp-home-sub{font-size:16px}.rp-home-hero:before{width:82vw;right:-28%;top:38%;opacity:.3}.rp-home-hero:after{width:75vw;right:-25%;top:20%}}
       `}</style>
       <header className="rp-home-nav">
         <Link className="rp-home-logo" href="/"><Image src="/red-planet-mark.svg" alt="" width={36} height={36} priority /> <span>RED PLANET</span></Link>

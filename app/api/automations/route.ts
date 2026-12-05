@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { isN8nConfigured } from '@/lib/n8n';
+import { hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
+import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +15,8 @@ const accessToken = (request: NextRequest) =>
   ?? null;
 
 export async function GET(request: NextRequest) {
-  const userId = await getAuthenticatedUserId(request);
+  const identity = await getVerifiedRedPlanetRoles(request);
+  const userId = identity?.userId ?? await getAuthenticatedUserId(request);
   const url = baseUrl();
   const key = publicKey();
   const token = accessToken(request);
@@ -34,12 +37,49 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Could not load automation workflows.' }, { status: 503 });
     }
     const workflows = await response.json();
+    const canReviewRuns = Boolean(identity?.roles.some((role) => ['administrator', 'platform_owner'].includes(role)));
+    let pendingRuns: Array<{
+      id: string;
+      workflow_id: string;
+      requested_by: string;
+      trigger_payload: Record<string, unknown>;
+      status: string;
+      created_at: string;
+    }> = [];
+
+    if (canReviewRuns) {
+      const runsResponse = await fetch(
+        url + '/rest/v1/rp_automation_runs?status=eq.awaiting_approval&select=id,workflow_id,requested_by,trigger_payload,status,created_at&order=created_at.asc&limit=100',
+        {
+          headers: { apikey: key, Authorization: 'Bearer ' + token, Accept: 'application/json' },
+          cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
+        },
+      );
+      if (!runsResponse.ok) {
+        console.error('Automation approval queue read failed:', runsResponse.status);
+        return NextResponse.json({ error: 'Could not load the workflow approval queue.' }, { status: 503 });
+      }
+      pendingRuns = await runsResponse.json() as typeof pendingRuns;
+    }
+
+    const providerConfigured = isN8nConfigured();
+    const serverDispatchConfigured = hasSupabaseAdminConfig();
+    const dispatchReady = providerConfigured && serverDispatchConfigured;
     return NextResponse.json({
       workflows,
+      pendingRuns,
+      canReviewRuns,
       integration: {
         provider: 'n8n',
-        configured: isN8nConfigured(),
-        status: isN8nConfigured() ? 'configured' : 'needs_setup',
+        configured: providerConfigured,
+        serverDispatchConfigured,
+        dispatchReady,
+        status: dispatchReady ? 'ready' : 'needs_setup',
+        requiredServerVariables: [
+          ...(!providerConfigured ? ['N8N_WEBHOOK_URL', 'N8N_SHARED_SECRET'] : []),
+          ...(!serverDispatchConfigured ? ['SUPABASE_SECRET_KEY'] : []),
+        ],
       },
     }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error) {

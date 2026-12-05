@@ -153,26 +153,37 @@ export default function ControlCenterPage() {
         </div>
       </section>
 
-      {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
+      {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role)) && (
         <section className="mt-10">
           <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Editorial administration</p>
           <h2 className="mt-2 text-xl font-semibold">Protected management tools</h2>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Link href="/admin/news" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
-              <p className="text-sm font-semibold">Newsroom editor</p>
-              <p className="mt-2 text-xs leading-5 text-neutral-400">Create, review, publish and remove public News catalogue entries</p>
-              <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open editor ↗</span>
-            </Link>
+            {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
+              <Link href="/admin/news" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
+                <p className="text-sm font-semibold">Newsroom editor</p>
+                <p className="mt-2 text-xs leading-5 text-neutral-400">Create, review, publish and remove public News catalogue entries</p>
+                <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open editor ↗</span>
+              </Link>
+            )}
             <Link href="/admin-music.html" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
               <p className="text-sm font-semibold">Music review desk</p>
               <p className="mt-2 text-xs leading-5 text-neutral-400">Review private artist submissions and publish approved releases</p>
               <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open review desk ↗</span>
             </Link>
-            <Link href="/admin/ai-knowledge" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
-              <p className="text-sm font-semibold">AI knowledge library</p>
-              <p className="mt-2 text-xs leading-5 text-neutral-400">Manage approved sources and training knowledge used by the assistant</p>
-              <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open library ↗</span>
-            </Link>
+            {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role)) && (
+              <Link href="/admin-tv.html" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
+                <p className="text-sm font-semibold">TV editorial desk</p>
+                <p className="mt-2 text-xs leading-5 text-neutral-400">Review TV articles and manage the approved broadcast editorial queue</p>
+                <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open TV desk ↗</span>
+              </Link>
+            )}
+            {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
+              <Link href="/admin/ai-knowledge" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
+                <p className="text-sm font-semibold">AI knowledge library</p>
+                <p className="mt-2 text-xs leading-5 text-neutral-400">Manage approved sources and training knowledge used by the assistant</p>
+                <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open library ↗</span>
+              </Link>
+            )}
           </div>
         </section>
       )}
