@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -13,7 +13,7 @@ const validUrl = (value: string) => {
 };
 
 export async function GET(request: NextRequest) {
-  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'AI knowledge database is not configured.' }, { status: 503 });
   const params = new URLSearchParams({ select: 'id,title,category,tags,source_type,source_name,source_url,rights_basis,status,created_at,updated_at', order: 'updated_at.desc', limit: '100' });
   try {
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'AI knowledge database is not configured.' }, { status: 503 });
 
   let body: Record<string, unknown>;
@@ -66,7 +66,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!isAdminRequest(request)) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
+  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) return NextResponse.json({ error: 'Administrator access required.' }, { status: 403 });
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'AI knowledge database is not configured.' }, { status: 503 });
   let body: { id?: unknown; status?: unknown };
   try { body = await request.json() as { id?: unknown; status?: unknown }; }
