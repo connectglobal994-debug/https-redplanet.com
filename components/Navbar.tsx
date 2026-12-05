@@ -22,6 +22,7 @@ const MAIN_LINKS = [
   { href: '/music', label: 'Music Syndicate', icon: 'ti-disc' },
   { href: '/tv', label: 'RedPlanet.tv', icon: 'ti-broadcast' },
   { href: '/ai', label: 'Neural AI', icon: 'ti-sparkles' },
+  { href: '/control-center', label: 'Control Center', icon: 'ti-dashboard' },
   { href: '/growth', label: 'Growth Studio', icon: 'ti-trending-up' },
   { href: '/platforms', label: 'Platforms', icon: 'ti-apps' },
   { href: '/academy', label: 'AI Academy', icon: 'ti-school' },
