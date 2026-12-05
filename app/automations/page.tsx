@@ -19,7 +19,8 @@ type Workflow = {
 };
 
 type Identity = { authenticated?: boolean; roles?: string[] };
-type Integration = { configured: boolean; status: string };
+type Integration = { configured: boolean; serverDispatchConfigured?: boolean; dispatchReady?: boolean; status: string; requiredServerVariables?: string[] };
+type PendingRun = { id: string; workflow_id: string; requested_by: string; trigger_payload: Record<string, unknown>; status: string; created_at: string };
 
 const statusStyles: Record<Workflow['status'], string> = {
   needs_setup: 'border-amber-400/30 text-amber-300',
@@ -36,15 +37,20 @@ function triggerText(workflow: Workflow) {
 
 export default function AutomationsPage() {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const [pendingRuns, setPendingRuns] = useState<PendingRun[]>([]);
   const [integration, setIntegration] = useState<Integration>({ configured: false, status: 'needs_setup' });
   const [identity, setIdentity] = useState<Identity | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [approvalBusyId, setApprovalBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   const canManage = (identity?.roles || []).some((role) =>
     ['administrator', 'platform_owner', 'department_manager'].includes(role)
+  );
+  const canApprove = (identity?.roles || []).some((role) =>
+    ['administrator', 'platform_owner'].includes(role)
   );
 
   const refresh = useCallback(async () => {
@@ -60,6 +66,7 @@ export default function AutomationsPage() {
       if (!session.authenticated) {
         setIdentity({ authenticated: false, roles: [] });
         setWorkflows([]);
+        setPendingRuns([]);
         return;
       }
       const identityData = identityResponse.ok ? await identityResponse.json() as Identity : { authenticated: true, roles: ['member'] };
@@ -67,6 +74,7 @@ export default function AutomationsPage() {
       const automationData = await automationResponse.json();
       if (!automationResponse.ok) throw new Error(automationData.error || 'Workflow catalogue could not be loaded.');
       setWorkflows(Array.isArray(automationData.workflows) ? automationData.workflows : []);
+      setPendingRuns(Array.isArray(automationData.pendingRuns) ? automationData.pendingRuns : []);
       setIntegration(automationData.integration || { configured: false, status: 'needs_setup' });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
@@ -120,6 +128,27 @@ export default function AutomationsPage() {
     }
   }
 
+  async function approveRun(run: PendingRun) {
+    if (!canApprove || approvalBusyId || !integration.dispatchReady) return;
+    setApprovalBusyId(run.id);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch('/api/automations/runs/' + run.id + '/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not approve this workflow run.');
+      setPendingRuns((current) => current.filter((item) => item.id !== run.id));
+      setMessage(data.message || 'The run was approved and sent to n8n.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not approve this workflow run.');
+    } finally {
+      setApprovalBusyId(null);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-obsidian px-5 py-12 text-white md:px-8">
       <div className="mx-auto max-w-6xl">
@@ -145,18 +174,63 @@ export default function AutomationsPage() {
               <h2 className="font-semibold">n8n webhook connection</h2>
               <p className="mt-1 text-xs text-neutral-400">The website sends approved workflow requests to n8n using a timestamped HMAC signature.</p>
             </div>
-            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.configured ? 'Configured' : 'Not connected'}</span>
+            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.dispatchReady ? 'Ready to dispatch' : integration.configured ? 'Webhook set · server key missing' : 'Not connected'}</span>
           </div>
-          {!integration.configured && (
+          {!integration.dispatchReady && (
             <div className="mt-4 space-y-2 text-xs leading-5 text-neutral-400">
-              <p>To finish connecting n8n, add these as Sensitive, server-only variables in Vercel:</p>
-              <p className="rounded-lg bg-black/30 p-3 font-mono text-white">N8N_WEBHOOK_URL<br/>N8N_SHARED_SECRET</p>
+              <p>To finish connecting the dispatch service, add the missing values as Sensitive, server-only variables in Vercel:</p>
+              <p className="rounded-lg bg-black/30 p-3 font-mono text-white">{(integration.requiredServerVariables || ['N8N_WEBHOOK_URL', 'N8N_SHARED_SECRET']).map((name) => <span key={name}>{name}<br/></span>)}</p>
               <p>Do not put the shared secret in browser code, source control or a public page. Use the callback path <span className="font-mono text-white">/api/integrations/n8n/callback</span> for signed run results.</p>
               <a href="https://docs.n8n.io/" target="_blank" rel="noreferrer" className="inline-flex text-neonCyan underline">Open n8n documentation ↗</a>
             </div>
           )}
           {identity?.authenticated && <p className="mt-3 text-[10px] text-neutral-500">Signed in roles: {(identity.roles || ['member']).join(', ')}</p>}
         </section>
+
+        {canApprove && (
+          <section className="mt-8 rounded-2xl border border-neonCyan/20 bg-neonCyan/[0.025] p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-neonCyan">Administrator approval</p>
+                <h2 className="mt-1 text-lg font-semibold">Pending workflow runs</h2>
+                <p className="mt-1 text-xs text-neutral-400">Review each request before it is dispatched to n8n.</p>
+              </div>
+              <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] uppercase">{pendingRuns.length} awaiting approval</span>
+            </div>
+            {!integration.dispatchReady && (
+              <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3 text-xs leading-5 text-amber-200">
+                Approval dispatch is unavailable until the n8n webhook, shared secret and Supabase server key are configured. The approval queue remains visible.
+              </p>
+            )}
+            <div className="mt-4 space-y-3">
+              {pendingRuns.map((run) => {
+                const workflow = workflows.find((item) => item.id === run.workflow_id);
+                return (
+                  <article key={run.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold">{workflow?.name || 'Workflow run'}</p>
+                        <p className="mt-1 text-[10px] text-neutral-500">Requested {new Date(run.created_at).toLocaleString()} · {run.id}</p>
+                        <pre className="mt-3 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/25 p-3 text-[10px] text-neutral-400">{JSON.stringify(run.trigger_payload, null, 2)}</pre>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!integration.dispatchReady || approvalBusyId !== null}
+                        onClick={() => void approveRun(run)}
+                        className="rounded-xl bg-neonCyan px-4 py-2.5 text-[10px] font-bold uppercase text-deepSpace disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {approvalBusyId === run.id ? 'Dispatching…' : 'Approve & dispatch'}
+                      </button>
+                    </div>
+                  </article>
+                );
+              })}
+              {pendingRuns.length === 0 && (
+                <p className="rounded-xl border border-white/10 p-4 text-xs text-neutral-500">No workflow runs are waiting for approval.</p>
+              )}
+            </div>
+          </section>
+        )}
 
         {message && <p role="status" className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-300">{message}</p>}
         {error && <p role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
