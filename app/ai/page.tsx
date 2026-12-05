@@ -135,7 +135,9 @@ export default function RedPlanetAIPage() {
         if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
         if (providerResponse.ok) {
           const providerData = await providerResponse.json() as { providers?: AIProvider[] };
-          setProviders(Array.isArray(providerData.providers) ? providerData.providers : []);
+          const availableProviders = Array.isArray(providerData.providers) ? providerData.providers : [];
+          setProviders(availableProviders);
+          if (latest?.mode === 'model' && availableProviders.some((provider) => provider.configured)) setAiMode('model');
         }
         if (conversationsResponse.ok) {
           const conversationData = await conversationsResponse.json() as { conversations?: Array<{ id: string; mode?: string }> };
@@ -258,7 +260,7 @@ export default function RedPlanetAIPage() {
         body: JSON.stringify({
           conversationId: activeConversationId,
           fileName: file.name,
-          contentType: file.type,
+          contentType,
           size: file.size,
         }),
       });
@@ -418,7 +420,7 @@ export default function RedPlanetAIPage() {
       <section id="assistant" className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Ask the assistant</h3>
-          <button type="button" disabled={!authenticated || !conversationId} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
+          <button type="button" disabled={!authenticated || loading} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
         </div>
         <div className="glass-panel-strong rounded-3xl border border-white/15 overflow-hidden flex flex-col shadow-2xl h-[600px]">
           
