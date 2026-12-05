@@ -17,13 +17,13 @@ export type SocialLink = {
 
 export const SOCIAL_LINKS: SocialLink[] = [
   {
-    platform: 'Instagram (WIN)',
-    url: 'https://www.instagram.com/wwwinana/',
+    platform: 'Instagram (WIN Official Channel)',
+    url: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/',
     handle: '@wwwinana',
     category: 'social',
     automationSyncActive: false,
     featured: true,
-    description: 'WIN’s official artist Instagram account, formerly labelled African Motivation in the Red Planet account directory. The account remains the same profile: @wwwinana. Official provider authorization is still required before automated publishing or inbox access.',
+    description: 'WIN’s official Instagram channel, linked to the @wwwinana artist identity. Official provider authorization is still required before automated publishing or inbox access.',
   },
   {
     platform: 'Instagram (Pillar Alliance)',
