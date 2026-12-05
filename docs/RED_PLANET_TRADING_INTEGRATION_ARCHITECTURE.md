@@ -1,87 +1,57 @@
-# RED PLANET Trading Integration Architecture
+# RED PLANET Trading Center — Engineering Specification
 
-## Decision
-Use **Python for trading execution and strategy**. Use **n8n for orchestration around the trading operation**, not for price-sensitive decisions or broker order execution.
+## Product naming and scope
+The product is **RED PLANET Trading Center**. It is not branded as, or named after, any example broker. External platforms are reference examples only; RED PLANET owns the customer experience, bot, subscriptions, account workspace and monitoring.
 
-Python remains the canonical engine because the existing RED PLANET bot is already a Python/MetaTrader 5 system with persistent execution protection, duplicate-trade prevention, emergency halt, daily-loss protection, broker preflight checks, ambiguous-execution protection, stop-loss/position protection and offline fake-broker tests. Reimplementing that authority in n8n would split the safety model and make deterministic testing harder.
-
-## Existing RED PLANET bot contract
-
-The uploaded Mission Control V49.0 Streamlit application documents this pipeline:
-
+## Existing Python bot
+The uploaded Mission Control V49.0 Streamlit app is a read-only operations dashboard. Its documented pipeline is:
 AUDIT -> FEATURES -> REGIME -> STRATEGY -> RISK -> EXECUTION -> RECONCILE -> JOURNAL -> BRAIN -> MISSION CONTROL
 
-The uploaded app explicitly says it is read-only, does not instantiate trading managers, does not connect to MT5 and does not create, modify or close orders. It reads JSON telemetry files including engine/runtime status, risk state, execution state, account snapshot, open positions, trade history, activity, market snapshot, decision log, position management and journal metrics.
+It reads runtime, risk, execution, account, positions, history, activity, market, decision, position-management and journal telemetry. It explicitly does not connect to MT5 or place/modify/close orders. Keep this UI read-only. Python remains the authoritative engine for strategy, risk, execution and broker reconciliation.
 
-Preserve this boundary. The Python engine is the only owner of risk and execution authority. The Streamlit UI remains an observability surface.
+Existing bot protections to preserve and test include persistent execution, duplicate-trade prevention, emergency halt, daily-loss limits, broker preflight, ambiguous-execution protection, position/stop-loss controls and offline fake-broker tests.
 
-## RED PLANET website integration
+## Product modes: Demo and Live
+The product must support both demo and live account modes in its architecture and account UX. Each broker account has an explicit environment and independently stored authorization.
+- Demo: first integration target, safe acceptance testing, simulated or broker-provided demo funds.
+- Live: real-money trading. It remains locked by default until account-owner opt-in, identity/permission verification, risk configuration, clear warnings, independent approval, and successful demo soak tests.
+- Never silently convert a demo account into live.
+- Never allow a browser request to flip the live flag or bot_enabled field.
+- Store broker credentials/tokens only in a dedicated encrypted server-side secret store. Never return them to the browser or put them in n8n workflow data.
+- Every account has independent max daily loss, risk per trade, maximum positions, allowed instruments, trading hours, kill switch and audit trail.
+- Account ownership and plan entitlement must be checked server-side on every request.
 
-The Next.js Trading section is the user-facing portal. It should consume a private backend bridge over authenticated server-to-server transport. The browser must never receive broker credentials, Deriv tokens, MT5 passwords, service-role keys or the bridge secret.
+## Bot distribution and commercial access
+Support these commercial access models:
+1. Subscription to use the hosted RED PLANET bot on a managed account.
+2. Licensed bot access for a customer's own supported broker account, subject to compatible deployment and license checks.
+3. Team/enterprise seats with assigned accounts, roles and usage limits.
 
-Recommended bridge capabilities, initially read-only:
-- health and heartbeat
-- engine version and runtime mode
-- account identity, broker, server and demo/live environment
-- balance, equity, margin and free margin
-- open positions and closed-trade history
-- pipeline stage statuses
-- risk state, daily drawdown and halt reason
-- market snapshots and OHLC data
-- decision lineage and execution/reconciliation events
-- telemetry timestamp and freshness
+Required backend domains: plans, entitlements, subscriptions, invoices/payments, license keys or signed entitlements, account bindings, device/session limits, renewals/cancellations, usage metering, support status and immutable audit events. Billing state alone must never grant broker permissions. Payment webhooks must be signature-verified, idempotent and reconciled.
 
-The bridge must bind each session to an authorized workspace/account. A user must never be able to request another user's account by changing an account ID. Staff access must be role-scoped and audited.
+## Python service bridge
+Expose a private, authenticated, versioned read-only API first:
+- /health (liveness only; no secrets)
+- /v1/telemetry (schema version, generated_at, account binding, engine status, pipeline stages)
+- /v1/account (mode, broker/server identity, balances and margin)
+- /v1/positions and /v1/history
+- /v1/risk (limits, current drawdown, halt state/reason)
+- /v1/events (decisions, order lifecycle, reconciliation)
 
-## Deriv is a separate trading product and adapter
+Validate payload schema, account ownership, timestamp freshness, monotonic event sequence, and mode. Reject stale, malformed, replayed or cross-account data. Website server calls Python over authenticated private transport. Dashboard is read-only; execution commands are out-of-scope until separate authorization, idempotency, approval and failure-injection tests pass.
 
-Deriv Trader supports options/derivative contracts on financial markets and Derived Indices. The user workflow is: select trade type, choose asset, monitor the chart, then place the trade after reviewing the stake, duration and proposed payout. Deriv contract types and durations differ from MT5 CFDs.
+## Broker adapters
+Use a common internal interface for market data, account metadata, positions, order/contract proposal, submit, cancel/close and reconciliation, but keep each broker's semantics in a separate adapter. Never assume all brokers use MT5 order types, lot sizing, symbols, stop rules or execution lifecycle.
 
-The current Deriv developer API uses REST for account setup and authenticated WebSocket connections for real-time trading. The documented workflow is:
-1. Authorize a user using Deriv's supported OAuth/PAT flow.
-2. Request an authenticated WebSocket URL (OTP) for the selected account.
-3. Connect to the demo or real WebSocket endpoint returned for that account.
-4. Subscribe to active symbols and tick streams.
-5. Request a contract proposal and display its price/payout details.
-6. Only after explicit user action and server-side validation, submit a contract purchase.
-7. Subscribe to open-contract status and portfolio updates; reconcile final results.
-8. Record every request/response, account, contract ID, stake, currency, outcome and timestamp.
+## n8n and automation
+Use n8n for heartbeat and offline alerts, daily risk/performance summaries, deployment notifications, incident ticketing, approved account onboarding, billing lifecycle events and staff notifications. Do not use it for tick-level signals, strategy calculation, risk approval or broker order execution. Workflows must use scoped credentials, webhook signature validation, idempotency keys, retry/backoff, dead-letter handling, approval gates and audit logs.
 
-Do not assume a Deriv token is an MT5 password. Do not share MT5 order semantics with Deriv options. Keep each user's Deriv authorization isolated and revokeable. Start with public market data and demo account connection; real-account actions require explicit account-level opt-in, strong authentication, clear risk disclosure and a separate release review.
-
-The current website database migration 202611210014_trading_workspace.sql only allows provider='mt5', and its user-created workspace policy forces environment='demo' and bot_enabled=false. The current schema therefore does not yet support Deriv account connections or live bot activation. Do not bypass those safeguards in the frontend. Add a reviewed migration and a dedicated Deriv authorization store only after the OAuth/token lifecycle and encryption/key-management design are settled.
-
-## n8n responsibilities
-
-Use n8n for trading engine offline/heartbeat alerts, daily performance and risk summaries, exception escalation and incident ticket creation, approved report delivery to staff, scheduled health checks and backups, and deployment/CI notifications.
-
-Do not use n8n for tick-by-tick signal generation, latency-sensitive price calculations, stop-loss decisions, order sizing or risk approval, or placing/closing broker orders.
-
-n8n should call authenticated Python/website APIs for status and use approval-gated notifications. It must not store broker passwords or user trading tokens in workflow nodes.
+## AI and self-healing boundaries
+AI tools (OpenAI/ChatGPT, Gemini and Claude where configured and licensed) are providers behind a server-side model gateway. Build provider adapters, model registry, per-department assistants, retrieval with source citations, evaluations, rate/cost limits, access control and audit logs. No provider API key belongs in browser code.
+Self-healing means safe diagnosis and bounded recovery: detect health failures, collect redacted diagnostics, restart only approved stateless workers, retry idempotent jobs, roll back a failed preview deployment where authorized, open an incident and notify an owner. It must not edit production code, alter database schemas, deploy to production, change trading risk, or resume a halted bot without a human-approved change and auditable tests.
 
 ## Release phases
-
-### Phase 1 — visibility only
-- Keep Mission Control read-only.
-- Deploy the Streamlit dashboard behind private authentication or a VPN/identity-aware gateway.
-- Add a server-side website telemetry proxy; expose only the current user's authorized account.
-- Validate freshness, schema version, account identity and demo/live label.
-- Test stale, missing, malformed and out-of-order telemetry.
-
-### Phase 2 — Deriv demo
-- Build a distinct Deriv account connection flow and token vault.
-- Implement public symbols/ticks and authenticated demo account subscriptions.
-- Add proposal preview, explicit buy confirmation, open-contract monitor and reconciliation.
-- Test reconnects, duplicate requests, timeouts, partial responses and token revocation.
-
-### Phase 3 — controlled execution
-- Review independent risk controls for each broker adapter.
-- Add command authorization, idempotency keys, immutable audit logs, kill switches and reconciliation.
-- Complete offline tests, demo soak tests and failure injection.
-- Enable real accounts only after explicit release approval.
-
-## Important limitations
-- A connected dashboard does not prove a strategy is profitable.
-- Deriv API support does not mean a user has a Deriv account, API token, or permission to trade.
-- A Streamlit dashboard should not be exposed publicly without authentication and network controls.
-- No production broker credentials, real trades, production database changes or live-trading enablement are part of this architecture change.
+1. Read-only Python telemetry bridge, authenticated Mission Control, health/freshness tests.
+2. Demo broker adapter, account isolation, monitoring, execution simulation and soak tests.
+3. Bot subscriptions/licensing and payment sandbox, webhook verification, entitlement tests.
+4. Live-mode controls and broker execution only after legal/provider checks, independent risk review and explicit release approval.
