@@ -64,7 +64,7 @@ const FEATURES: Feature[] = [
   {
     icon: 'ti-chart-line',
     title: 'Performance signals',
-    description: 'Surfaces what is working across your music and trading channels so you know where to focus next.',
+    description: 'Shows live platform health and catalogue checks. Social engagement and music performance metrics appear only after their provider accounts are connected.',
     gradient: 'gradient-amber',
   },
 ];
@@ -395,7 +395,7 @@ export default function RedPlanetAIPage() {
               f.title === 'Live news digest' ? '/news'
                 : f.title === 'Automation workflows' ? '/automations'
                 : f.title === 'Conversational assistant' ? '#assistant'
-                : '/growth'
+                : '/control-center'
             } className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl block transition hover:border-neonCyan/40 hover:bg-white/[0.035] focus:outline-none focus:ring-2 focus:ring-neonCyan">
               <div className={`w-11 h-11 rounded-xl ${f.gradient} flex items-center justify-center mb-4 shadow-lg`}>
                 <i className={`ti ${f.icon} text-lg text-white`} />
