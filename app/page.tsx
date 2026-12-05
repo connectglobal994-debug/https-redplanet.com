@@ -70,7 +70,7 @@ export default function HomePage() {
           <p className="rp-home-kicker">Music · AI · Artists · Culture · Technology</p>
           <h1 className="rp-home-title">Music. Media.<br />Intelligence.<br /><span>Built for what’s next.</span></h1>
           <p className="rp-home-sub">Red Planet is developing an integrated platform for original AI-created music, independent artists, media, creative technology and collaboration. Discover our work, explore new releases and connect with the Red Planet community.</p>
-          <div className="rp-home-actions"><Link className="rp-home-primary" href="/music.html">Explore Red Planet Music</Link><Link className="rp-home-secondary" href="/tv">Watch Red Planet TV</Link></div>
+          <div className="rp-home-actions"><Link className="rp-home-primary" href="/music">Explore Red Planet Music</Link><Link className="rp-home-secondary" href="/tv">Watch Red Planet TV</Link></div>
         </div>
       </section>
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-5 py-12 sm:px-8">
