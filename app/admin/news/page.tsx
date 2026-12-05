@@ -12,6 +12,8 @@ type Article = {
   category: string;
   published: boolean;
   published_at: string | null;
+  editorial_rights_confirmed: boolean;
+  editorial_rights_note: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -25,6 +27,8 @@ const EMPTY = {
   source: '',
   category: 'GLOBAL',
   publish: false,
+  editorialRightsConfirmed: false,
+  editorialRightsNote: '',
 };
 
 export default function AdminNewsPage() {
@@ -93,6 +97,8 @@ export default function AdminNewsPage() {
       source: article.source,
       category: article.category,
       publish: article.published,
+      editorialRightsConfirmed: article.editorial_rights_confirmed,
+      editorialRightsNote: article.editorial_rights_note || '',
     });
     setStatus('');
     setError('');
@@ -162,6 +168,13 @@ export default function AdminNewsPage() {
                 </select>
               </label>
             </div>
+            <label className="block text-xs text-neutral-400">Rights / permission basis
+              <textarea required minLength={10} maxLength={800} rows={2} value={form.editorialRightsNote} onChange={(e) => setForm({ ...form, editorialRightsNote: e.target.value })} className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" placeholder="Describe why Red Planet may use this summary and source link."/>
+            </label>
+            <label className="flex items-start gap-3 text-xs text-neutral-300">
+              <input type="checkbox" required checked={form.editorialRightsConfirmed} onChange={(e) => setForm({ ...form, editorialRightsConfirmed: e.target.checked })} className="mt-0.5"/>
+              I confirm Red Planet has permission to use this summary and source link, and I have recorded the basis above.
+            </label>
             <label className="flex items-start gap-3 text-xs text-neutral-300">
               <input type="checkbox" checked={form.publish} onChange={(e) => setForm({ ...form, publish: e.target.checked })} className="mt-0.5"/>
               Publish immediately (otherwise save as draft)
@@ -191,6 +204,7 @@ export default function AdminNewsPage() {
                       </div>
                       <p className="mt-2 text-xs leading-5 text-neutral-400">{article.summary}</p>
                       <a href={article.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-xs text-neonCyan underline">{article.source} ↗</a>
+                      <p className="mt-2 text-[10px] text-neutral-500">{article.editorial_rights_confirmed ? 'Rights basis recorded: ' + (article.editorial_rights_note || 'Yes') : 'Rights basis not yet recorded'}</p>
                     </div>
                     <div className="flex flex-shrink-0 gap-2">
                       <button type="button" disabled={busy} onClick={() => edit(article)} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">Edit</button>
