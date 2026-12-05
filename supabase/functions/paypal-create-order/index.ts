@@ -44,6 +44,12 @@ async function accessToken(base: string, id: string, secret: string) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return reply({ error: "Method not allowed" }, 405);
+  const paymentEnvironment = Deno.env.get("PAYMENTS_ENVIRONMENT");
+  if (Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") !== "true" ||
+      !(paymentEnvironment === "sandbox" || paymentEnvironment === "live") ||
+      Deno.env.get("PAYPAL_ENV") !== paymentEnvironment) {
+    return reply({ error: "RED PLANET checkout is disabled until the administrator enables a matching approved sandbox or live configuration" }, 503);
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
