@@ -10,7 +10,7 @@ const portals = [
   { number: '06', title: 'Artists & Collaborations', detail: 'Connect artists, producers, labels, brands and creative partners.', href: '/collaborations.html', label: 'Collaborate' },
   { number: '07', title: 'AI Academy & Team OS', detail: 'Team learning, approved training resources, tasks and operating workflows.', href: '/academy', label: 'Open Academy' },
   { number: '08', title: 'Research & Jobs', detail: 'Research projects, source-backed work, employer profiles and candidate applications.', href: '/platforms', label: 'Explore platform build' },
-  { number: '09', title: 'Membership & Account', detail: 'Secure account access, membership management and provider-verified billing.', href: '/account.html', label: 'Open account' },
+  { number: '09', title: 'Membership & Account', detail: 'Secure account access, membership management and provider-verified billing.', href: '/account', label: 'Open account' },
 ];
 
 
@@ -62,7 +62,7 @@ export default function HomePage() {
       <header className="rp-home-nav">
         <Link className="rp-home-logo" href="/"><Image src="/red-planet-mark.svg" alt="" width={36} height={36} priority /> <span>RED PLANET</span></Link>
         <nav className="rp-home-links" aria-label="Main navigation">
-          <Link href="#universe">Explore</Link><Link href="/music.html">Music &amp; Studios</Link><Link href="/listen.html">Listen</Link><Link href="/ai">AI &amp; Offices</Link><Link href="/tv">TV &amp; News</Link><Link href="/collaborations.html">Collaborate</Link><Link href="/trading.html">Trading</Link><Link href="/payments.html">Plans</Link><Link href="/people.html">People &amp; KPIs</Link><Link href="/team-portal.html">Team OS</Link><Link href="/account.html">Account</Link>
+          <Link href="#universe">Explore</Link><Link href="/music">Music</Link><Link href="/listen.html">Listen</Link><Link href="/growth">Marketing &amp; Growth</Link><Link href="/ai">AI &amp; Offices</Link><Link href="/tv">TV &amp; News</Link><Link href="/collaborations.html">Collaborate</Link><Link href="/trading">Trading</Link><Link href="/members">Membership</Link><Link href="/academy">Academy</Link><Link href="/academy">Team Academy</Link><Link href="/account">Account</Link>
         </nav>
       </header>
       <section className="rp-home-hero" id="hero" aria-label="Red Planet introduction">
@@ -70,7 +70,7 @@ export default function HomePage() {
           <p className="rp-home-kicker">Music · AI · Artists · Culture · Technology</p>
           <h1 className="rp-home-title">Music. Media.<br />Intelligence.<br /><span>Built for what’s next.</span></h1>
           <p className="rp-home-sub">Red Planet is developing an integrated platform for original AI-created music, independent artists, media, creative technology and collaboration. Discover our work, explore new releases and connect with the Red Planet community.</p>
-          <div className="rp-home-actions"><Link className="rp-home-primary" href="/music.html">Explore Red Planet Music</Link><Link className="rp-home-secondary" href="/tv">Watch Red Planet TV</Link></div>
+          <div className="rp-home-actions"><Link className="rp-home-primary" href="/music">Explore Red Planet Music</Link><Link className="rp-home-secondary" href="/tv">Watch Red Planet TV</Link></div>
         </div>
       </section>
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-14 px-5 py-12 sm:px-8">
