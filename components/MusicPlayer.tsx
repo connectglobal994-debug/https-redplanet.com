@@ -26,7 +26,7 @@ function formatLabel(audioUrl?: string) {
   const labels: Record<string, string> = {
     flac: 'FLAC · Lossless',
     wav: 'WAV · Lossless',
-    mp3: 'MP3 · 320kbps',
+    mp3: 'MP3',
     m4a: 'M4A',
     aac: 'AAC',
     ogg: 'OGG',
@@ -43,6 +43,8 @@ export default function MusicPlayer() {
     currentTime,
     volume,
     hasError,
+    isBuffering,
+    bufferedProgress,
     togglePlay,
     seekTo,
     setVolume,
@@ -75,6 +77,7 @@ export default function MusicPlayer() {
         tabIndex={0}
         className="h-1.5 w-full bg-deepSpace cursor-pointer relative group transition-all hover:h-2.5"
       >
+        <div className="absolute inset-y-0 left-0 bg-white/20" style={{ width: `${bufferedProgress * 100}%` }} />
         <div
           className="h-full bg-gradient-to-r from-marsRed to-neonCyan transition-all relative"
           style={{ width: `${progress * 100}%` }}
@@ -101,12 +104,11 @@ export default function MusicPlayer() {
             </div>
             <div className="text-xs text-neutral-400 font-mono flex items-center gap-2 truncate mt-0.5">
               {hasError ? (
-                <span className="text-red-400">
-                  Audio file missing at {currentTrack.audioUrl}
-                </span>
+                <span className="text-red-400">Audio could not be loaded. Check the file and try again.</span>
               ) : (
                 <>
                   {currentTrack.artist && <span className="truncate text-neutral-300 font-bold">{currentTrack.artist}</span>}
+                  {isBuffering && <span className="text-amber-300">Buffering…</span>}
                   <span className="text-neutral-600">·</span>
                   <span>{formatTime(currentTime)} / {formatTime(duration)}</span>
                   {audioFormat && (
@@ -138,7 +140,7 @@ export default function MusicPlayer() {
               aria-label={isPlaying ? 'Pause' : 'Play'}
               className="h-12 w-12 rounded-2xl bg-marsRed hover:bg-marsRed/80 text-white flex items-center justify-center transition-all glow-mars shadow-lg text-lg"
             >
-              {isPlaying ? '⏸' : '▶'}
+              {isBuffering ? <span className="animate-spin">◌</span> : isPlaying ? '⏸' : '▶'}
             </button>
             <button
               type="button"
