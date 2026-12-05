@@ -153,7 +153,7 @@ export default function ControlCenterPage() {
         </div>
       </section>
 
-      {identity.roles.some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
+      {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
         <section className="mt-10">
           <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Editorial administration</p>
           <h2 className="mt-2 text-xl font-semibold">Protected management tools</h2>
