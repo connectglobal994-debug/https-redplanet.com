@@ -35,6 +35,7 @@ export default function AdminNewsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [accessDenied, setAccessDenied] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -42,7 +43,12 @@ export default function AdminNewsPage() {
     try {
       const response = await fetch('/api/admin/news', { cache: 'no-store' });
       const data = await response.json();
+      if (response.status === 401 || response.status === 403) {
+        setAccessDenied(true);
+        throw new Error(data.error || 'Administrator or editor access is required.');
+      }
       if (!response.ok) throw new Error(data.error || 'Could not load the newsroom.');
+      setAccessDenied(false);
       setArticles(Array.isArray(data.articles) ? data.articles : []);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not load the newsroom.');
@@ -134,7 +140,7 @@ export default function AdminNewsPage() {
         {error && <p role="alert" className="mt-5 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
         {status && <p role="status" className="mt-5 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-sm text-emerald-300">{status}</p>}
 
-        <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-7">
+        {!accessDenied && <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:p-7">
           <h2 className="text-xl font-semibold">{editingId ? 'Edit article' : 'Create article'}</h2>
           <form onSubmit={save} className="mt-5 grid gap-4">
             <label className="block text-xs text-neutral-400">Headline
@@ -166,9 +172,9 @@ export default function AdminNewsPage() {
             </div>
             <p className="text-[11px] leading-5 text-neutral-500">Only the headline, summary and source are stored here. This does not represent a full article body or automatic external news ingestion. Confirm you have rights to republish or link to the source.</p>
           </form>
-        </section>
+        </section>}
 
-        <section className="mt-9">
+        {!accessDenied && <section className="mt-9">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div><h2 className="text-xl font-semibold">Editorial queue</h2><p className="mt-1 text-xs text-neutral-400">{articles.length} records</p></div>
           </div>
@@ -196,7 +202,7 @@ export default function AdminNewsPage() {
               {articles.length === 0 && <p className="rounded-2xl border border-white/10 p-6 text-sm text-neutral-400">No newsroom records yet. Create the first editorial draft above.</p>}
             </div>
           )}
-        </section>
+        </section>}
       </div>
     </main>
   );
