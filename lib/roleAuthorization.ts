@@ -16,7 +16,7 @@ export type RedPlanetRole =
 
 function getAccessToken(request: NextRequest) {
   const authorization = request.headers.get('authorization');
-  return authorization?.match(/^Bearer\\s+(.+)$/i)?.[1]
+  return authorization?.match(/^Bearer\s+(.+)$/i)?.[1]
     ?? request.cookies.get('rp_access_token')?.value
     ?? null;
 }
