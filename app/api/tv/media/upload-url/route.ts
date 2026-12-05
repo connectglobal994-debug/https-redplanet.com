@@ -31,7 +31,22 @@ export async function POST(request:NextRequest){
     const response=await fetch(url+'/storage/v1/object/upload/sign/'+BUCKET+'/'+objectPath.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({}),cache:'no-store',signal:AbortSignal.timeout(10000)});
     const result=await response.json().catch(()=>({})) as {url?:unknown;token?:unknown};
     if(!response.ok||typeof result.url!=='string'||typeof result.token!=='string')return fail('Could not create a secure upload URL. Check TV Storage permissions.',502);
-    const uploadUrl=new URL(result.url,url);uploadUrl.searchParams.set('token',result.token);
+    // Supabase Storage returns a path relative to /storage/v1. Preserve that
+    // prefix instead of resolving it against the project root.
+    const projectOrigin = new URL(url).origin;
+    const returnedUrl = result.url.trim();
+    let uploadUrl: URL;
+    if (/^https?:\\/\\//i.test(returnedUrl)) {
+      uploadUrl = new URL(returnedUrl);
+    } else if (returnedUrl.startsWith('/storage/v1/')) {
+      uploadUrl = new URL(projectOrigin + returnedUrl);
+    } else {
+      uploadUrl = new URL(projectOrigin + '/storage/v1/' + returnedUrl.replace(/^\\/+/, ''));
+    }
+    if (uploadUrl.origin !== projectOrigin || !uploadUrl.pathname.startsWith('/storage/v1/object/upload/sign/')) {
+      return fail('Supabase returned an invalid TV upload URL.', 502);
+    }
+    uploadUrl.searchParams.set('token',result.token);
     return NextResponse.json({bucket:BUCKET,objectPath,uploadUrl:uploadUrl.toString(),expiresInSeconds:7200,maxBytes:50*1024*1024},{headers:{'Cache-Control':'no-store'}});
   }catch(e){console.error('TV media upload preparation failed:',e instanceof Error?e.message:'unknown error');return fail('TV media upload could not be prepared.',503);}
 }
