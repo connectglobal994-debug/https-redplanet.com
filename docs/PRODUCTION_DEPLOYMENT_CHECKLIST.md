@@ -99,8 +99,8 @@ When the organization later adds OpenAI API balance, change `AI_TEACHER_OFFLINE_
 In the production Supabase dashboard, configure Authentication > URL Configuration:
 
 - Site URL: `https://www.xxxredplanet.com`
-- Additional redirect URL: `https://xxxredplanet.com/team-portal.html`
-- Additional redirect URL: `https://www.xxxredplanet.com/team-portal.html`
+- Additional redirect URL: `https://xxxredplanet.com/**`
+- Additional redirect URL: `https://www.xxxredplanet.com/**`
 
 Confirm the production email sender/SMTP configuration and email confirmation flow before opening public registration. Do not disable email confirmation simply to bypass setup.
 
@@ -115,7 +115,7 @@ Required:
 
 Optional:
 - `OPENAI_MODEL` (defaults to `gpt-4.1-mini`)
-- `ALLOWED_ORIGINS` (defaults to allowing `https://www.xxxredplanet.com` and `https://www.xxxredplanet.com`)
+- `ALLOWED_ORIGINS` (allows `https://redplanet.com`, `https://www.redplanet.com`, `https://xxxredplanet.com`, and `https://www.xxxredplanet.com` by default)
 
 ### PayPal
 
@@ -201,12 +201,12 @@ Important audit finding: the original TV page contains three bundled channel def
 
 The separately connected public repo [connectglobal994-debug/red-planet-main](https://github.com/connectglobal994-debug/red-planet-main) was created on 2026-03-26. Its contents are an earlier recruitment/application site (`red_planet_final_website.html`, `red_planet_real_form.html`, `style.css`); its historical `CNAME` file contained `www.redplanetmedia.com`. It is not the RNN TV website.
 
-The exact RNN screenshot strings/layout (News / Channels / Schedule / About, “THE SIGNAL FROM MARS”, “RNN”, “PEOPLE / PLACES / PROGRESS”) were not found in either accessible legacy repository. `openredplanet.com` / `openredplant.com` also do not resolve to a connected GitHub repository or a domain in the connected Vercel team. The Vercel team currently exposes the `redplanet-preview` project and the verified `redplanet.com` domain only; `redplanet.tv` is not registered in that Vercel team. Therefore the external RNN site's exact front-end source/hosting remains a separate integration item.
+The exact RNN screenshot strings/layout (News / Channels / Schedule / About, “THE SIGNAL FROM MARS”, “RNN”, “PEOPLE / PLACES / PROGRESS”) were not found in either accessible legacy repository. `openredplanet.com` / `openredplant.com` also do not resolve to a connected GitHub repository or a domain in the connected Vercel team. The Vercel project now has `xxxredplanet.com` and `www.xxxredplanet.com` attached, while their authoritative DNS still points to Squarespace and must be changed before the new site can serve public traffic. `redplanet.tv` remains a separate external RNN site; its exact front-end source/hosting is a separate integration item.
 
 ## Original Red Planet TV lineage and current RNN site
 ### RNN cross-origin API contract
 
-The public TV and Music GET endpoints now allow browser requests from `https://redplanet.tv` and `https://www.redplanet.tv`, plus the canonical `redplanet.com` origins. Only GET and OPTIONS are allowed; no credentials are allowed or needed for these public catalogue reads.
+The public TV and Music GET endpoints allow browser requests from `https://redplanet.tv` and `https://www.redplanet.tv`, plus both legacy `redplanet.com` and replacement `xxxredplanet.com` origins. Only GET and OPTIONS are allowed; no credentials are allowed or needed for these public catalogue reads.
 
 After the feature branch is merged and production is promoted, the existing RNN frontend can consume:
 
