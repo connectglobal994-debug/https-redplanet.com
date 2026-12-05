@@ -27,8 +27,8 @@ export default function MembershipPage() {
         <article className="rounded-2xl border border-neonCyan/35 bg-neonCyan/[0.045] p-6">
           <p className="text-xs font-bold uppercase tracking-wider text-neonCyan">Pro Monthly · proposed</p>
           <p className="mt-4 text-4xl font-black">$9.99</p>
-          <p className="mt-1 text-xs text-neutral-500">USD · billed monthly</p>
-          <p className="mt-4 text-xs leading-5 text-neutral-400">The most flexible option: a smaller commitment and the ability to stop before the next renewal, subject to the final cancellation terms.</p>
+          <p className="mt-1 text-xs text-neutral-500">USD · 30-day access term</p>
+          <p className="mt-4 text-xs leading-5 text-neutral-400">The most flexible option: a smaller commitment. Automatic renewal is not active yet; a member will need an explicit renewal checkout until recurring billing is implemented.</p>
           <ul className="mt-5 space-y-3 text-sm text-neutral-300">
             <li>• Higher AI usage allowances</li>
             <li>• More saved conversations and projects</li>
@@ -42,12 +42,12 @@ export default function MembershipPage() {
         <article className="rounded-2xl border border-white/10 bg-white/[0.025] p-6">
           <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Pro Annual · proposed</p>
           <p className="mt-4 text-4xl font-black">$99.00</p>
-          <p className="mt-1 text-xs text-neutral-500">USD · billed yearly · about $8.25/month</p>
+          <p className="mt-1 text-xs text-neutral-500">USD · 365-day access term · effective $8.25/month</p>
           <p className="mt-4 text-xs leading-5 text-neutral-400">A lower effective monthly price for members who already expect to use RED PLANET throughout the year.</p>
           <ul className="mt-5 space-y-3 text-sm text-neutral-300">
             <li>• Same proposed Pro allowances</li>
             <li>• Lower effective monthly price</li>
-            <li>• One annual renewal cycle</li>
+            <li>• 365 days of access</li>
             <li>• Cancellation and refund terms to be published before launch</li>
           </ul>
           <span className="mt-8 inline-flex rounded-xl border border-amber-400/25 px-4 py-3 text-xs font-bold text-amber-200">Checkout not yet enabled</span>
