@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin, hasSupabasePublicConfig, supabasePublic } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!isAdminRequest(request)) {
+  if (!(await hasAnyRedPlanetRole(request, ['administrator', 'platform_owner']))) {
     return NextResponse.json({ error: 'Administrator access is required to publish jobs.' }, { status: 403 });
   }
   if (!hasSupabaseAdminConfig()) {
