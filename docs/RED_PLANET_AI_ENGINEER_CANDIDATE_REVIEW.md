@@ -19,27 +19,28 @@ For the three interview candidates, require a paid, time-boxed practical assessm
 ### A. Moses Yebei — Nairobi, Kenya
 - Public portfolio: https://moses-y.github.io/
 - GitHub: https://github.com/Moses-Y
-- Public evidence: portfolio describes Glossa, a knowledge graph and analysis system over approximately 1,440 open-source repositories, with repository census, dependency/module graph, OSV dependency matching, 62 hygiene checks, deterministic grading and semantic relationships. The portfolio describes 56 scripts and 188 assertions across 11 suites.
-- RED PLANET fit: strongest visible alignment to internal AI portal, departmental knowledge graph/RAG, repository intelligence, AI governance, secure retrieval and engineering quality reporting.
-- Main uncertainty: validate the live code, data refresh reliability, test suite and whether the public metrics are reproducible. His own portfolio says he is open to new projects; availability and rate still need direct confirmation.
-- Assessment focus: build a small department-scoped knowledge retrieval service with citations, access filters, ingestion tests and evaluation.
+- Concrete public code evidence: [Real-Estate-Chatbot](https://github.com/moses-y/Real-Estate-Chatbot) has 54 commits and a documented end-to-end Q&A flow using vector representations plus TF-IDF/cosine similarity. His portfolio also describes Glossa, a repository-intelligence system with dependency mapping, deterministic hygiene checks, semantic relationships and a test/assertion suite.
+- RED PLANET fit: strongest visible match for internal AI portal, department knowledge retrieval, repository intelligence, engineering quality reporting and AI governance.
+- Main uncertainty: the public chatbot's documented retrieval method is a relatively simple baseline; validate the newer Glossa system's code, refresh reliability, tests and independent reproducibility. Availability and rate need direct confirmation.
+- Assessment focus: build a department-scoped knowledge retrieval service with citations, access filters, ingestion tests and evaluation.
 
-### B. Cyprian Tinashe Aarons — Zimbabwe / remote
-- GitHub: https://github.com/cypriantinasheaarons
-- Portfolio: https://cyprian.topiax.xyz
-- Public profile describes a Senior Applied AI Engineer / Forward Deployed Engineer focused on production RAG, LangGraph, LLM evaluations and agentic systems, and states prior CTO experience at AfricAI with 20K+ users.
-- RED PLANET fit: potentially strong senior builder for multi-agent workflows, model evaluation, production AI integration and technical leadership.
-- Main uncertainty: current accessible public evidence found in this screen is primarily profile/portfolio claims; independently inspect selected repositories, commit history, tests, deployment evidence and references before ranking above other candidates.
-- Assessment focus: design and implement a reliable tool-using agent with approval gates, traceability, retries and a red-team test set.
+### B. Kwabena Obeng — Accra, Ghana
+- Portfolio: https://www.kwabenaobeng.com/
+- GitHub: https://github.com/i-ninte
+- Concrete public code evidence: [grad-agent](https://github.com/i-ninte/grad-agent) is a published MCP assistant with identity resolution, research discovery, evidence-checked drafting, outreach tracking and follow-up workflows. [GhanaNLP-data-models-play](https://github.com/i-ninte/GhanaNLP-data-models-play) documents Twi–English model fine-tuning, dataset cleaning/augmentation and BLEU/chrF/TER evaluation notebooks.
+- RED PLANET fit: strong fit for departmental assistants, MCP/tool integrations, research automation, African-language AI and agent workflows with explicit review steps.
+- Main uncertainty: verify the current package, tests, model evaluation, deployment usage and maintenance status; public project descriptions do not prove commercial production readiness.
+- Assessment focus: build an approved knowledge-base ingestion and RAG assistant with source citations, a tool handoff and a test/evaluation report.
 
 ### C. Theophilus Korir — Nairobi, Kenya
 - Portfolio: https://cyber-punk-portfolio-alpha.vercel.app/
-- Public portfolio describes WavLM Base fine-tuning (300M parameters), a Kenya-specific audio corpus, a TikTok auto-captioning pipeline using Android/Termux, ffmpeg and OpenAI Vision, and a fintech B2B communication platform reported as a Kenya Buildathon first-place project.
+- GitHub profile linked from portfolio: https://github.com/spacey-cadet
+- Public portfolio evidence: describes WavLM Base fine-tuning (300M parameters), a Kenya-specific audio corpus, a TikTok auto-captioning pipeline using Android/Termux, ffmpeg and OpenAI Vision, and a fintech B2B communication platform reported as a Kenya Buildathon first-place project.
 - RED PLANET fit: strongest specific overlap with music/audio intelligence, content automation, speech AI, mobile workflows and practical product building.
-- Main uncertainty: claims about production usage, award, model metrics and shipped systems require code review, demo and references. Confirm the public GitHub link and repository ownership during screening.
+- Main uncertainty: portfolio claims need direct repository verification, live demo, reproducibility and references. This is a promising applied builder profile, not yet proven as a senior AI platform lead.
 - Assessment focus: implement a media ingestion/transcription/caption pipeline with asynchronous jobs, quality metrics, failure recovery and privacy controls.
 
-**Shortlist decision:** Invite these three to the same practical assessment. Do not make a final hire decision from public profile evidence alone.
+**Shortlist decision:** Invite these three to the same paid, time-boxed practical assessment. The ranking is based on public evidence and RED PLANET fit, not a claim that any candidate has already passed an interview or technical test.
 
 ## 3. Additional candidates reviewed (longlist)
 
