@@ -52,14 +52,14 @@ const ORIGINAL_WORKSPACES = [
 
 /* ---------------------------------------------------------
    Official Syndicate Channel Roster
-   Flagship Spotlight: African Motivation (@_african_motivation)
+   Flagship Artist Spotlight: WIN (@wwwinana)
 --------------------------------------------------------- */
 const SYNDICATE_CHANNELS = [
   {
-    name: 'African Motivation',
-    handle: '@_african_motivation',
-    type: 'Instagram · 123K+ Followers · Flagship Node',
-    href: 'https://www.instagram.com/_african_motivation/',
+    name: 'WIN',
+    handle: '@wwwinana',
+    type: 'Instagram · Official Artist Channel',
+    href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/',
     featured: true,
   },
   {
@@ -132,9 +132,9 @@ export default function Sidebar() {
         </div>
       </Link>
 
-      {/* Flagship Spotlight Card: African Motivation */}
+      {/* Flagship Artist Spotlight Card: WIN */}
       <a
-        href="https://www.instagram.com/_african_motivation/"
+        href="https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/"
         target="_blank"
         rel="noreferrer"
         className="mx-2 mb-6 p-3.5 rounded-2xl bg-gradient-to-br from-marsRed/20 via-obsidian to-deepSpace border border-marsRed/40 hover:border-marsRed transition-all shadow-mars group block"
@@ -143,13 +143,13 @@ export default function Sidebar() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-marsRed-bright flex items-center gap-1">
             <i className="ti ti-star-filled text-xs animate-pulse" /> Flagship Node
           </span>
-          <span className="text-[10px] text-neonCyan font-bold">123K+</span>
+          <span className="text-[10px] text-neonCyan font-bold">OFFICIAL</span>
         </div>
         <div className="text-xs font-bold text-white group-hover:text-marsRed transition-colors font-sans">
-          African Motivation
+          WIN
         </div>
         <div className="text-[10px] text-neutral-400 truncate mt-0.5">
-          @_african_motivation (IG)
+          @wwwinana · Official Instagram Channel
         </div>
       </a>
 
