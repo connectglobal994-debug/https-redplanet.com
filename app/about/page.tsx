@@ -174,7 +174,7 @@ export default function AboutPage() {
           </a>
 
           <a href="https://instagram.com/_african_motivation/" target="_blank" rel="noreferrer" className="p-4 rounded-2xl bg-obsidian border border-white/10 hover:border-marsRed transition-colors space-y-1">
-            <div className="text-marsRed font-bold">African Motivation IG</div>
+            <div className="text-marsRed font-bold">Win</div>
             <div className="text-white">@_african_motivation</div>
           </a>
 

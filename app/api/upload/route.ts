@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { saveUploadedTrack, getUploadedTracks } from '@/lib/trackStorage';
-import { isAdminRequest } from '@/lib/adminAuth';
+import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +23,7 @@ function extensionOf(filename: string) {
 }
 
 export async function POST(req: NextRequest) {
-  if (!isAdminRequest(req)) {
+  if (!(await hasAnyRedPlanetRole(req, ['administrator', 'platform_owner']))) {
     return NextResponse.json({ error: 'Administrator authentication required.' }, { status: 401 });
   }
 

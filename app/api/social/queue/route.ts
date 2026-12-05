@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
@@ -12,9 +13,12 @@ export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Sign in to view your publishing queue.' }, { status: 401 });
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Social publishing is not configured.' }, { status: 503 });
+  const identity = await getVerifiedRedPlanetRoles(request);
+  if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
+  const canManageDepartment = identity.roles.some((role) => ['social_manager', 'marketing_manager', 'administrator', 'platform_owner'].includes(role));
   try {
     const channels = await supabaseAdmin<Record<string, unknown>[]>(
-      `social_channels?owner_user_id=eq.${userId}&select=id,platform,account_label,status`
+      `social_channels?${canManageDepartment ? '' : `owner_user_id=eq.${userId}&`}select=id,platform,account_label,status`
     );
     const ids = channels.map((channel) => String(channel.id));
     if (!ids.length) return NextResponse.json({ queue: [], channels: [] });
@@ -36,6 +40,9 @@ export async function POST(request: NextRequest) {
   let body: { channelId?: unknown; caption?: unknown; scheduledAt?: unknown; mediaAssetId?: unknown };
   try { body = await request.json() as typeof body; }
   catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
+  const identity = await getVerifiedRedPlanetRoles(request);
+  if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
+  const canManageDepartment = identity.roles.some((role) => ['social_manager', 'marketing_manager', 'administrator', 'platform_owner'].includes(role));
   const channelId = clean(body.channelId, 64);
   const caption = clean(body.caption, 5000);
   const scheduledAt = clean(body.scheduledAt, 40);
@@ -50,7 +57,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const channels = await supabaseAdmin<Record<string, unknown>[]>(
-      `social_channels?id=eq.${channelId}&owner_user_id=eq.${userId}&select=id,status&limit=1`
+      `social_channels?id=eq.${channelId}&${canManageDepartment ? '' : `owner_user_id=eq.${userId}&`}select=id,status&limit=1`
     );
     if (!channels[0]) return NextResponse.json({ error: 'Social channel not found or access denied.' }, { status: 404 });
     if (channels[0].status !== 'connected') return NextResponse.json({ error: 'Connect and verify this social account before submitting content.' }, { status: 409 });
