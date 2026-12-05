@@ -114,7 +114,7 @@ export default function MusicSubmissionPage() {
         headers: {
           'Content-Type': file.type,
           'x-upsert': 'false',
-          'cache-control': '3600',
+          'cache-control': 'max-age=3600',
         },
         body: file,
       });
