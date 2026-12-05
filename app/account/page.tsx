@@ -9,6 +9,11 @@ type Identity = {
   isAdministrator: boolean;
 };
 
+type AccountProfile = {
+  display_name: string | null;
+  country_code: string | null;
+};
+
 type BrowserAuth = {
   getSession: () => Promise<Identity>;
   signIn: (email: string, password: string) => Promise<Identity>;
@@ -47,11 +52,33 @@ export default function AccountPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [profileName, setProfileName] = useState('');
+  const [countryCode, setCountryCode] = useState('');
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileStatus, setProfileStatus] = useState('');
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
+
+  async function loadProfile() {
+    try {
+      const response = await fetch('/api/account/profile', {
+        cache: 'no-store',
+        credentials: 'same-origin',
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not load your profile.');
+      const profile = data.profile as AccountProfile | undefined;
+      setProfileName(profile?.display_name || '');
+      setCountryCode(profile?.country_code || '');
+      setProfileError('');
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : 'Could not load your profile.');
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -68,12 +95,14 @@ export default function AccountPage() {
       try {
         const result = await auth.getSession();
         if (!active) return;
-        setIdentity({
+        const nextIdentity = {
           authenticated: result.authenticated === true,
           user: result.user || null,
           roles: result.roles || [],
           isAdministrator: result.isAdministrator === true,
-        });
+        };
+        setIdentity(nextIdentity);
+        if (nextIdentity.authenticated) await loadProfile();
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not verify your account session.');
       } finally {
@@ -118,6 +147,10 @@ export default function AccountPage() {
       setError('Enter your email and password.');
       return;
     }
+    if (mode === 'signup' && submittedName.length < 2) {
+      setError('Enter your full name before creating an account.');
+      return;
+    }
 
     const auth = (window as AccountWindow).rpAccountAuth;
     if (!auth) {
@@ -131,24 +164,28 @@ export default function AccountPage() {
     try {
       if (mode === 'signin') {
         const result = await auth.signIn(submittedEmail, submittedPassword);
-        setIdentity({
+        const nextIdentity = {
           authenticated: result.authenticated === true,
           user: result.user || null,
           roles: result.roles || [],
           isAdministrator: result.isAdministrator === true,
-        });
-        setStatus('Signed in. Your secure browser and website sessions are active.');
+        };
+        setIdentity(nextIdentity);
+        if (nextIdentity.authenticated) await loadProfile();
+        setStatus('Signed in. Your secure browser and website sessions are active on this website address.');
       } else {
         const result = await auth.signUp(submittedEmail, submittedPassword, submittedName);
         if (result.confirmationRequired) {
           setStatus(result.message || 'Check your email to confirm your account before signing in.');
         } else {
-          setIdentity({
+          const nextIdentity = {
             authenticated: result.authenticated === true,
             user: result.user || null,
             roles: result.roles || [],
             isAdministrator: result.isAdministrator === true,
-          });
+          };
+          setIdentity(nextIdentity);
+          if (nextIdentity.authenticated) await loadProfile();
           setStatus('Your account is ready and signed in.');
         }
       }
@@ -156,6 +193,31 @@ export default function AccountPage() {
       setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (profileBusy) return;
+    setProfileBusy(true);
+    setProfileError('');
+    setProfileStatus('');
+    try {
+      const response = await fetch('/api/account/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ displayName: profileName, countryCode }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not save your profile.');
+      setProfileName(data.profile?.display_name || profileName.trim());
+      setCountryCode(data.profile?.country_code || countryCode.trim().toUpperCase());
+      setProfileStatus('Profile saved.');
+    } catch (cause) {
+      setProfileError(cause instanceof Error ? cause.message : 'Could not save your profile.');
+    } finally {
+      setProfileBusy(false);
     }
   }
 
@@ -168,6 +230,9 @@ export default function AccountPage() {
       if (auth) await auth.signOut();
       else await fetch('/api/account/session', { method: 'DELETE', credentials: 'same-origin' });
       setIdentity(EMPTY_IDENTITY);
+      setProfileName('');
+      setCountryCode('');
+      setProfileStatus('');
       setStatus('You have signed out of Red Planet on this browser.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not sign out completely. Please try again.');
@@ -192,8 +257,24 @@ export default function AccountPage() {
               <p className="text-sm font-semibold text-emerald-300">You are signed in</p>
               <p className="mt-1 break-all text-xs text-neutral-300">{identity.user?.email || 'Red Planet account'}</p>
               <p className="mt-2 text-[11px] uppercase tracking-wider text-neonCyan">{roleLabel(identity.roles)}</p>
-              <p className="mt-2 text-[11px] text-neutral-500">Your login is remembered by this browser until you sign out, your session expires or your access is revoked.</p>
+              <p className="mt-2 text-[11px] text-neutral-500">Your login is remembered by this browser until you sign out, your session expires or your access is revoked. Other website addresses (for example localhost and a Vercel preview URL) keep separate browser sessions.</p>
             </div>
+
+            <form onSubmit={saveProfile} className="space-y-3 rounded-xl border border-white/10 p-4">
+              <h2 className="text-sm font-semibold">Your profile</h2>
+              <label className="block text-xs text-neutral-400">Display name
+                <input value={profileName} onChange={(event) => setProfileName(event.target.value)} minLength={2} maxLength={100} required className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white"/>
+              </label>
+              <label className="block text-xs text-neutral-400">Country code (optional)
+                <input value={countryCode} onChange={(event) => setCountryCode(event.target.value)} maxLength={2} placeholder="KE" className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white"/>
+              </label>
+              {profileError && <p role="alert" className="text-xs text-red-300">{profileError}</p>}
+              {profileStatus && <p role="status" className="text-xs text-emerald-300">{profileStatus}</p>}
+              <button type="submit" disabled={profileBusy} className="w-full rounded-lg border border-white/15 px-4 py-2.5 text-sm font-semibold disabled:opacity-50">
+                {profileBusy ? 'Saving…' : 'Save profile'}
+              </button>
+            </form>
+
             <a href={workspaceHref(identity)} className="block rounded-xl bg-marsRed px-5 py-3 text-center text-sm font-semibold">
               {identity.isAdministrator ? 'Open team workspace' : 'Open my workspace'}
             </a>
@@ -214,7 +295,7 @@ export default function AccountPage() {
               </label>
             )}
             <label className="block text-xs text-neutral-400">Email
-              <input name="email" autoComplete="email" required type="email" defaultValue={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
+              <input name="email" autoComplete="email" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
             </label>
             <label className="block text-xs text-neutral-400">Password
               <input name="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required type="password" minLength={8} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
