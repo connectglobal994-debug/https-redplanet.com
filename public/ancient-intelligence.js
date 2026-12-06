@@ -22,7 +22,7 @@ async function loadProfile(){
 }
 async function loadKnowledge(){
  const root=$("knowledge-list");
- const {data,error}=await client.from("rp_ai_knowledge").select("id,title,category,body,created_at").order("created_at",{ascending:false}).limit(50);
+ const {data,error}=await client.from("rp_ai_operator_knowledge").select("id,title,category,body,created_at").order("created_at",{ascending:false}).limit(50);
  if(error){root.innerHTML='<div class="empty">Private library unavailable. Check the database migration and account permissions.</div>';return;}
  root.innerHTML=data.length?data.map(item=>'<article class="knowledge-item"><small>'+safe(item.category)+' · '+new Date(item.created_at).toLocaleDateString()+'</small><h3>'+safe(item.title)+'</h3><p>'+safe(item.body)+'</p></article>').join(""):'<div class="empty">Your private library is empty. Add a discovery when you have one worth retaining.</div>';
 }
@@ -39,7 +39,7 @@ $("profile-form").addEventListener("submit",async event=>{
 $("knowledge-form").addEventListener("submit",async event=>{
  event.preventDefault();if(!currentUser){setStatus("knowledge-status","Sign in first, then add to your private library.");return;}
  const payload={user_id:currentUser.id,...formObject(event.currentTarget)};
- const {error}=await client.from("rp_ai_knowledge").insert(payload);
+ const {error}=await client.from("rp_ai_operator_knowledge").insert(payload);
  if(error){setStatus("knowledge-status","Could not save: "+error.message);return;}
  event.currentTarget.reset();setStatus("knowledge-status","Discovery added to your private library.");await loadKnowledge();
 });
