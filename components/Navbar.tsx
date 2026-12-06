@@ -24,6 +24,7 @@ const MAIN_LINKS = [
   { href: '/studio', label: 'Virtual Studio', icon: 'ti-sparkles' },
   { href: '/services', label: 'Business Services', icon: 'ti-briefcase' },
   { href: '/research', label: 'Research', icon: 'ti-search' },
+  { href: '/ancient-intelligence.html', label: 'Ancient Intelligence', icon: 'ti-brain' },
   { href: '/ai', label: 'Neural AI', icon: 'ti-sparkles' },
   { href: '/control-center', label: 'Control Center', icon: 'ti-dashboard' },
   { href: '/growth', label: 'Growth Studio', icon: 'ti-trending-up' },
