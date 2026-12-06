@@ -103,7 +103,30 @@ export async function POST(request: NextRequest) {
       console.error('Music signed-upload URL request failed:', response.status);
       return jsonError('Could not prepare secure music upload.', 502);
     }
-    const signedUploadUrl = new URL(result.url, url);
+    // The Storage API returns a path relative to its own /storage/v1 base
+    // (for example: /object/upload/sign/<bucket>/<path>). Do not resolve that
+    // path against the project root or the storage prefix will be lost.
+    const projectOrigin = new URL(url).origin;
+    const returnedUrl = result.url.trim();
+    let signedUploadUrl: URL;
+    if (/^https?:\/\//i.test(returnedUrl)) {
+      signedUploadUrl = new URL(returnedUrl);
+    } else if (returnedUrl.startsWith('/storage/v1/')) {
+      signedUploadUrl = new URL(projectOrigin + returnedUrl);
+    } else {
+      signedUploadUrl = new URL(
+        projectOrigin + '/storage/v1/' + returnedUrl.replace(/^\/+/, ''),
+      );
+    }
+
+    // Only issue same-project signed upload URLs for the expected Storage path.
+    if (
+      signedUploadUrl.origin !== projectOrigin ||
+      !signedUploadUrl.pathname.startsWith('/storage/v1/object/upload/sign/')
+    ) {
+      console.error('Music signed-upload URL returned an unexpected path.');
+      return jsonError('Supabase returned an invalid private upload URL.', 502);
+    }
     signedUploadUrl.searchParams.set('token', result.token);
     return NextResponse.json({
       submissionId,

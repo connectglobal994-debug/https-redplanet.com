@@ -43,5 +43,12 @@ Deno.serve(async (req) => {
     .map(([code, plan]) => ({
       code, amount_minor: plan.amount_minor, currency: plan.currency, period_days: plan.period_days,
     }));
-  return reply({ plans });
+  const environment = Deno.env.get("PAYMENTS_ENVIRONMENT") ?? null;
+  const checkoutEnabled = Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
+    && (environment === "sandbox" || environment === "live")
+    && Deno.env.get("PAYPAL_ENV") === environment
+    && Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_CLIENT_SECRET")
+      && Deno.env.get("PAYPAL_WEBHOOK_ID") && Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
+      && Deno.env.get("RP_SITE_URL"));
+  return reply({ plans, checkout_enabled: checkoutEnabled, environment });
 });

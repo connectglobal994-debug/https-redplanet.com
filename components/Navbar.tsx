@@ -3,8 +3,8 @@
 // Enterprise-Grade Red Planet Navigation & Global Command Bar (Tesla / Apple / SpaceX Scale)
 // Founders: Deblaq & Win | Core Builder & Operations: Deblaq
 // Implements an elite glassmorphic navigation bar and sidebar system, featuring direct routing
-// to all core nodes, a prominent spotlight for African Motivation (@_african_motivation) as the
-// flagship sovereign channel (123K+ followers), active syndicate channel dropdowns, secure direct
+// to all core nodes, a prominent spotlight for WIN (@wwwinana) as the flagship artist channel,
+// active syndicate channel dropdowns, secure direct
 // email uplink (redplanetcodes@gmail.com), and mobile drawer controls.
 
 'use client';
@@ -22,6 +22,7 @@ const MAIN_LINKS = [
   { href: '/music', label: 'Music Syndicate', icon: 'ti-disc' },
   { href: '/tv', label: 'RedPlanet.tv', icon: 'ti-broadcast' },
   { href: '/ai', label: 'Neural AI', icon: 'ti-sparkles' },
+  { href: '/control-center', label: 'Control Center', icon: 'ti-dashboard' },
   { href: '/growth', label: 'Growth Studio', icon: 'ti-trending-up' },
   { href: '/platforms', label: 'Platforms', icon: 'ti-apps' },
   { href: '/academy', label: 'AI Academy', icon: 'ti-school' },
@@ -29,6 +30,7 @@ const MAIN_LINKS = [
 ];
 
 const BUSINESS_LINKS = [
+  { href: '/membership', label: 'Membership', icon: 'ti-credit-card' },
   { href: '/trading', label: 'Trading Bots', icon: 'ti-chart-line' },
   { href: '/invest', label: 'Invest / Partner', icon: 'ti-briefcase' },
   { href: '/members', label: 'Members', icon: 'ti-users' },
@@ -52,14 +54,14 @@ const ORIGINAL_WORKSPACES = [
 
 /* ---------------------------------------------------------
    Official Syndicate Channel Roster
-   Flagship Spotlight: African Motivation (@_african_motivation)
+   Flagship Artist Spotlight: WIN (@wwwinana)
 --------------------------------------------------------- */
 const SYNDICATE_CHANNELS = [
   {
-    name: 'African Motivation',
-    handle: '@_african_motivation',
-    type: 'Instagram · 123K+ Followers · Flagship Node',
-    href: 'https://www.instagram.com/_african_motivation/',
+    name: 'WIN',
+    handle: '@wwwinana',
+    type: 'Instagram · Official Artist Channel',
+    href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/',
     featured: true,
   },
   {
@@ -69,14 +71,14 @@ const SYNDICATE_CHANNELS = [
     href: 'https://instagram.com/pillar.alliance/',
     featured: false,
   },
-  { name: 'Deblaq443', handle: '@deblaq443', type: 'YouTube · Primary Node', href: 'https://youtube.com' },
-  { name: 'Win Syndicate', handle: '@kidsoulwin', type: 'YouTube · Music & Visuals', href: 'https://youtube.com' },
-  { name: 'Produced By WestLif', handle: '@YSociety-q1u', type: 'YouTube · Audio Production', href: 'https://youtube.com' },
-  { name: 'Sam White', handle: '@Samwitr22', type: 'YouTube · Media Operations', href: 'https://youtube.com' },
-  { name: 'Deon Edwards', handle: '@DeonEdwards-y9e', type: 'YouTube · Network Telemetry', href: 'https://youtube.com' },
-  { name: 'Playing Outside Somewhere', handle: '@Eagleeyetoo', type: 'YouTube · Field Broadcast', href: 'https://youtube.com' },
-  { name: 'Canarazy Beats', handle: '@thiswomanfromcanada1826', type: 'YouTube · Beat Production', href: 'https://youtube.com' },
-  { name: 'GetLikeMessiah', handle: '@GetLikeMessiah', type: 'YouTube · Outreach Channel', href: 'https://youtube.com' },
+  { name: 'Deblaq443', handle: '@deblaq443', type: 'YouTube · Primary Node', href: null },
+  { name: 'Win Syndicate', handle: '@kidsoulwin', type: 'YouTube · Music & Visuals', href: null },
+  { name: 'Produced By WestLif', handle: '@YSociety-q1u', type: 'YouTube · Audio Production', href: null },
+  { name: 'Sam White', handle: '@Samwitr22', type: 'YouTube · Media Operations', href: null },
+  { name: 'Deon Edwards', handle: '@DeonEdwards-y9e', type: 'YouTube · Network Telemetry', href: null },
+  { name: 'Playing Outside Somewhere', handle: '@Eagleeyetoo', type: 'YouTube · Field Broadcast', href: null },
+  { name: 'Canarazy Beats', handle: '@thiswomanfromcanada1826', type: 'YouTube · Beat Production', href: null },
+  { name: 'GetLikeMessiah', handle: '@GetLikeMessiah', type: 'YouTube · Outreach Channel', href: null },
 ];
 
 export default function Sidebar() {
@@ -132,9 +134,9 @@ export default function Sidebar() {
         </div>
       </Link>
 
-      {/* Flagship Spotlight Card: African Motivation */}
+      {/* Flagship Artist Spotlight Card: WIN */}
       <a
-        href="https://www.instagram.com/_african_motivation/"
+        href="https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/"
         target="_blank"
         rel="noreferrer"
         className="mx-2 mb-6 p-3.5 rounded-2xl bg-gradient-to-br from-marsRed/20 via-obsidian to-deepSpace border border-marsRed/40 hover:border-marsRed transition-all shadow-mars group block"
@@ -143,13 +145,13 @@ export default function Sidebar() {
           <span className="text-[10px] font-bold uppercase tracking-wider text-marsRed-bright flex items-center gap-1">
             <i className="ti ti-star-filled text-xs animate-pulse" /> Flagship Node
           </span>
-          <span className="text-[10px] text-neonCyan font-bold">123K+</span>
+          <span className="text-[10px] text-neonCyan font-bold">OFFICIAL</span>
         </div>
         <div className="text-xs font-bold text-white group-hover:text-marsRed transition-colors font-sans">
-          African Motivation
+          WIN
         </div>
         <div className="text-[10px] text-neutral-400 truncate mt-0.5">
-          @_african_motivation (IG)
+          @wwwinana · Official Instagram Channel
         </div>
       </a>
 
@@ -173,28 +175,35 @@ export default function Sidebar() {
         </button>
         {channelsOpen && (
           <div className="flex flex-col gap-1.5 max-h-56 overflow-y-auto pr-1">
-            {SYNDICATE_CHANNELS.map((ch) => (
-              <a
-                key={ch.handle}
-                href={ch.href}
-                target="_blank"
-                rel="noreferrer"
-                className={`p-2.5 rounded-xl text-xs transition-all ${
-                  ch.featured
-                    ? 'bg-marsRed/10 border border-marsRed/40 text-white shadow-mars'
-                    : 'bg-deepSpace hover:bg-white/5 border border-white/5 text-neutral-300 hover:text-white'
-                }`}
-              >
-                <div className="flex justify-between items-center">
-                  <span className="font-bold text-white truncate flex items-center gap-1">
-                    {ch.featured && <i className="ti ti-star-filled text-marsRed-bright text-[10px]" />}
-                    {ch.name}
-                  </span>
-                  <span className="text-[10px] text-neonCyan flex-shrink-0 ml-2 font-mono">{ch.handle}</span>
+            {SYNDICATE_CHANNELS.map((ch) => {
+              const cardClass = `p-2.5 rounded-xl text-xs transition-all border ${
+                ch.featured
+                  ? 'bg-marsRed/10 border-marsRed/40 text-white shadow-mars'
+                  : 'bg-deepSpace border-white/5 text-neutral-300'
+              }`;
+              const card = (
+                <>
+                  <div className="flex justify-between items-center">
+                    <span className="font-bold text-white truncate flex items-center gap-1">
+                      {ch.featured && <i className="ti ti-star-filled text-marsRed-bright text-[10px]" />}
+                      {ch.name}
+                    </span>
+                    <span className="text-[10px] text-neonCyan flex-shrink-0 ml-2 font-mono">{ch.handle}</span>
+                  </div>
+                  <div className="text-[10px] text-neutral-400 truncate mt-0.5">{ch.type}</div>
+                  {!ch.href && <div className="mt-1 text-[9px] uppercase tracking-wide text-amber-300">Official link pending</div>}
+                </>
+              );
+              return ch.href ? (
+                <a key={ch.handle} href={ch.href} target="_blank" rel="noreferrer" className={`${cardClass} hover:bg-white/5 hover:text-white`}>
+                  {card}
+                </a>
+              ) : (
+                <div key={ch.handle} aria-disabled="true" title="Official channel destination is not connected yet" className={`${cardClass} opacity-65`}>
+                  {card}
                 </div>
-                <div className="text-[10px] text-neutral-400 truncate mt-0.5">{ch.type}</div>
-              </a>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -202,7 +211,7 @@ export default function Sidebar() {
       {/* Admin Studio & Executive Actions */}
       <div className="mt-auto pt-4 border-t border-white/10 space-y-3 px-1">
         <Link
-          href="/admin/upload"
+          href="/admin-music.html"
           onClick={() => setMobileOpen(false)}
           className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs text-neutral-400 hover:text-white hover:bg-white/5 transition-colors uppercase font-bold"
         >

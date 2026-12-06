@@ -9,15 +9,31 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; sources?: Array<{ title: string; course_code: string }> };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: Array<{ title: string; course_code: string }> };
+type AttachedFile = { id: string; name: string; mimeType: string };
 
 type Automation = {
   id: string;
+  workflow_key: string;
   name: string;
-  trigger: string;
-  action: string;
-  status: 'active' | 'paused';
+  category: string;
+  description: string;
+  integration_key: string;
+  trigger_type: string;
+  trigger_config: Record<string, unknown>;
+  requires_approval: boolean;
+  enabled: boolean;
+  status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
+  last_run_at: string | null;
 };
+
+type AccountIdentity = {
+  authenticated?: boolean;
+  roles?: string[];
+  isAdministrator?: boolean;
+};
+
+type AIProvider = { id: string; name: string; configured: boolean };
 
 type Feature = {
   icon: string;
@@ -48,7 +64,7 @@ const FEATURES: Feature[] = [
   {
     icon: 'ti-chart-line',
     title: 'Performance signals',
-    description: 'Surfaces what is working across your music and trading channels so you know where to focus next.',
+    description: 'Shows live platform health and catalogue checks. Social engagement and music performance metrics appear only after their provider accounts are connected.',
     gradient: 'gradient-amber',
   },
 ];
@@ -60,13 +76,6 @@ const INITIAL_MESSAGES: Message[] = [
     content:
       "Welcome to Red Planet AI. Offline reference mode is available at no model cost. Sign in to retrieve approved Red Planet training material. These are source excerpts, not AI-generated answers.",
   },
-];
-
-// Illustrative workflow examples only. These cards are not persisted or scheduled jobs.
-const AUTOMATIONS: Automation[] = [
-  { id: 'a1', name: 'Daily news digest', trigger: 'Every day at 8:00 AM', action: 'Summarize top stories in your niche', status: 'active' },
-  { id: 'a2', name: 'New upload alert', trigger: 'When a track is uploaded', action: 'Notify the team on Telegram', status: 'active' },
-  { id: 'a3', name: 'Engagement follow-up', trigger: 'Post reaches 1,000 views', action: 'Draft a follow-up post for review', status: 'paused' },
 ];
 
 const STEPS = [
@@ -82,8 +91,19 @@ export default function RedPlanetAIPage() {
   const [loading, setLoading] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<AttachedFile[]>([]);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
+  const [attachmentMessage, setAttachmentMessage] = useState('');
+  const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
+  const [providers, setProviders] = useState<AIProvider[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [automations, setAutomations] = useState<Automation[]>(AUTOMATIONS);
+  const [automations, setAutomations] = useState<Automation[]>([]);
+  const [automationLoading, setAutomationLoading] = useState(true);
+  const [automationError, setAutomationError] = useState('');
+  const [n8nConfigured, setN8nConfigured] = useState(false);
+  const [identity, setIdentity] = useState<AccountIdentity | null>(null);
+  const [automationActionId, setAutomationActionId] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -92,18 +112,64 @@ export default function RedPlanetAIPage() {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/account/session', { cache: 'no-store' })
-      .then((response) => response.json())
-      .then((data) => {
+    async function load() {
+      try {
+        const response = await fetch('/api/account/session', { cache: 'no-store' });
+        const session = await response.json();
         if (!active) return;
-        setAuthenticated(data.authenticated === true);
+        const signedIn = session.authenticated === true;
+        setAuthenticated(signedIn);
         setSessionReady(true);
-      })
-      .catch(() => {
+        if (!signedIn) {
+          setAutomationLoading(false);
+          return;
+        }
+
+        const [identityResponse, automationResponse, providerResponse, conversationsResponse] = await Promise.all([
+          fetch('/api/account/identity', { cache: 'no-store' }),
+          fetch('/api/automations', { cache: 'no-store' }),
+          fetch('/api/chat/status', { cache: 'no-store' }),
+          fetch('/api/ai/conversations', { cache: 'no-store' }),
+        ]);
         if (!active) return;
-        setAuthenticated(false);
-        setSessionReady(true);
-      });
+        if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
+        let availableProviders: AIProvider[] = [];
+        if (providerResponse.ok) {
+          const providerData = await providerResponse.json() as { providers?: AIProvider[] };
+          availableProviders = Array.isArray(providerData.providers) ? providerData.providers : [];
+          setProviders(availableProviders);
+        }
+        if (conversationsResponse.ok) {
+          const conversationData = await conversationsResponse.json() as { conversations?: Array<{ id: string; mode?: string }> };
+          const latest = Array.isArray(conversationData.conversations) ? conversationData.conversations[0] : null;
+          if (latest?.id) {
+            setConversationId(latest.id);
+            if (latest.mode === 'model' && availableProviders.some((provider) => provider.configured)) setAiMode('model');
+            const historyResponse = await fetch('/api/ai/conversations/' + latest.id + '/messages', { cache: 'no-store' });
+            if (historyResponse.ok) {
+              const history = await historyResponse.json() as { messages?: Array<{ id: string; role: 'user' | 'assistant'; content: string; provider?: string; metadata?: { sources?: Array<{ title: string; course_code: string }> } }> };
+              const saved = Array.isArray(history.messages) ? history.messages.map((item) => ({
+                id: item.id,
+                role: item.role,
+                content: item.content,
+                provider: item.provider,
+                sources: item.metadata?.sources || [],
+              })) : [];
+              setMessages([...INITIAL_MESSAGES, ...saved]);
+            }
+          }
+        }
+        const automationData = await automationResponse.json();
+        if (!automationResponse.ok) throw new Error(automationData.error || 'Automation catalogue is unavailable.');
+        setAutomations(Array.isArray(automationData.workflows) ? automationData.workflows : []);
+        setN8nConfigured(automationData.integration?.configured === true);
+      } catch (cause) {
+        if (active) setAutomationError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
+      } finally {
+        if (active) setAutomationLoading(false);
+      }
+    }
+    void load();
     return () => { active = false; };
   }, []);
 
@@ -122,7 +188,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: false }),
+        body: JSON.stringify({ messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model', conversationId, attachmentIds: attachments.map((item) => item.id) }),
       });
 
       const data = await res.json();
@@ -133,7 +199,10 @@ export default function RedPlanetAIPage() {
         return;
       }
 
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, sources: Array.isArray(data.sources) ? data.sources : [] }]);
+      if (typeof data.conversationId === 'string') setConversationId(data.conversationId);
+      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, provider: data.source, sources: Array.isArray(data.sources) ? data.sources : [] }]);
+      setAttachments([]);
+      setAttachmentMessage('');
     } catch {
       setError('Could not reach the Red Planet neural cluster. Check connection and try again.');
     } finally {
@@ -148,11 +217,124 @@ export default function RedPlanetAIPage() {
     }
   }
 
-  const toggleAutomation = (id: string) => {
-    setAutomations((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: a.status === 'active' ? 'paused' : 'active' } : a))
-    );
-  };
+  async function startNewConversation() {
+    try {
+      const response = await fetch('/api/ai/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: 'New conversation', mode: aiMode }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not start a new conversation.');
+      setConversationId(data.conversation.id);
+      setMessages(INITIAL_MESSAGES);
+      setAttachments([]);
+      setError(null);
+      setAttachmentMessage('New private conversation started.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not start a new conversation.');
+    }
+  }
+
+  async function uploadAttachment(file: File) {
+    if (!authenticated || attachmentBusy) return;
+    setAttachmentBusy(true);
+    setAttachmentMessage('Preparing private upload…');
+    setError(null);
+    try {
+      const extension = file.name.split('.').pop()?.toLowerCase() || '';
+      const inferredMime: Record<string, string> = {
+        txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', json: 'application/json',
+      };
+      const contentType = file.type || inferredMime[extension] || '';
+      if (!contentType) throw new Error('Choose a TXT, Markdown, CSV or JSON file.');
+      let activeConversationId = conversationId;
+      if (!activeConversationId) {
+        const created = await fetch('/api/ai/conversations', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: 'New conversation', mode: aiMode }),
+        });
+        const createdData = await created.json();
+        if (!created.ok) throw new Error(createdData.error || 'Could not prepare conversation storage.');
+        activeConversationId = createdData.conversation.id;
+        setConversationId(activeConversationId);
+      }
+      const intentResponse = await fetch('/api/ai/attachments/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: activeConversationId,
+          fileName: file.name,
+          contentType,
+          size: file.size,
+        }),
+      });
+      const intent = await intentResponse.json();
+      if (!intentResponse.ok) throw new Error(intent.error || 'Could not prepare file upload.');
+      const uploadResponse = await fetch(intent.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType, 'x-upsert': 'false' },
+        body: file,
+      });
+      if (!uploadResponse.ok) throw new Error('Private file upload failed (' + uploadResponse.status + ').');
+      const finalizeResponse = await fetch('/api/ai/attachments', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          conversationId: activeConversationId,
+          objectPath: intent.objectPath,
+          fileName: file.name,
+          contentType,
+          size: file.size,
+        }),
+      });
+      const finalized = await finalizeResponse.json();
+      if (!finalizeResponse.ok) throw new Error(finalized.error || 'Could not save attachment metadata.');
+      const attachment = finalized.attachment as { id: string; original_filename: string; mime_type: string };
+      setAttachments((current) => [...current, { id: attachment.id, name: attachment.original_filename, mimeType: attachment.mime_type }].slice(-3));
+      setAttachmentMessage('Saved privately: ' + attachment.original_filename + '. Add a question and transmit to analyse it in AI model mode.');
+    } catch (cause) {
+      setAttachmentMessage('');
+      setError(cause instanceof Error ? cause.message : 'Could not upload this file.');
+    } finally {
+      setAttachmentBusy(false);
+    }
+  }
+
+  const canManageAutomations = (identity?.roles || []).some((role) =>
+    ['administrator', 'platform_owner', 'department_manager'].includes(role)
+  );
+
+  async function updateAutomation(workflow: Automation, nextStatus: 'enabled' | 'paused') {
+    if (!canManageAutomations || automationActionId) return;
+    setAutomationActionId(workflow.id);
+    setAutomationError('');
+    try {
+      const response = await fetch('/api/automations/' + workflow.id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not update this workflow.');
+      setAutomations((current) => current.map((item) =>
+        item.id === workflow.id ? { ...item, ...data.workflow } : item
+      ));
+    } catch (cause) {
+      setAutomationError(cause instanceof Error ? cause.message : 'Could not update this workflow.');
+    } finally {
+      setAutomationActionId(null);
+    }
+  }
+
+  function statusLabel(workflow: Automation) {
+    if (workflow.status === 'enabled' && workflow.enabled && n8nConfigured) return 'Connected · enabled';
+    if (workflow.status === 'paused') return 'Paused';
+    if (workflow.status === 'error') return 'Error · check logs';
+    if (workflow.status === 'draft') return 'Draft';
+    return 'Needs setup';
+  }
 
   return (
     <main className="flex-1 flex flex-col px-6 py-8 max-w-5xl mx-auto w-full min-h-screen space-y-16 font-mono">
@@ -173,9 +355,16 @@ export default function RedPlanetAIPage() {
             {!sessionReady ? 'Checking your account session…' : authenticated ? 'Your session is ready. No OpenAI, Anthropic or Gemini request will be made in this mode.' : 'Sign in to retrieve team training material.'}
           </p>
         </div>
-        <div className="flex items-center gap-3 bg-obsidian border border-white/10 px-4 py-2 rounded-xl text-xs">
-          <span className="text-marsRed font-bold">NEURAL STATUS:</span>
-          <span className="text-emerald-300">OFFLINE REFERENCE MODE · NO MODEL BILLING</span>
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-2 bg-obsidian border border-white/10 p-2 rounded-xl text-xs">
+            <span className="px-2 text-marsRed font-bold">AI MODE</span>
+            <button type="button" onClick={() => setAiMode('reference')} className={`rounded-lg px-3 py-2 font-semibold ${aiMode === 'reference' ? 'bg-white/10 text-white' : 'text-neutral-400 hover:text-white'}`}>Reference</button>
+            <button type="button" disabled={!providers.some((provider) => provider.configured)} onClick={() => setAiMode('model')} className={`rounded-lg px-3 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-40 ${aiMode === 'model' ? 'bg-neonCyan text-deepSpace' : 'text-neutral-400 hover:text-white'}`}>AI model</button>
+          </div>
+          <p className="text-[10px] text-neutral-500">
+            {aiMode === 'reference' ? 'Approved training excerpts · no model billing' : 'Live model answers · provider usage may incur charges'}
+            {providers.length > 0 ? ' · ' + providers.filter((provider) => provider.configured).map((provider) => provider.name).join(' + ') : ' · No provider key configured'}
+          </p>
         </div>
       </header>
 
@@ -194,6 +383,7 @@ export default function RedPlanetAIPage() {
             <i className="ti ti-sparkles" /> Try the assistant
           </a>
           <a href="#automations" className="btn btn-secondary text-xs uppercase font-bold">See automations</a>
+          <a href="#ai-pricing" className="btn btn-secondary text-xs uppercase font-bold">AI plans</a>
         </div>
       </section>
 
@@ -202,13 +392,19 @@ export default function RedPlanetAIPage() {
         <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">What it does</h3>
         <div className="grid sm:grid-cols-2 gap-5 stagger">
           {FEATURES.map((f) => (
-            <div key={f.title} className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl">
+            <a key={f.title} href={
+              f.title === 'Live news digest' ? '/news'
+                : f.title === 'Automation workflows' ? '/automations'
+                : f.title === 'Conversational assistant' ? '#assistant'
+                : '/control-center'
+            } className="card animate-fade-in-up glass-panel border border-white/10 p-6 rounded-3xl block transition hover:border-neonCyan/40 hover:bg-white/[0.035] focus:outline-none focus:ring-2 focus:ring-neonCyan">
               <div className={`w-11 h-11 rounded-xl ${f.gradient} flex items-center justify-center mb-4 shadow-lg`}>
                 <i className={`ti ${f.icon} text-lg text-white`} />
               </div>
               <h4 className="text-base font-bold text-white uppercase mb-1 font-sans">{f.title}</h4>
               <p className="text-xs text-neutral-400 leading-relaxed">{f.description}</p>
-            </div>
+              <span className="mt-4 inline-flex text-[10px] uppercase tracking-wider text-neonCyan">Open workspace ↗</span>
+            </a>
           ))}
         </div>
       </section>
@@ -227,9 +423,56 @@ export default function RedPlanetAIPage() {
         </div>
       </section>
 
+      {/* AI membership preview — checkout deliberately disabled until providers and metering are configured. */}
+      <section id="ai-pricing" className="space-y-6">
+        <div className="text-center">
+          <p className="text-xs uppercase tracking-[0.2em] text-neonCyan">AI access plans</p>
+          <h3 className="mt-2 text-2xl font-black uppercase tracking-wider font-sans text-white">Start free. Upgrade when ready.</h3>
+          <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-neutral-400">The prices below are proposed launch prices from the RED PLANET commercial specification. They are not final approved prices, and checkout is not active.</p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+            <p className="text-xs uppercase tracking-wider text-neutral-400">Free</p>
+            <p className="mt-3 text-3xl font-black text-white">$0</p>
+            <p className="mt-1 text-[11px] text-neutral-500">No charge</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Approved Red Planet reference material</li>
+              <li>• Basic AI workspace and saved conversations</li>
+              <li>• No paid model usage included</li>
+            </ul>
+          </article>
+          <article className="rounded-2xl border border-neonCyan/30 bg-neonCyan/[0.04] p-6">
+            <p className="text-xs uppercase tracking-wider text-neonCyan">Pro monthly · proposed</p>
+            <p className="mt-3 text-3xl font-black text-white">$9.99</p>
+            <p className="mt-1 text-[11px] text-neutral-500">USD · monthly</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Higher model usage allowance</li>
+              <li>• More saved chats, projects and knowledge capacity</li>
+              <li>• Expanded document and media allowances as they are released</li>
+            </ul>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
+            <p className="text-xs uppercase tracking-wider text-neutral-400">Pro annual · proposed</p>
+            <p className="mt-3 text-3xl font-black text-white">$99.00</p>
+            <p className="mt-1 text-[11px] text-neutral-500">USD · yearly · about $8.25/month</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
+              <li>• Same proposed Pro allowances</li>
+              <li>• Lower effective monthly price</li>
+              <li>• Cancel and renewal terms to be confirmed before launch</li>
+            </ul>
+          </article>
+        </div>
+        <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-[11px] leading-5 text-neutral-300">
+          Setup status: model-provider keys, usage metering and payment checkout are not configured. Reference mode is available without model charges. Current private attachments support TXT, Markdown, CSV and JSON; broader PDF, image, audio and video processing is planned, not enabled. No subscription or charge can be started from this preview.
+        </p>
+      </section>
+
       {/* Live Assistant Terminal */}
       <section id="assistant" className="space-y-6">
-        <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">Ask the assistant</h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Ask the assistant</h3>
+          <button type="button" disabled={!authenticated || loading} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
+        </div>
         <div className="glass-panel-strong rounded-3xl border border-white/15 overflow-hidden flex flex-col shadow-2xl h-[600px]">
           
           {/* Chat Feed */}
@@ -290,6 +533,23 @@ export default function RedPlanetAIPage() {
             <div ref={bottomRef} />
           </div>
 
+          {/* Private text file attachments */}
+          <div className="border-t border-white/10 px-4 pt-3 bg-obsidian/90">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan">
+                {attachmentBusy ? 'Saving file…' : 'Attach TXT / MD / CSV / JSON'}
+                <input type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" disabled={!authenticated || attachmentBusy} className="hidden" onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  if (file) void uploadAttachment(file);
+                  event.currentTarget.value = '';
+                }} />
+              </label>
+              {attachments.map((item) => (
+                <span key={item.id} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">{item.name}</span>
+              ))}
+              {attachmentMessage && <span role="status" className="text-[10px] text-neonCyan">{attachmentMessage}</span>}
+            </div>
+          </div>
           {/* Input Terminal */}
           <div className="border-t border-white/10 p-4 bg-obsidian/90 backdrop-blur flex gap-3 items-end">
             <textarea
@@ -319,38 +579,65 @@ export default function RedPlanetAIPage() {
           </p>
         ) : (
           <p className="text-[11px] text-neutral-500 text-center">
-            This assistant retrieves published team references through your signed-in Supabase session. It does not call a paid model in offline mode.
+            {aiMode === 'reference' ? 'This mode retrieves approved team references from Supabase; it does not generate new model answers.' : 'This mode sends your prompt and recent conversation to the configured server-side AI provider. Do not include passwords or private keys.'}
           </p>
         )}
       </section>
 
-      {/* Automations Panel */}
+      {/* Database-backed automations */}
       <section id="automations" className="space-y-6 pb-12">
-        <h3 className="text-2xl font-black uppercase tracking-wider text-center font-sans text-white">Automation examples (preview only)</h3>
-        <div className="glass-panel divide-y divide-white/10 rounded-3xl border border-white/15 overflow-hidden">
-          {automations.map((a) => (
-            <div key={a.id} className="flex items-center justify-between gap-4 px-6 py-5">
-              <div className="min-w-0 space-y-1">
-                <p className="text-sm font-bold text-white uppercase font-sans truncate">{a.name}</p>
-                <p className="text-xs text-neutral-400 truncate">
-                  {a.trigger} → {a.action}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => toggleAutomation(a.id)}
-                className={`badge flex-shrink-0 px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                  a.status === 'active' ? 'badge-live bg-emerald-500/15 text-emerald-400' : 'badge-warning bg-amber-500/15 text-amber-400'
-                }`}
-              >
-                {a.status === 'active' ? 'Active' : 'Paused'}
-              </button>
-            </div>
-          ))}
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Automation workflows</h3>
+            <p className="mt-2 text-xs text-neutral-400">Live workflow records from Supabase. A workflow is not called active until n8n is connected and its status is enabled.</p>
+          </div>
+          <a href="/automations" className="btn btn-secondary rounded-xl px-4 py-2 text-[10px] uppercase font-bold">Manage workflows ↗</a>
         </div>
-        <button type="button" disabled className="btn btn-secondary w-full py-4 rounded-2xl text-xs uppercase font-bold opacity-50 cursor-not-allowed">
-          <i className="ti ti-plus" /> New automation
-        </button>
+
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-obsidian p-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-white">n8n integration</p>
+            <p className="mt-1 text-[11px] text-neutral-400">{n8nConfigured ? 'Webhook credentials are configured. Individual workflows still need activation and connection tests.' : 'Not connected. Workflows are saved but cannot execute until the secure n8n webhook is configured.'}</p>
+          </div>
+          <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${n8nConfigured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>
+            {n8nConfigured ? 'Configured' : 'Needs setup'}
+          </span>
+        </div>
+
+        {automationError && <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{automationError}</p>}
+
+        {automationLoading ? (
+          <p className="text-xs text-neutral-400">Loading workflows from Supabase…</p>
+        ) : !authenticated ? (
+          <p className="text-xs text-amber-300">Sign in to view the workflow catalogue. <a className="underline" href="/account">Sign in</a></p>
+        ) : automations.length === 0 ? (
+          <p className="text-xs text-neutral-400">No workflow definitions were returned from Supabase.</p>
+        ) : (
+          <div className="glass-panel divide-y divide-white/10 rounded-3xl border border-white/15 overflow-hidden">
+            {automations.map((workflow) => (
+              <div key={workflow.id} className="flex flex-col gap-3 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-sm font-bold text-white uppercase font-sans">{workflow.name}</p>
+                    <span className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase ${workflow.status === 'enabled' ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{statusLabel(workflow)}</span>
+                  </div>
+                  <p className="text-xs text-neutral-400">{workflow.description}</p>
+                  <p className="text-[10px] uppercase tracking-wider text-neutral-500">{workflow.category} · {workflow.integration_key} · {workflow.trigger_type} · {workflow.requires_approval ? 'Approval required' : 'No approval gate'}</p>
+                </div>
+                {canManageAutomations && (
+                  <div className="flex flex-shrink-0 flex-wrap gap-2">
+                    {workflow.status === 'enabled' ? (
+                      <button type="button" disabled={automationActionId !== null} onClick={() => void updateAutomation(workflow, 'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">Pause</button>
+                    ) : (
+                      <button type="button" disabled={automationActionId !== null || !n8nConfigured} onClick={() => void updateAutomation(workflow, 'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">Enable</button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-[11px] leading-5 text-neutral-500">All external publishing and messaging workflows remain approval-gated. Trading monitoring is read-only: it cannot place, close or modify trades. Health checks can retry transient tasks but cannot deploy code or change production settings on their own.</p>
       </section>
 
     </main>

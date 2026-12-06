@@ -4,23 +4,23 @@
 // Founders: Deblaq & Win | Core Builder & Operations: Deblaq
 // Implements an elite glassmorphic footer featuring brand manifesto, direct contact links
 // (redplanetcodes@gmail.com / WhatsApp: +254 794 190 600), platform node navigation, syndicate gateway,
-// fully corrected verified creator channels including flagship African Motivation (@_african_motivation),
+// verified creator channels including WIN’s official Instagram channel (@wwwinana),
 // and encrypted orbital relay telemetry notices.
 
 import Link from 'next/link';
 import Image from 'next/image';
 
 const SYNDICATE_FOOTER_CHANNELS = [
-  { name: 'African Motivation', handle: '@_african_motivation', href: 'https://www.instagram.com/_african_motivation/', featured: true },
+  { name: 'WIN', handle: '@wwwinana', href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/', featured: true },
   { name: 'Pillar Alliance', handle: '@pillar.alliance', href: 'https://instagram.com/pillar.alliance/', featured: true },
-  { name: 'Deblaq443', handle: '@deblaq443', href: 'https://youtube.com', featured: false },
-  { name: 'Win Syndicate', handle: '@kidsoulwin', href: 'https://youtube.com', featured: false },
-  { name: 'Produced By WestLif', handle: '@YSociety-q1u', href: 'https://youtube.com', featured: false },
-  { name: 'Sam White', handle: '@Samwitr22', href: 'https://youtube.com', featured: false },
-  { name: 'Deon Edwards', handle: '@DeonEdwards-y9e', href: 'https://youtube.com', featured: false },
-  { name: 'Playing Outside', handle: '@Eagleeyetoo', href: 'https://youtube.com', featured: false },
-  { name: 'Canarazy Beats', handle: '@thiswomanfromcanada1826', href: 'https://youtube.com', featured: false },
-  { name: 'GetLikeMessiah', handle: '@GetLikeMessiah', href: 'https://youtube.com', featured: false },
+  { name: 'Deblaq443', handle: '@deblaq443', href: null, featured: false },
+  { name: 'Win Syndicate', handle: '@kidsoulwin', href: null, featured: false },
+  { name: 'Produced By WestLif', handle: '@YSociety-q1u', href: null, featured: false },
+  { name: 'Sam White', handle: '@Samwitr22', href: null, featured: false },
+  { name: 'Deon Edwards', handle: '@DeonEdwards-y9e', href: null, featured: false },
+  { name: 'Playing Outside', handle: '@Eagleeyetoo', href: null, featured: false },
+  { name: 'Canarazy Beats', handle: '@thiswomanfromcanada1826', href: null, featured: false },
+  { name: 'GetLikeMessiah', handle: '@GetLikeMessiah', href: null, featured: false },
 ];
 
 export default function Footer() {
@@ -63,6 +63,7 @@ export default function Footer() {
               <li><Link href="/tv" className="text-neutral-400 hover:text-white transition-colors">RedPlanet.tv Live</Link></li>
               <li><Link href="/trading" className="text-neutral-400 hover:text-white transition-colors">Trading Bot Telemetry</Link></li>
               <li><Link href="/ai" className="text-neutral-400 hover:text-white transition-colors">Neural AI Core</Link></li>
+              <li><Link href="/control-center" className="text-neutral-400 hover:text-white transition-colors">Control Center</Link></li>
             </ul>
           </div>
 
@@ -75,7 +76,7 @@ export default function Footer() {
               <li><Link href="/invest" className="text-neutral-400 hover:text-white transition-colors">Invest / Partner Portal</Link></li>
               <li><Link href="/members" className="text-neutral-400 hover:text-white transition-colors">Syndicate Membership</Link></li>
               <li><Link href="/about" className="text-neutral-400 hover:text-white transition-colors">About &amp; Lore (Win &amp; Deblaq)</Link></li>
-              <li><Link href="/admin/upload" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
+              <li><Link href="/admin-music.html" className="text-neutral-400 hover:text-marsRed transition-colors font-bold">Admin Studio (Protected)</Link></li>
             </ul>
           </div>
 
@@ -83,31 +84,39 @@ export default function Footer() {
           <div className="space-y-3">
             <h3 className="text-xs font-bold text-marsRed uppercase tracking-wider font-sans flex items-center justify-between">
               <span>Verified Channels</span>
-              <span className="text-[10px] text-neonCyan font-mono">10 Nodes</span>
+              <span className="text-[10px] text-neonCyan font-mono">{SYNDICATE_FOOTER_CHANNELS.filter((channel) => Boolean(channel.href)).length} live links · {SYNDICATE_FOOTER_CHANNELS.filter((channel) => !channel.href).length} pending</span>
             </h3>
             <div className="grid grid-cols-1 gap-2 max-h-44 overflow-y-auto pr-1">
-              {SYNDICATE_FOOTER_CHANNELS.map((ch, idx) => (
-                <a
-                  key={idx}
-                  href={ch.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={`p-2.5 rounded-xl border transition-all flex justify-between items-center ${
-                    ch.featured
-                      ? 'bg-marsRed/10 border-marsRed/40 text-white shadow-mars'
-                      : 'bg-deepSpace hover:bg-white/5 border-white/5 text-neutral-300 hover:text-white'
-                  }`}
-                >
-                  <div className="truncate">
-                    <div className="font-bold text-[11px] truncate flex items-center gap-1">
-                      {ch.featured && <span className="text-marsRed-bright text-[9px]">★</span>}
-                      {ch.name}
+              {SYNDICATE_FOOTER_CHANNELS.map((ch, idx) => {
+                const cardClass = `p-2.5 rounded-xl border transition-all flex justify-between items-center ${
+                  ch.featured
+                    ? 'bg-marsRed/10 border-marsRed/40 text-white shadow-mars'
+                    : 'bg-deepSpace border-white/5 text-neutral-300'
+                }`;
+                const card = (
+                  <>
+                    <div className="truncate">
+                      <div className="font-bold text-[11px] truncate flex items-center gap-1">
+                        {ch.featured && <span className="text-marsRed-bright text-[9px]">★</span>}
+                        {ch.name}
+                      </div>
+                      <div className="text-[9px] text-neutral-400 truncate">
+                        {ch.href ? (ch.href.includes('instagram') ? 'Instagram' : 'YouTube') : 'Official link not verified'}
+                      </div>
                     </div>
-                    <div className="text-[9px] text-neutral-400 truncate">{ch.href.includes('instagram') ? 'Instagram' : 'YouTube'}</div>
+                    <span className="text-neonCyan text-[10px] font-bold flex-shrink-0 ml-2">{ch.handle}</span>
+                  </>
+                );
+                return ch.href ? (
+                  <a key={idx} href={ch.href} target="_blank" rel="noreferrer" className={`${cardClass} hover:bg-white/5 hover:text-white`}>
+                    {card}
+                  </a>
+                ) : (
+                  <div key={idx} aria-disabled="true" title="Official channel destination is not connected yet" className={`${cardClass} opacity-65`}>
+                    {card}
                   </div>
-                  <span className="text-neonCyan text-[10px] font-bold flex-shrink-0 ml-2">{ch.handle}</span>
-                </a>
-              ))}
+                );
+              })}
             </div>
           </div>
 
