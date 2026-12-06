@@ -37,6 +37,8 @@ test('password sign-in stores HttpOnly access and long-lived refresh cookies', a
     });
     const response = await POST(request);
     assert.equal(response.status, 200);
+    assert.match(response.headers.get('cache-control') || '', /private, no-store/);
+    assert.match(response.headers.get('vary') || '', /cookie/i);
     const cookies = response.headers.getSetCookie().join(';');
     assert.match(cookies, /rp_access_token=access-one/);
     assert.match(cookies, /rp_refresh_token=refresh-one/);
@@ -67,6 +69,8 @@ test('expired access token rotates both cookies using the refresh token', async 
       headers: { cookie: 'rp_access_token=access-old; rp_refresh_token=refresh-old' },
     });
     const response = await GET(request);
+    assert.match(response.headers.get('cache-control') || '', /private, no-store/);
+    assert.match(response.headers.get('vary') || '', /cookie/i);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), {
       authenticated: true, user: { id: 'user-123', email: 'member@example.test' },
@@ -86,6 +90,8 @@ test('invalid access token without a refresh token clears the session cookies', 
       headers: { cookie: 'rp_access_token=access-expired' },
     });
     const response = await GET(request);
+    assert.match(response.headers.get('cache-control') || '', /private, no-store/);
+    assert.match(response.headers.get('vary') || '', /cookie/i);
     assert.deepEqual(await response.json(), { authenticated: false });
     const cookies = response.headers.getSetCookie().join(';');
     assert.match(cookies, /rp_access_token=/);
