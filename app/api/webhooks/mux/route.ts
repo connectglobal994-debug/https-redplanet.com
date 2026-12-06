@@ -27,7 +27,7 @@ const EVENT_STATUS: Record<string, string> = {
   'video.live_stream.connected': 'connected',
   'video.live_stream.recording': 'recording',
   'video.live_stream.active': 'active',
-  'video.live_stream.disconnected': 'active',
+  'video.live_stream.disconnected': 'disconnected',
   'video.live_stream.idle': 'idle',
   'video.live_stream.disabled': 'disabled',
   'video.live_stream.deleted': 'disabled',
