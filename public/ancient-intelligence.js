@@ -1,13 +1,20 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
-const cfg=window.RP_SUPABASE_CONFIG||{};
-const client=cfg.url&&cfg.anonKey?createClient(cfg.url,cfg.anonKey):null;
+let client=null;
 const $=id=>document.getElementById(id);
 const setStatus=(id,message)=>{const el=$(id);if(el)el.textContent=message;};
 let currentUser=null;
 const safe=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function formObject(form){return Object.fromEntries(new FormData(form).entries());}
 async function initialize(){
- if(!client){setStatus("connection-status","Supabase configuration unavailable · preview mode");return;}
+ try {
+  if(window.RP_SUPABASE_CONFIG_READY) await window.RP_SUPABASE_CONFIG_READY;
+  const cfg=window.RP_SUPABASE_CONFIG||{};
+  if(!cfg.url||!cfg.anonKey) throw new Error("Supabase public runtime configuration is unavailable.");
+  client=createClient(cfg.url,cfg.anonKey);
+ } catch(error) {
+  setStatus("connection-status","Secure workspace unavailable · "+(error?.message||"configuration error"));
+  return;
+ }
  const {data,error}=await client.auth.getUser();
  if(error||!data.user){setStatus("connection-status","Sign in to save private progress · preview content available");return;}
  currentUser=data.user;setStatus("connection-status","Secure workspace connected · "+(data.user.email||"authenticated member"));
