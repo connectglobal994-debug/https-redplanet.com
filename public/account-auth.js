@@ -53,24 +53,20 @@ async function start() {
     return data;
   }
 
-  async function getSession() {
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    if (!data.session) {
-      // A browser session may be unavailable while the HttpOnly server session
-      // still exists. The server remains the authority for protected APIs.
-      const serverResponse = await fetch("/api/account/session", {
-        cache: "no-store",
-        credentials: "same-origin",
-      });
-      const serverData = await serverResponse.json().catch(() => ({}));
-      if (serverData.authenticated) {
-        const identity = await getIdentity();
-        return { authenticated: true, user: identity.user, roles: identity.roles || [], isAdministrator: identity.isAdministrator === true };
-      }
+  async function restoreServerSession() {
+    // The HttpOnly refresh cookie is independent of browser localStorage.
+    // Let the server rotate it when a browser SDK session is missing or stale.
+    const serverResponse = await fetch("/api/account/session", {
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    const serverData = await serverResponse.json().catch(() => ({}));
+    if (!serverResponse.ok) {
+      throw new Error(serverData.error || "Could not restore your saved website session.");
+    }
+    if (!serverData.authenticated) {
       return { authenticated: false, user: null, roles: [], isAdministrator: false };
     }
-    await syncServerSession(data.session);
     const identity = await getIdentity();
     return {
       authenticated: identity.authenticated === true,
@@ -78,6 +74,47 @@ async function start() {
       roles: identity.roles || [],
       isAdministrator: identity.isAdministrator === true,
     };
+  }
+
+  async function getSession() {
+    let browserSession = null;
+    let browserSessionError = null;
+
+    try {
+      const { data, error } = await client.auth.getSession();
+      if (error) browserSessionError = error;
+      else browserSession = data.session;
+    } catch (error) {
+      browserSessionError = error;
+    }
+
+    if (browserSession) {
+      try {
+        await syncServerSession(browserSession);
+        const identity = await getIdentity();
+        if (identity.authenticated === true) {
+          return {
+            authenticated: true,
+            user: identity.user || null,
+            roles: identity.roles || [],
+            isAdministrator: identity.isAdministrator === true,
+          };
+        }
+      } catch (error) {
+        // A stale browser token must not prevent restoration from the
+        // independent HttpOnly refresh cookie.
+        console.warn("Red Planet browser session sync failed; trying server session:", error);
+      }
+    }
+
+    try {
+      return await restoreServerSession();
+    } catch (serverError) {
+      if (browserSessionError) {
+        console.warn("Red Planet browser session could not be read:", browserSessionError);
+      }
+      throw serverError;
+    }
   }
 
   async function signIn(email, password) {
@@ -140,11 +177,9 @@ async function start() {
         });
       });
     }
-    if (event === "SIGNED_OUT") {
-      queueMicrotask(() => {
-        void fetch("/api/account/session", { method: "DELETE", credentials: "same-origin" }).catch(() => undefined);
-      });
-    }
+    // Do not clear the HttpOnly server session on an SDK SIGNED_OUT event.
+    // SDK recovery may emit SIGNED_OUT when localStorage is stale or unavailable.
+    // Only the explicit signOut() action above is allowed to delete server cookies.
   });
 
   window.rpAccountAuth = { getSession, signIn, signUp, signOut, getIdentity };
