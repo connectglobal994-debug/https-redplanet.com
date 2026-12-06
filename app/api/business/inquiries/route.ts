@@ -114,6 +114,16 @@ export async function PATCH(request: NextRequest) {
   if (!UUID.test(id)) return NextResponse.json({ error: 'A valid enquiry ID is required.' }, { status: 400 });
   if (status && !STATUSES.has(status)) return NextResponse.json({ error: 'Choose a valid enquiry status.' }, { status: 400 });
   if (assignedTo && !UUID.test(assignedTo)) return NextResponse.json({ error: 'The assignee ID is invalid.' }, { status: 400 });
+  if (assignedTo) {
+    try {
+      const eligible = await supabaseAdmin<Array<{ user_id: string }>>(
+        'user_roles?user_id=eq.' + encodeURIComponent(assignedTo) + '&role=in.(administrator,platform_owner,department_manager,support_agent)&select=user_id&limit=1',
+      );
+      if (!eligible.length) return NextResponse.json({ error: 'Choose an active staff member with an enquiry-management role.' }, { status: 400 });
+    } catch {
+      return NextResponse.json({ error: 'Staff assignment could not be verified.' }, { status: 503 });
+    }
+  }
   if (adminNotes !== undefined && adminNotes.length > 5000) return NextResponse.json({ error: 'Internal notes must be 5,000 characters or fewer.' }, { status: 400 });
   const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (status) update.status = status;
