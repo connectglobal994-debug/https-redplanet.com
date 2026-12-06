@@ -30,6 +30,7 @@ const MAIN_LINKS = [
 ];
 
 const BUSINESS_LINKS = [
+  { href: '/business-services', label: 'Business Services', icon: 'ti-briefcase' },
   { href: '/membership', label: 'Membership', icon: 'ti-credit-card' },
   { href: '/trading', label: 'Trading Bots', icon: 'ti-chart-line' },
   { href: '/invest', label: 'Invest / Partner', icon: 'ti-briefcase' },
