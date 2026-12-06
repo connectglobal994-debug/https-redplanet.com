@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+type StaffMember = { id: string; name: string; roles: string[] };
+
 type Inquiry = {
   id: string;
   full_name: string;
@@ -26,6 +28,7 @@ export default function BusinessInquiryQueue() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');
+  const [staff, setStaff] = useState<StaffMember[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -45,7 +48,16 @@ export default function BusinessInquiryQueue() {
 
   useEffect(() => { void load(); }, [load]);
 
-  async function update(id: string, values: {status?: string; adminNotes?: string}) {
+  useEffect(() => {
+    let active = true;
+    fetch('/api/business/inquiries/assignees', { cache: 'no-store' })
+      .then(async response => { const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Staff list unavailable.'); return data.staff || []; })
+      .then(data => { if (active) setStaff(data); })
+      .catch(err => { if (active) setError(err instanceof Error ? err.message : 'Staff list unavailable.'); });
+    return () => { active = false; };
+  }, []);
+
+  async function update(id: string, values: {status?: string; adminNotes?: string; assignedTo?: string | null}) {
     setSaving(id);
     setError('');
     try {
@@ -86,7 +98,8 @@ export default function BusinessInquiryQueue() {
               </div>
               <p className="whitespace-pre-wrap text-sm leading-6 text-neutral-300">{item.message}</p>
               <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-neutral-500"><span>Phone: {item.phone || '—'}</span><span>Budget: {item.budget_range || '—'}</span><span>Desired start: {item.desired_start || '—'}</span></div>
-              <div className="grid gap-3 sm:grid-cols-[1fr_2fr_auto]">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="text-xs text-neutral-400">Assign to<select aria-label={'Assignee for '+item.full_name} value={item.assigned_to || ''} onChange={event=>void update(item.id,{assignedTo:event.target.value || null})} disabled={saving===item.id} className="mt-1 w-full rounded-lg border border-white/15 bg-[#100d12] px-3 py-2 text-sm text-white"><option value="">Unassigned</option>{staff.map(person=><option key={person.id} value={person.id}>{person.name} · {person.roles.join(', ')}</option>)}</select></label>
                 <label className="text-xs text-neutral-400">Status<select aria-label={'Status for '+item.full_name} value={item.status} onChange={event=>void update(item.id,{status:event.target.value})} disabled={saving===item.id} className="mt-1 w-full rounded-lg border border-white/15 bg-[#100d12] px-3 py-2 text-sm text-white">{STATUSES.map(status=><option key={status} value={status}>{status.replaceAll('_',' ')}</option>)}</select></label>
                 <label className="text-xs text-neutral-400">Internal notes<textarea aria-label={'Internal notes for '+item.full_name} key={item.id+String(item.admin_notes)} defaultValue={item.admin_notes || ''} maxLength={5000} rows={2} className="mt-1 w-full rounded-lg border border-white/15 bg-[#100d12] px-3 py-2 text-sm text-white" id={'notes-'+item.id}/></label>
                 <button type="button" disabled={saving===item.id} onClick={()=>{const el=document.getElementById('notes-'+item.id) as HTMLTextAreaElement|null;void update(item.id,{adminNotes:el?.value || ''})}} className="self-end rounded-lg bg-marsRed px-4 py-2 text-xs font-bold uppercase disabled:opacity-50">{saving===item.id?'Saving…':'Save notes'}</button>
