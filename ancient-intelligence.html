@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#09070a">
+<title>Ancient Intelligence | RED PLANET</title>
+<meta name="description" content="An adaptive intellectual development environment for RED PLANET operators.">
+<link rel="stylesheet" href="ancient-intelligence.css">
+</head>
+<body>
+<header class="topbar"><a class="brand" href="index.html">RED PLANET <span>/ ANCIENT INTELLIGENCE</span></a><nav><a href="index.html">Universe</a><a href="ai.html">AI Studio</a><a href="#dimensions">Nine dimensions</a><a href="#missions">Missions</a><a href="#library">Knowledge library</a></nav><a class="account" href="account.html">Account</a></header>
+<main class="shell">
+<section class="hero">
+<div class="eyebrow">THE ADAPTIVE INTELLIGENCE PROTOCOL · 01</div>
+<h1>KNOWLEDGE IS<br><em>THE MATERIAL.</em></h1>
+<p class="intro">An evolving environment for intellectual independence, professional mastery and practical creation. Ancient wisdom, modern science and systems architecture—connected to the work of RED PLANET.</p>
+<div class="hero-actions"><a class="button primary" href="#initialize">Initialize your profile</a><a class="button ghost" href="#missions">Explore missions</a></div>
+<div class="statusline"><span class="pulse"></span><span id="connection-status">Checking secure workspace…</span><span class="separator">/</span><span>Human direction · AI assistance · Evidence-led progress</span></div>
+</section>
+<section class="principle panel">
+<div><div class="eyebrow">THE WATER PRINCIPLE</div><h2>Knowledge should flow.</h2><p>Information enters through discovery, moves through people and departments, is filtered by evidence, held in an approved library and renewed through application. Water is a metaphor for knowledge circulation—not literal memory storage.</p></div>
+<div class="flow" aria-label="Knowledge flow"><span>DISCOVER</span><b>→</b><span>FILTER</span><b>→</b><span>CONNECT</span><b>→</b><span>APPLY</span><b>→</b><span>REFLECT</span></div>
+</section>
+<section id="initialize" class="section">
+<div class="section-heading"><div class="eyebrow">01 / OPERATOR PROFILE</div><h2>Build your learning environment.</h2><p>These five answers shape the examples, depth and missions offered to you. You can revise them at any time.</p></div>
+<form id="profile-form" class="panel form-grid">
+<label>Professional interests<textarea name="interests" maxlength="1200" placeholder="Technology, finance, philosophy, music, leadership…"></textarea></label>
+<label>Five-year ambition<textarea name="ambition" maxlength="1200" placeholder="What do you want to become capable of accomplishing?"></textarea></label>
+<label>Existing strengths<textarea name="strengths" maxlength="1200" placeholder="Skills, projects, problems you have solved…"></textarea></label>
+<label>Preferred learning style<select name="learning_style"><option value="combined">Combination: explanation, examples and practice</option><option value="practical">Practical demonstrations</option><option value="stepwise">Step-by-step explanations</option><option value="deep">Deep intellectual discussions</option><option value="challenge">Challenges and experiments</option></select></label>
+<label>Three abilities to master<textarea name="mastery_goals" maxlength="1200" placeholder="The three abilities that would most improve your professional life…"></textarea></label>
+<div class="form-foot"><span class="hint">Private to your authenticated account. Saving requires sign-in and the database migration.</span><button class="button primary" type="submit">Save operator profile</button></div>
+<p id="profile-status" class="form-status" role="status"></p>
+</form>
+</section>
+<section id="dimensions" class="section">
+<div class="section-heading"><div class="eyebrow">02 / THE NINE DIMENSIONS</div><h2>Develop the whole instrument.</h2><p>Progress is evidence-based. Scores are not diagnoses or measures of human worth; use them as optional self-assessment prompts.</p></div>
+<div class="dimension-grid">
+<article class="dimension"><b>01</b><h3>Perception</h3><p>Notice relevant information, patterns and omissions.</p></article>
+<article class="dimension"><b>02</b><h3>Memory</h3><p>Retain, retrieve and connect useful knowledge.</p></article>
+<article class="dimension"><b>03</b><h3>Imagination</h3><p>Generate original possibilities and alternatives.</p></article>
+<article class="dimension"><b>04</b><h3>Logic</h3><p>Test evidence, assumptions and reasoning.</p></article>
+<article class="dimension"><b>05</b><h3>Strategy</h3><p>Anticipate consequences and allocate resources.</p></article>
+<article class="dimension"><b>06</b><h3>Communication</h3><p>Transfer ideas clearly across people and contexts.</p></article>
+<article class="dimension"><b>07</b><h3>Creation</h3><p>Transform concepts into useful artifacts.</p></article>
+<article class="dimension"><b>08</b><h3>Execution</h3><p>Deliver measurable outcomes with discipline.</p></article>
+<article class="dimension"><b>09</b><h3>Reflection</h3><p>Learn from results and improve the next attempt.</p></article>
+</div>
+</section>
+<section class="section split">
+<div><div class="eyebrow">03 / INTELLECTUAL MIRROR</div><h2>Six lenses. One better decision.</h2><p>Every significant idea can be examined from different disciplines. The goal is not to imitate a role, but to surface blind spots before acting.</p></div>
+<div class="lens-grid"><article><b>PHILOSOPHER</b><p>What is the purpose? Which assumptions need examination?</p></article><article><b>ENGINEER</b><p>What are the components, dependencies and failure modes?</p></article><article><b>ECONOMIST</b><p>What are the costs, incentives and opportunity costs?</p></article><article><b>ARTIST</b><p>What meaning, emotion or original expression is possible?</p></article><article><b>STRATEGIST</b><p>What happens next, and how might others respond?</p></article><article><b>SCIENTIST</b><p>What evidence would confirm or disprove the idea?</p></article></div>
+</section>
+<section id="missions" class="section">
+<div class="section-heading"><div class="eyebrow">04 / ADAPTIVE MISSION ENGINE</div><h2>Learning through real work.</h2><p>Missions turn current RED PLANET assignments into practical challenges. Each mission has an objective, strategic question, deliverable, evidence and reusable discovery.</p></div>
+<div class="mission panel"><div><span class="tag">MISSION 001 · THE ARCHITECT'S EYE</span><h3>Find the real bottleneck.</h3><p>Distinguish the visible problem from the underlying system that causes it.</p><div class="mission-meta"><span>DIMENSIONS · Perception / Logic / Strategy / Execution</span><span>DELIVERABLE · Prioritized blocker register</span></div></div><div class="mission-action"><label for="mission-status">Your status</label><select id="mission-status"><option value="not_started">Not started</option><option value="in_progress">In progress</option><option value="blocked">Blocked</option><option value="completed">Completed</option></select><button id="save-mission" class="button primary">Save mission status</button><p id="mission-message" class="form-status" role="status"></p></div></div>
+<div class="panel challenge"><div><div class="eyebrow">STRATEGIC QUESTION</div><h3>What is RED PLANET's most important current constraint?</h3><p>Technology, cash, coordination, incomplete execution—or a combination? Identify evidence before selecting a cause.</p></div><form id="reflection-form"><label>Record your reasoning<textarea name="body" maxlength="4000" required placeholder="What is happening? What evidence supports it? What else could explain it?"></textarea></label><button class="button primary" type="submit">Save reflection</button><p id="reflection-status" class="form-status" role="status"></p></form></div>
+</section>
+<section id="library" class="section">
+<div class="section-heading"><div class="eyebrow">05 / THE ANCIENT LIBRARY</div><h2>Keep what is useful. Connect what is new.</h2><p>Store operator-approved discoveries, capabilities, strategies, unresolved questions and completed work. Sensitive personal information and credentials do not belong here.</p></div>
+<form id="knowledge-form" class="panel knowledge-form"><label>Knowledge title<input name="title" maxlength="140" required placeholder="A discovery worth retaining"></label><label>Category<select name="category"><option value="discovery">Discovery</option><option value="strength">Professional strength</option><option value="strategy">Successful strategy</option><option value="technical">Technical knowledge</option><option value="creative">Creative idea</option><option value="question">Unresolved question</option><option value="project">Completed project</option></select></label><label>Knowledge note<textarea name="body" maxlength="5000" required placeholder="What did you learn? What evidence supports it? Where could it be reused?"></textarea></label><button class="button primary" type="submit">Add to private library</button><p id="knowledge-status" class="form-status" role="status"></p></form>
+<div id="knowledge-list" class="knowledge-list"><div class="empty">Sign in and apply the Ancient Intelligence database migration to load your private library.</div></div>
+</section>
+<section class="section assistant">
+<div class="section-heading"><div class="eyebrow">06 / ADAPTIVE INTELLIGENCE</div><h2>Think with a demanding, useful partner.</h2><p>The assistant can explain, challenge assumptions, compare perspectives and help produce practical work. It must distinguish historical knowledge, scientific evidence, interpretation and speculation.</p></div>
+<form id="assistant-form" class="panel"><label for="assistant-prompt">What are you working through?</label><textarea id="assistant-prompt" maxlength="4000" required placeholder="Present an idea, problem or decision. Include the outcome you need."></textarea><button class="button primary" type="submit">Explore with Ancient Intelligence</button><p id="assistant-status" class="form-status" role="status"></p><div id="assistant-answer" class="assistant-answer" aria-live="polite"></div></form>
+</section>
+<section class="section note"><div class="eyebrow">GOVERNANCE & BOUNDARIES</div><p>Personal learning records are private by default. Sharing a discovery with another department requires an explicit action and approved destination. AI suggestions do not authorize hiring, payments, public publishing, external outreach, access changes or production deployments. Human approval remains required for consequential actions.</p></section>
+</main>
+<footer>RED PLANET // ANCIENT INTELLIGENCE · Knowledge into capability.</footer>
+<script src="supabase-config.js"></script><script type="module" src="ancient-intelligence.js"></script>
+</body></html>
