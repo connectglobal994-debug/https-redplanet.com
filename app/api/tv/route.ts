@@ -5,7 +5,14 @@ import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_ORIGINS = new Set(['https://redplanet.com', 'https://www.redplanet.com']);
+const ALLOWED_ORIGINS = new Set([
+  'https://redplanet.com',
+  'https://www.redplanet.com',
+  'https://xxxredplanet.com',
+  'https://www.xxxredplanet.com',
+  'https://redplanet.tv',
+  'https://www.redplanet.tv',
+]);
 const SUPABASE_URL = process.env.SUPABASE_URL?.endsWith('/') ? process.env.SUPABASE_URL.slice(0, -1) : process.env.SUPABASE_URL;
 const PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 const VIDEO_BUCKET = 'rp-tv-media';
