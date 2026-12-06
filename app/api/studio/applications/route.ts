@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuthenticatedUserId, supabaseUser } from '@/lib/supabaseUser';
+import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,10 +36,10 @@ function slugPart(value: string) {
 export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Sign in to view your studio applications.' }, { status: 401 });
+  if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Studio application service is not configured.' }, { status: 503 });
 
   try {
-    const applications = await supabaseUser<StudioApplication[]>(
-      request,
+    const applications = await supabaseAdmin<StudioApplication[]>(
       'studios?select=id,name,slug,description,website_url,status,created_at,updated_at'
         + '&owner_user_id=eq.' + encodeURIComponent(userId)
         + '&order=created_at.desc&limit=20',
@@ -53,6 +54,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return NextResponse.json({ error: 'Sign in before applying to operate a studio.' }, { status: 401 });
+  if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Studio application service is not configured.' }, { status: 503 });
 
   let body: { name?: unknown; description?: unknown; websiteUrl?: unknown };
   try {
@@ -70,7 +72,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const slug = slugPart(name) + '-' + userId.slice(0, 8) + '-' + Date.now().toString(36);
-    const rows = await supabaseUser<StudioApplication[]>(request, 'studios', {
+    const rows = await supabaseAdmin<StudioApplication[]>('studios', {
       method: 'POST',
       headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
