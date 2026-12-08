@@ -290,6 +290,7 @@ export default function MusicStudioPage() {
             <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Your dedicated music identity, release projects, private masters and video submissions. Listener libraries and artist projects are kept separate from the general website workspace.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Link href="/music/videos" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Videos</Link>
             <Link href="/music/ai-studio" className="rounded-xl border border-neonCyan/40 px-4 py-2.5 text-sm">AI Music Studio</Link>
             <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Back to Music</Link>
           </div>
