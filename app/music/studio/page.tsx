@@ -252,6 +252,17 @@ export default function MusicStudioPage() {
           <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Back to Music</Link>
         </header>
 
+        <section className={panel}>
+          <p className="text-xs uppercase tracking-widest text-neonCyan">Music submission pricing</p>
+          <h2 className="mt-2 text-xl font-bold">Submission services are separate from AI subscriptions</h2>
+          <p className="mt-2 text-sm text-neutral-400">{pricingStatus === 'awaiting_price_approval'
+            ? 'Submission products are registered, but management has not approved final prices and terms. Checkout is disabled; no amount will be charged.'
+            : pricingProducts.length
+              ? 'Approved public submission products are listed below. Payment still requires the verified checkout and refund workflow.'
+              : 'Pricing catalogue is not currently available.'}</p>
+          {pricingProducts.length > 0 && <div className="mt-4 grid gap-3 md:grid-cols-2">{pricingProducts.map((product) => <div key={product.product_key} className="rounded-xl border border-white/10 p-4"><p className="font-semibold">{product.name}</p><p className="mt-1 text-xs text-neutral-400">{product.description}</p><p className="mt-3 text-sm">{product.price_minor && product.currency ? product.currency + ' ' + (product.price_minor / 100).toFixed(2) : 'Price pending approval'}</p></div>)}</div>}
+        </section>
+
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
         {message && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-200">{message}</p>}
         {loading && <section className={panel + ' text-sm text-neutral-400'}>Loading your Music workspace…</section>}
@@ -318,6 +329,7 @@ export default function MusicStudioPage() {
                     {project.status === 'draft' || project.status === 'needs_changes' ? <button disabled={busy || !project.rights_confirmed || project.tracks.length === 0} onClick={() => void submitProject(project)} className="rounded-xl bg-marsRed px-4 py-2.5 text-xs font-bold disabled:opacity-40">Submit for review</button> : <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] uppercase text-neutral-400">Locked for review</span>}
                   </div>
                   {project.reviewer_notes && <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Reviewer notes: {project.reviewer_notes}</p>}
+                  <div className="rounded-xl border border-white/5 bg-black/10 p-3 text-[10px] text-neutral-500">Label: {project.label_name || 'Not set'} · UPC/EAN: {project.upc || 'Not set'} · Copyright: {project.copyright_line || 'Not set'}</div>
                   <div className="space-y-2">
                     {project.tracks.map((track) => <div key={track.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm"><span>{String(track.track_number).padStart(2,'0')} · {track.title}</span><span className="text-xs text-neutral-500">{track.duration_seconds ? Math.floor(track.duration_seconds/60)+':'+String(track.duration_seconds%60).padStart(2,'0') : 'Duration pending'}</span></div>)}
                   </div>
@@ -329,7 +341,19 @@ export default function MusicStudioPage() {
                       <button disabled={busy} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold disabled:opacity-50">Upload track #{project.tracks.length+1}</button>
                     </form>
                   )}
-                  <p className="text-[11px] text-neutral-500">Submitting moves the project into the private editorial queue. Approval is not the same as public streaming or external Spotify/Apple delivery.</p>
+                  {(project.status === 'approved' || project.status === 'published') && (
+                    <div className="space-y-3 rounded-xl border border-white/10 bg-black/20 p-4">
+                      <p className="text-xs font-semibold text-neonCyan">External DSP distribution preflight</p>
+                      <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={busy} onClick={() => void prepareDistribution(project,'spotify')} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase disabled:opacity-50">Spotify</button>
+                        <button type="button" disabled={busy} onClick={() => void prepareDistribution(project,'apple_music')} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase disabled:opacity-50">Apple Music</button>
+                        <button type="button" disabled={busy} onClick={() => void prepareDistribution(project,'youtube_music')} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase disabled:opacity-50">YouTube Music</button>
+                      </div>
+                      {(['spotify','apple_music','youtube_music'] as const).map((destination) => preflight[project.id + ':' + destination] && <p key={destination} className="text-[11px] text-neutral-400">{destination.replaceAll('_',' ')}: {preflight[project.id + ':' + destination]}</p>)}
+                      <p className="text-[10px] text-neutral-500">Preflight does not send files externally. A distributor contract, DDEX delivery and credentials are still required.</p>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-neutral-500">Submitting moves the project into the private editorial queue. Public streaming starts only after staff publish the approved release.</p>
                 </article>
               ))}
             </section>
