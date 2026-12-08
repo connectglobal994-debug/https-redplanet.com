@@ -235,6 +235,12 @@ export default function RedPlanetMusicHubPage() {
             Music Studio
           </Link>
           <Link
+            href="/music/videos"
+            className="px-3 py-1.5 rounded-xl border border-white/15 text-white text-xs uppercase font-bold tracking-wide hover:border-neonCyan transition-all"
+          >
+            Music Videos
+          </Link>
+          <Link
             href="/music/submit"
             className="px-3 py-1.5 rounded-xl bg-marsRed text-white text-xs uppercase font-bold tracking-wide hover:bg-marsRed/80 transition-all shadow-mars"
           >
