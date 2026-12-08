@@ -11,7 +11,26 @@ const tokenOf = (request: NextRequest) =>
   request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
   ?? request.cookies.get('rp_access_token')?.value
   ?? null;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+const ALLOWED: Record<string, string[]> = {
+  'text/plain': ['txt'],
+  'text/markdown': ['md','markdown'],
+  'text/csv': ['csv'],
+  'application/json': ['json'],
+  'application/pdf': ['pdf'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+  'text/html': ['html','htm'],
+  'application/xml': ['xml'],
+  'text/xml': ['xml'],
+  'application/rtf': ['rtf'],
+  'text/rtf': ['rtf'],
+  'image/jpeg': ['jpg','jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'image/gif': ['gif'],
+};
 
 function encodedPath(path: string) {
   return path.split('/').map(encodeURIComponent).join('/');
@@ -32,8 +51,13 @@ export async function POST(request: NextRequest) {
   const contentType = typeof body.contentType === 'string' ? body.contentType : '';
   const size = typeof body.size === 'number' ? body.size : Number.NaN;
 
-  if (!UUID.test(conversationId) || !fileName || !Number.isFinite(size) || size <= 0 || size > 10 * 1024 * 1024) {
-    return NextResponse.json({ error: 'Invalid attachment metadata.' }, { status: 400 });
+  const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
+  if (!UUID.test(conversationId) || !fileName || !ALLOWED[contentType]?.includes(extension)) {
+    return NextResponse.json({ error: 'Unsupported attachment format.' }, { status: 400 });
+  }
+  const maxBytes = contentType.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (!Number.isFinite(size) || size <= 0 || size > maxBytes) {
+    return NextResponse.json({ error: contentType.startsWith('image/') ? 'Images must be 5 MB or smaller.' : 'Documents must be 10 MB or smaller.' }, { status: 413 });
   }
   if (!objectPath.startsWith(userId + '/' + conversationId + '/')) {
     return NextResponse.json({ error: 'Attachment path is outside your private conversation folder.' }, { status: 403 });
