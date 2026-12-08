@@ -8,6 +8,7 @@ type MusicAccount = { id: string; account_status: string; artist_name: string; h
 type ProjectRow = {
   id: string; title: string; project_type: string; status: string; description: string | null;
   genre: string | null; release_date: string | null; rights_confirmed: boolean;
+  label_name?: string | null; upc?: string | null; copyright_line?: string | null;
   ai_assistance_disclosed: boolean; submitted_at: string | null; reviewer_notes: string | null; created_at: string;
 };
 
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
     const account = await getAccount(result.session);
     if (!account) return NextResponse.json({ account: null, projects: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
     const projects = await musicUserRest<ProjectRow[]>(result.session,
-      'rp_music_projects?select=id,title,project_type,status,description,genre,release_date,rights_confirmed,ai_assistance_disclosed,submitted_at,reviewer_notes,created_at&music_account_id=eq.'
+      'rp_music_projects?select=id,title,project_type,status,description,genre,release_date,rights_confirmed,label_name,upc,copyright_line,ai_assistance_disclosed,submitted_at,reviewer_notes,created_at&music_account_id=eq.'
       + encodeURIComponent(account.id) + '&order=created_at.desc&limit=100');
     const projectIds = projects.map((p) => p.id);
     let tracks: Array<Record<string, unknown>> = [];
@@ -42,7 +43,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
-  let body: { title?: unknown; projectType?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown; labelName?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown };
+  let body: { title?: unknown; projectType?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown; labelName?: unknown; upc?: unknown; copyrightLine?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown };
   try { body = await request.json() as typeof body; } catch { return musicError('A valid JSON request is required.', 400); }
   const title = typeof body.title === 'string' ? body.title.trim() : '';
   const projectType = ['single','ep','album'].includes(String(body.projectType)) ? String(body.projectType) : '';
@@ -58,7 +59,9 @@ export async function POST(request: NextRequest) {
       method: 'POST', headers: { Prefer: 'return=representation' },
       body: JSON.stringify({
         music_account_id: account.id, title, project_type: projectType, description, genre, release_date: releaseDate,
-        label_name: typeof body.labelName === 'string' ? body.labelName.trim().slice(0,160) || null : null,
+        label_name: labelName || null,
+        upc: upc || null,
+        copyright_line: copyrightLine || null,
         rights_confirmed: body.rightsConfirmed === true,
         ai_assistance_disclosed: body.aiAssistanceDisclosed === true,
         samples_disclosure: typeof body.samplesDisclosure === 'string' ? body.samplesDisclosure.trim().slice(0,2000) || null : null,
@@ -74,7 +77,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
-  let body: { projectId?: unknown; action?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown; title?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown };
+  let body: { projectId?: unknown; action?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown; title?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown; labelName?: unknown; upc?: unknown; copyrightLine?: unknown };
   try { body = await request.json() as typeof body; } catch { return musicError('A valid JSON request is required.', 400); }
   const projectId = typeof body.projectId === 'string' ? body.projectId : '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return musicError('A valid project ID is required.', 400);
@@ -110,6 +113,13 @@ export async function PATCH(request: NextRequest) {
     if (typeof body.description === 'string') patch.description = body.description.trim().slice(0,4000) || null;
     if (typeof body.genre === 'string') patch.genre = body.genre.trim().slice(0,100) || null;
     if (typeof body.releaseDate === 'string') patch.release_date = body.releaseDate || null;
+    if (typeof body.labelName === 'string') patch.label_name = body.labelName.trim().slice(0,160) || null;
+    if (typeof body.upc === 'string') {
+      const upc = body.upc.trim();
+      if (upc && !/^\\d{12,13}$/.test(upc)) return musicError('UPC/EAN must contain 12 or 13 digits.', 400);
+      patch.upc = upc || null;
+    }
+    if (typeof body.copyrightLine === 'string') patch.copyright_line = body.copyrightLine.trim().slice(0,240) || null;
     if (typeof body.rightsConfirmed === 'boolean') patch.rights_confirmed = body.rightsConfirmed;
     if (typeof body.aiAssistanceDisclosed === 'boolean') patch.ai_assistance_disclosed = body.aiAssistanceDisclosed;
     if (typeof body.samplesDisclosure === 'string') patch.samples_disclosure = body.samplesDisclosure.trim().slice(0,2000) || null;
