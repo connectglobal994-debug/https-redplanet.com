@@ -9,7 +9,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 
-type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: Array<{ title: string; course_code: string }> };
+type ChatSource = { title: string; course_code?: string; url?: string };
+type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: ChatSource[] };
 type AttachedFile = { id: string; name: string; mimeType: string };
 
 type Automation = {
@@ -149,7 +150,7 @@ export default function RedPlanetAIPage() {
             if (latest.mode === 'model' && availableProviders.some((provider) => provider.configured)) setAiMode('model');
             const historyResponse = await fetch('/api/ai/conversations/' + latest.id + '/messages', { cache: 'no-store' });
             if (historyResponse.ok) {
-              const history = await historyResponse.json() as { messages?: Array<{ id: string; role: 'user' | 'assistant'; content: string; provider?: string; metadata?: { sources?: Array<{ title: string; course_code: string }> } }> };
+              const history = await historyResponse.json() as { messages?: Array<{ id: string; role: 'user' | 'assistant'; content: string; provider?: string; metadata?: { sources?: ChatSource[] } }> };
               const saved = Array.isArray(history.messages) ? history.messages.map((item) => ({
                 id: item.id,
                 role: item.role,
@@ -547,11 +548,17 @@ export default function RedPlanetAIPage() {
                   {m.content}
                   {m.sources && m.sources.length > 0 && (
                     <div className="mt-4 border-t border-white/10 pt-3">
-                      <p className="mb-2 text-[10px] uppercase tracking-wider text-neonCyan">Retrieved training references</p>
+                      <p className="mb-2 text-[10px] uppercase tracking-wider text-neonCyan">Sources</p>
                       <ul className="space-y-1">
                         {m.sources.map((source) => (
-                          <li key={source.course_code} className="text-[11px] text-neutral-400">
-                            {source.course_code} · {source.title}
+                          <li key={source.url || source.course_code || source.title} className="text-[11px] text-neutral-400">
+                            {source.url ? (
+                              <a href={source.url} target="_blank" rel="noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white">
+                                {source.title} ↗
+                              </a>
+                            ) : (
+                              <span>{source.course_code || 'Red Planet reference'} · {source.title}</span>
+                            )}
                           </li>
                         ))}
                       </ul>
