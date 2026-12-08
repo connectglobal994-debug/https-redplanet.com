@@ -92,7 +92,7 @@ using (
 -- Public metadata only. Never expose the original private object path, reviewer notes,
 -- reviewer identity, private account owner IDs or any draft submission fields.
 grant select (
-  id,title,description,duration_seconds,visibility,mime_type,music_account_id,project_id,
+  id,title,description,duration_seconds,status,visibility,mime_type,music_account_id,project_id,
   delivery_object_path,published_at,youtube_video_id,youtube_upload_status
 ) on public.rp_music_project_videos to anon,authenticated;
 
