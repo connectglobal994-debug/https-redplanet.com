@@ -6,7 +6,7 @@ import { FormEvent, useCallback, useEffect, useState } from 'react';
 type Asset={
   id:string;title:string;asset_type:string;file_name:string;mime_type:string;file_size_bytes:number;
   description:string|null;usage_scope:string;rights_confirmed:boolean;training_consent:boolean;
-  status:string;provider_sync_status:string;created_at:string;
+  status:string;provider_sync_status:string;created_at:string;preview_url?:string|null;
 };
 type SharedAsset={
   id:string;title:string;asset_type:string;file_name:string;mime_type:string;description:string|null;
@@ -105,7 +105,10 @@ export default function MusicAiStudioPage(){
           <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Reference & training library</h1>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">Store beats, stems, reference audio, lyrics and style guides for your Music workspace. Private references remain yours. Team training candidates require rights confirmation, explicit consent and staff review.</p>
         </div>
-        <Link href="/music/studio" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Studio</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/music-ai-training" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Training review desk</Link>
+          <Link href="/music/studio" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Studio</Link>
+        </div>
       </header>
 
       <section className={panel}>
@@ -136,6 +139,8 @@ export default function MusicAiStudioPage(){
         {loading?<p className="mt-4 text-sm text-neutral-400">Loading references…</p>:assets.length===0?<p className="mt-4 text-sm text-neutral-400">No reference files saved yet.</p>:<div className="mt-4 space-y-3">{assets.map((asset)=><article key={asset.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{asset.title}</h3><p className="mt-1 text-xs text-neutral-400">{asset.asset_type.replaceAll('_',' ')} · {asset.file_name} · {(asset.file_size_bytes/1024/1024).toFixed(1)} MB</p><p className="mt-1 text-[10px] uppercase tracking-wide text-neonCyan">{asset.status.replaceAll('_',' ')} · provider {asset.provider_sync_status.replaceAll('_',' ')}</p></div>{['private_reference','needs_changes','rejected','archived'].includes(asset.status)&&<button onClick={()=>void removeAsset(asset)} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase">Delete</button>}</div>
           {asset.description&&<p className="mt-2 text-xs text-neutral-400">{asset.description}</p>}
+          {asset.preview_url&&asset.mime_type.startsWith('audio/')&&<audio controls preload="none" src={asset.preview_url} className="mt-3 w-full" aria-label={'Preview '+asset.title} />}
+          {asset.preview_url&&asset.mime_type==='application/pdf'&&<a href={asset.preview_url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-xs text-neonCyan underline">Open private PDF</a>}
           {asset.usage_scope==='team_training_candidate'&&<p className="mt-2 text-xs text-neutral-500">Rights confirmed: {asset.rights_confirmed?'yes':'no'} · Training consent: {asset.training_consent?'yes':'no'}</p>}
         </article>)}</div>}
       </section>
