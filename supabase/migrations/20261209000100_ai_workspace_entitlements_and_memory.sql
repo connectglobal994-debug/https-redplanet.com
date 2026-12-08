@@ -107,6 +107,7 @@ create table if not exists public.rp_ai_library_items (
   title text,
   tags text[] not null default '{}',
   rights_confirmed boolean not null default false check (rights_confirmed = true),
+  rights_basis text not null check (char_length(rights_basis) between 10 and 500),
   processing_status text not null default 'stored'
     check (processing_status in ('stored','queued','processing','ready','failed','unsupported')),
   extracted_text text,
