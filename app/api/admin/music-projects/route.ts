@@ -7,6 +7,23 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+async function signPrivateAudio(session: { url: string; key: string; token: string }, objectPath: string): Promise<string | null> {
+  if (!objectPath || objectPath.length > 1024 || objectPath.startsWith('/')) return null;
+  const safePath = objectPath.split('/').map(encodeURIComponent).join('/');
+  const response = await fetch(session.url + '/storage/v1/object/sign/rp-music-private/' + safePath, {
+    method: 'POST',
+    headers: { apikey: session.key, Authorization: 'Bearer ' + session.token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ expiresIn: 300 }),
+    cache: 'no-store',
+    signal: AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return null;
+  const data = await response.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
+  const signed = typeof data.signedURL === 'string' ? data.signedURL : typeof data.signedUrl === 'string' ? data.signedUrl : null;
+  if (!signed) return null;
+  try { return new URL(signed, session.url).toString(); } catch { return null; }
+}
+
 export async function GET(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
@@ -17,7 +34,17 @@ export async function GET(request: NextRequest) {
   try {
     const projects = await musicUserRest<Array<Record<string, unknown>>>(result.session,
       'rp_music_projects?select=id,music_account_id,title,project_type,status,description,genre,release_date,rights_confirmed,ai_assistance_disclosed,samples_disclosure,submitted_at,reviewer_notes,created_at,rp_music_accounts(artist_name,handle,user_id),rp_music_project_tracks(id,title,track_number,duration_seconds,explicit_content,isrc,audio_object_path)&status=in.(submitted,in_review,needs_changes)&order=submitted_at.asc.nullsfirst&limit=100');
-    return NextResponse.json({ projects }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const hydrated = await Promise.all(projects.map(async (project) => {
+      const rawTracks = Array.isArray(project.rp_music_project_tracks) ? project.rp_music_project_tracks as Array<Record<string, unknown>> : [];
+      const tracks = await Promise.all(rawTracks.map(async (track) => ({
+        ...track,
+        preview_url: typeof track.audio_object_path === 'string'
+          ? await signPrivateAudio(result.session, track.audio_object_path)
+          : null,
+      })));
+      return { ...project, rp_music_project_tracks: tracks };
+    }));
+    return NextResponse.json({ projects: hydrated }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return musicError('Music project review queue could not be loaded.', 503);
   }
