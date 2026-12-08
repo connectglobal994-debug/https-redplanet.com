@@ -146,6 +146,7 @@ export default function MusicStudioPage() {
     setBusy(true); setError(''); setMessage('');
     const formData = new FormData(formElement);
     const title = String(formData.get('trackTitle') || '').trim();
+    const isrc = String(formData.get('isrc') || '').trim();
     const file = formData.get('audioFile');
     if (!(file instanceof File) || !file.size) {
       setBusy(false); setError('Choose an audio master first.'); return;
@@ -166,7 +167,7 @@ export default function MusicStudioPage() {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projectId: project.id, title, trackNumber: project.tracks.length + 1,
-          audioObjectPath: intent.objectPath, mimeType: file.type,
+          audioObjectPath: intent.objectPath, mimeType: file.type, isrc: isrc || null,
         }),
       });
       await readJson(save);
@@ -175,6 +176,22 @@ export default function MusicStudioPage() {
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Track upload failed.');
+    } finally { setBusy(false); }
+  }
+
+  async function prepareDistribution(project: Project, destination: 'spotify'|'apple_music'|'youtube_music') {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/music/distribution', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id, destination }),
+      });
+      const data = await readJson(response);
+      const missing = Array.isArray(data.preflight?.missing) ? data.preflight.missing.join(', ') : '';
+      setPreflight((current) => ({ ...current, [project.id + ':' + destination]: missing || 'Metadata preflight passed; distributor access is still pending.' }));
+      setMessage(data.message || 'Distribution preflight recorded.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Distribution preflight failed.');
     } finally { setBusy(false); }
   }
 
@@ -281,6 +298,9 @@ export default function MusicStudioPage() {
                 <label className={label}>Release type<select value={projectForm.projectType} onChange={(e) => setProjectForm({ ...projectForm, projectType: e.target.value })} className={input}><option value="single">Single</option><option value="ep">EP</option><option value="album">Album</option></select></label>
                 <label className={label}>Genre<input maxLength={100} value={projectForm.genre} onChange={(e) => setProjectForm({ ...projectForm, genre: e.target.value })} className={input} placeholder="Afrobeats, hip-hop, R&B…" /></label>
                 <label className={label}>Planned release date<input type="date" value={projectForm.releaseDate} onChange={(e) => setProjectForm({ ...projectForm, releaseDate: e.target.value })} className={input} /></label>
+                <label className={label}>Label / self-releasing name<input maxLength={160} value={projectForm.labelName} onChange={(e) => setProjectForm({ ...projectForm, labelName: e.target.value })} className={input} /></label>
+                <label className={label}>UPC / EAN<input inputMode="numeric" maxLength={13} value={projectForm.upc} onChange={(e) => setProjectForm({ ...projectForm, upc: e.target.value.replace(/[^0-9]/g,'').slice(0,13) })} className={input} placeholder="Optional until DSP delivery" /></label>
+                <label className={label}>Copyright line<input maxLength={240} value={projectForm.copyrightLine} onChange={(e) => setProjectForm({ ...projectForm, copyrightLine: e.target.value })} className={input} placeholder="℗ 2026 Artist / Label" /></label>
                 <label className={label + ' md:col-span-2'}>Release description<textarea rows={3} maxLength={4000} value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} className={input} /></label>
                 <label className="flex items-start gap-3 text-xs text-neutral-300 md:col-span-2"><input type="checkbox" checked={projectForm.rightsConfirmed} onChange={(e) => setProjectForm({ ...projectForm, rightsConfirmed: e.target.checked })} className="mt-0.5" /> I own or control the rights to every recording, composition, sample, artwork and contributor element in this release.</label>
                 <label className="flex items-start gap-3 text-xs text-neutral-300 md:col-span-2"><input type="checkbox" checked={projectForm.aiAssistanceDisclosed} onChange={(e) => setProjectForm({ ...projectForm, aiAssistanceDisclosed: e.target.checked })} className="mt-0.5" /> AI tools were used to create or materially edit this release.</label>
@@ -304,6 +324,7 @@ export default function MusicStudioPage() {
                   {(project.status === 'draft' || project.status === 'needs_changes') && (
                     <form onSubmit={(event) => void addTrack(event, project)} className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
                       <label className={label}>Track title<input required name="trackTitle" maxLength={180} className={input} placeholder="Track title" /></label>
+                      <label className={label}>ISRC (optional)<input name="isrc" maxLength={12} className={input} placeholder="CCXXXYYNNNNN" /></label>
                       <label className={label}>Audio master · MP3, WAV, FLAC, M4A etc. · max 50 MB<input required name="audioFile" type="file" accept=".mp3,.wav,.m4a,.mp4,.aac,.ogg,.flac,.webm,audio/*" className={input} /></label>
                       <button disabled={busy} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold disabled:opacity-50">Upload track #{project.tracks.length+1}</button>
                     </form>
