@@ -50,8 +50,12 @@ export async function POST(request: NextRequest) {
   const description = typeof body.description === 'string' ? body.description.trim().slice(0,4000) : null;
   const genre = typeof body.genre === 'string' ? body.genre.trim().slice(0,100) : null;
   const releaseDate = typeof body.releaseDate === 'string' && body.releaseDate ? body.releaseDate : null;
+  const labelName = typeof body.labelName === 'string' ? body.labelName.trim().slice(0,160) : '';
+  const upc = typeof body.upc === 'string' ? body.upc.trim() : '';
+  const copyrightLine = typeof body.copyrightLine === 'string' ? body.copyrightLine.trim().slice(0,240) : '';
   if (title.length < 2 || title.length > 180 || !projectType) return musicError('Enter a release title and select Single, EP or Album.', 400);
   if (releaseDate && (!/^\d{4}-\d{2}-\d{2}$/.test(releaseDate) || Number.isNaN(Date.parse(releaseDate)))) return musicError('Release date must be a valid date.', 400);
+  if (upc && !/^\d{12,13}$/.test(upc)) return musicError('UPC/EAN must contain 12 or 13 digits.', 400);
   try {
     const account = await getAccount(result.session);
     if (!account || account.account_status !== 'active') return musicError('Create an active Music ID before starting a release.', 409);
