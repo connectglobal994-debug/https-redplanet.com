@@ -31,6 +31,24 @@ Deno.serve(async (req) => {
     return reply({ error: "Enter a prompt (10–2000 characters) and duration from 5 to 300 seconds." }, 400);
   }
   const admin = createClient(url, serviceRole);
+  // AI Music is a separately billed product. General membership or AI Chat does not unlock it.
+  const { data: musicEntitlement, error: entitlementError } = await admin
+    .from("rp_product_subscriptions")
+    .select("id,current_period_end")
+    .eq("user_id", user.id)
+    .eq("product_key", "ai_music")
+    .eq("status", "active")
+    .not("verified_at", "is", null)
+    .order("current_period_end", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (entitlementError) return reply({ error: "AI Music subscription could not be verified." }, 503);
+  if (!musicEntitlement || (musicEntitlement.current_period_end && Date.parse(musicEntitlement.current_period_end) <= Date.now())) {
+    return reply({
+      error: "AI Music is a separate subscription. An active, verified AI Music plan is required to generate audio.",
+      code: "AI_MUSIC_SUBSCRIPTION_REQUIRED",
+    }, 402);
+  }
   const { data: job, error: insertError } = await admin.from("music_generation_jobs").insert({
     user_id: user.id, prompt, style, duration_seconds: duration, status: "queued",
   }).select("id,status").single();
