@@ -96,3 +96,7 @@ grant select (
   delivery_object_path,published_at,youtube_video_id,youtube_upload_status
 ) on public.rp_music_project_videos to anon,authenticated;
 
+-- Artist identity fields are public only when the existing Music ID RLS policy
+-- confirms public_profile=true and account_status='active'.
+grant select (id,artist_name,handle) on public.rp_music_accounts to anon,authenticated;
+
