@@ -108,7 +108,6 @@ export async function POST(request:NextRequest) {
       }),
       cache:'no-store',signal:AbortSignal.timeout(30000),
     });
-    const copyBody=await copied.json().catch(()=>({})) as {Key?:unknown;message?:unknown};
     if(!copied.ok) {
       console.error('Music video copy failed:',copied.status);
       return musicError('Could not copy the approved master to the public delivery bucket. Check Storage reviewer permissions.',502);
