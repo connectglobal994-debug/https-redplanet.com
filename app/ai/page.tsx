@@ -97,6 +97,9 @@ export default function RedPlanetAIPage() {
   const [attachments, setAttachments] = useState<AttachedFile[]>([]);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentMessage, setAttachmentMessage] = useState('');
+  const [libraryRightsConsent, setLibraryRightsConsent] = useState(false);
+  const [libraryRightsBasis, setLibraryRightsBasis] = useState('');
+  const [librarySavingId, setLibrarySavingId] = useState<string | null>(null);
   const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
   const [providers, setProviders] = useState<AIProvider[]>([]);
   const [selectedProvider, setSelectedProvider] = useState<'auto' | 'openai' | 'anthropic' | 'gemini'>('auto');
@@ -217,6 +220,37 @@ export default function RedPlanetAIPage() {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       sendMessage();
+    }
+  }
+
+  async function saveAttachmentToLibrary(item: AttachedFile) {
+    if (!authenticated || librarySavingId) return;
+    if (!libraryRightsConsent || libraryRightsBasis.trim().length < 10) {
+      setError('Confirm that you own this file or have permission to store and analyse it, and provide a short rights basis.');
+      return;
+    }
+    setLibrarySavingId(item.id);
+    setError(null);
+    setAttachmentMessage('');
+    try {
+      const response = await fetch('/api/ai/library', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          attachmentId: item.id,
+          title: item.name,
+          tags: ['ai-chat-upload'],
+          rightsConfirmed: true,
+          rightsBasis: libraryRightsBasis.trim(),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not save this file to your library.');
+      setAttachmentMessage('Saved privately to your AI Library: ' + item.name);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not save this file to your AI Library.');
+    } finally {
+      setLibrarySavingId(null);
     }
   }
 
@@ -605,8 +639,33 @@ export default function RedPlanetAIPage() {
                 }} />
               </label>
               {attachments.map((item) => (
-                <span key={item.id} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">{item.name}</span>
+                <span key={item.id} className="inline-flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">
+                  {item.name}
+                  <button
+                    type="button"
+                    disabled={!libraryRightsConsent || libraryRightsBasis.trim().length < 10 || librarySavingId !== null}
+                    onClick={() => void saveAttachmentToLibrary(item)}
+                    className="rounded border border-neonCyan/30 px-2 py-1 text-[9px] font-bold uppercase text-neonCyan disabled:cursor-not-allowed disabled:opacity-35"
+                  >
+                    {librarySavingId === item.id ? 'Saving…' : 'Save to library'}
+                  </button>
+                </span>
               ))}
+              {attachments.length > 0 && (
+                <div className="mt-2 w-full space-y-2 rounded-xl border border-white/10 p-3">
+                  <label className="flex items-start gap-2 text-[10px] leading-4 text-neutral-300">
+                    <input type="checkbox" checked={libraryRightsConsent} onChange={(event) => setLibraryRightsConsent(event.target.checked)} className="mt-0.5" />
+                    <span>I own these files or have permission to store them in my private Red Planet Library.</span>
+                  </label>
+                  <input
+                    value={libraryRightsBasis}
+                    onChange={(event) => setLibraryRightsBasis(event.target.value)}
+                    maxLength={500}
+                    placeholder="Rights basis, e.g. created by me or licensed with permission"
+                    className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-[10px] text-white"
+                  />
+                </div>
+              )}
               {attachmentMessage && <span role="status" className="text-[10px] text-neonCyan">{attachmentMessage}</span>}
             </div>
           </div>
