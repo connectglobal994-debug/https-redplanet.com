@@ -38,7 +38,7 @@ export async function POST(
     if (!workflow || !workflow.enabled || workflow.status !== 'enabled' || !workflow.requires_approval) {
       return NextResponse.json({ error: 'The workflow is not enabled or its approval gate has changed.' }, { status: 409 });
     }
-    const readiness = getWorkflowReadiness(workflow.integration_key);
+    const readiness = getWorkflowReadiness(workflow.integration_key, workflow.workflow_key);
     if (!readiness.ready) {
       return NextResponse.json({
         error: 'The provider connections for this workflow are no longer ready. No request was sent to n8n.',
