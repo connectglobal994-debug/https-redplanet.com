@@ -35,6 +35,22 @@ export default function MusicProjectsReviewPage() {
 
   useEffect(() => { void load(); }, [load]);
 
+  async function publish(projectId: string) {
+    setBusyId(projectId); setError(''); setStatus('');
+    try {
+      const response = await fetch('/api/admin/music-projects/publish', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Release publishing failed.');
+      setStatus(data.message || 'Release published to Red Planet Music.');
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Release publishing failed.');
+    } finally { setBusyId(''); }
+  }
+
   async function decide(projectId: string, decision: 'approved'|'needs_changes'|'rejected'|'in_review') {
     setBusyId(projectId); setError(''); setStatus('');
     try {
@@ -98,11 +114,17 @@ export default function MusicProjectsReviewPage() {
               <textarea rows={3} maxLength={3000} value={notes[project.id] ?? ''} onChange={(event) => setNotes((current) => ({ ...current, [project.id]: event.target.value }))} className="mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
             </label>
             <div className="flex flex-wrap gap-2">
-              <button disabled={busyId === project.id} onClick={() => void decide(project.id,'approved')} className="rounded-xl bg-marsRed px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Approve</button>
-              <button disabled={busyId === project.id} onClick={() => void decide(project.id,'needs_changes')} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Request changes</button>
-              <button disabled={busyId === project.id} onClick={() => void decide(project.id,'rejected')} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Reject</button>
+              {project.status === 'approved' ? (
+                <button disabled={busyId === project.id} onClick={() => void publish(project.id)} className="rounded-xl bg-marsRed px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Publish to Red Planet Music</button>
+              ) : (
+                <>
+                  <button disabled={busyId === project.id} onClick={() => void decide(project.id,'approved')} className="rounded-xl bg-marsRed px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Approve</button>
+                  <button disabled={busyId === project.id} onClick={() => void decide(project.id,'needs_changes')} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Request changes</button>
+                  <button disabled={busyId === project.id} onClick={() => void decide(project.id,'rejected')} className="rounded-xl border border-white/15 px-4 py-2.5 text-xs font-bold uppercase disabled:opacity-50">Reject</button>
+                </>
+              )}
             </div>
-            <p className="text-[11px] text-neutral-500">Approval does not yet push this release into the public catalogue or deliver it to Spotify/Apple. Those steps stay separate.</p>
+            <p className="text-[11px] text-neutral-500">Publishing copies reviewed audio masters into Red Planet’s streaming delivery bucket and activates the catalogue records. It does not deliver to Spotify, Apple or YouTube Music.</p>
           </article>
         ))}
       </div>
