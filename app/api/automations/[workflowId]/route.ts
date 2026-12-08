@@ -31,7 +31,7 @@ export async function PATCH(
     return NextResponse.json({ error: 'Choose enabled, paused or draft.' }, { status: 400 });
   }
   try {
-    const rows = await supabaseAdmin<Array<{ id: string; workflow_key: string; status: string; enabled: boolean }>>(
+    const rows = await supabaseAdmin<Array<{ id: string; workflow_key: string; integration_key: string; status: string; enabled: boolean }>>(
       'rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,integration_key,status,enabled&limit=1',
     );
     if (!rows[0]) return NextResponse.json({ error: 'Workflow not found.' }, { status: 404 });
