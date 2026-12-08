@@ -219,6 +219,23 @@ export default function RedPlanetAIPage() {
     }
   }
 
+  async function pinCurrentConversation() {
+    if (!authenticated || !conversationId || loading) return;
+    try {
+      const firstUserMessage = messages.find((item) => item.role === 'user')?.content || 'AI conversation';
+      const response = await fetch('/api/ai/pins', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ conversationId, label: firstUserMessage.slice(0, 120) }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not pin this conversation.');
+      setAttachmentMessage('Conversation pinned in your private AI workspace.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not pin this conversation.');
+    }
+  }
+
   async function startNewConversation() {
     try {
       const response = await fetch('/api/ai/conversations', {
@@ -404,7 +421,8 @@ export default function RedPlanetAIPage() {
             <i className="ti ti-sparkles" /> Try the assistant
           </a>
           <a href="#automations" className="btn btn-secondary text-xs uppercase font-bold">See automations</a>
-          <a href="#ai-pricing" className="btn btn-secondary text-xs uppercase font-bold">AI plans</a>
+          <a href="#ai-pricing" className="btn btn-secondary text-xs uppercase font-bold">AI Chat plans</a>
+          <a href="/ai/workspace" className="btn btn-secondary text-xs uppercase font-bold">My AI workspace</a>
         </div>
       </section>
 
@@ -447,8 +465,8 @@ export default function RedPlanetAIPage() {
       {/* AI membership preview — checkout deliberately disabled until providers and metering are configured. */}
       <section id="ai-pricing" className="space-y-6">
         <div className="text-center">
-          <p className="text-xs uppercase tracking-[0.2em] text-neonCyan">AI access plans</p>
-          <h3 className="mt-2 text-2xl font-black uppercase tracking-wider font-sans text-white">Start free. Upgrade when ready.</h3>
+          <p className="text-xs uppercase tracking-[0.2em] text-neonCyan">AI Chat subscription</p>
+          <h3 className="mt-2 text-2xl font-black uppercase tracking-wider font-sans text-white">Start free. Upgrade AI Chat separately.</h3>
           <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-neutral-400">The prices below are proposed launch prices from the RED PLANET commercial specification. They are not final approved prices, and checkout is not active.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
@@ -463,7 +481,7 @@ export default function RedPlanetAIPage() {
             </ul>
           </article>
           <article className="rounded-2xl border border-neonCyan/30 bg-neonCyan/[0.04] p-6">
-            <p className="text-xs uppercase tracking-wider text-neonCyan">Pro monthly · proposed</p>
+            <p className="text-xs uppercase tracking-wider text-neonCyan">AI Chat Pro monthly · proposed</p>
             <p className="mt-3 text-3xl font-black text-white">$9.99</p>
             <p className="mt-1 text-[11px] text-neutral-500">USD · monthly</p>
             <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
@@ -473,7 +491,7 @@ export default function RedPlanetAIPage() {
             </ul>
           </article>
           <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <p className="text-xs uppercase tracking-wider text-neutral-400">Pro annual · proposed</p>
+            <p className="text-xs uppercase tracking-wider text-neutral-400">AI Chat Pro annual · proposed</p>
             <p className="mt-3 text-3xl font-black text-white">$99.00</p>
             <p className="mt-1 text-[11px] text-neutral-500">USD · yearly · about $8.25/month</p>
             <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
@@ -484,15 +502,29 @@ export default function RedPlanetAIPage() {
           </article>
         </div>
         <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-[11px] leading-5 text-neutral-300">
-          Setup status: model-provider keys, usage metering and payment checkout are not configured. Reference mode is available without model charges. Current private attachments support TXT, Markdown, CSV and JSON; broader PDF, image, audio and video processing is planned, not enabled. No subscription or charge can be started from this preview.
+          Setup status: model-provider API keys and production usage control are still required. Reference mode is available without model charges. Private upload supports TXT, Markdown, CSV, JSON, PDF, DOCX, PPTX, XLSX and common image formats; live image/PDF analysis requires the OpenAI provider. Audio and video analysis are not included in this release. No subscription or charge can be started from this preview.
         </p>
+        <article className="rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs uppercase tracking-wider text-neutral-400">Separate product · AI Music</p>
+              <h4 className="mt-1 text-lg font-bold text-white">Music generation subscription</h4>
+              <p className="mt-2 max-w-3xl text-xs leading-5 text-neutral-400">AI Music has its own subscription, generation-credit ledger, exports and payment history. It is not bundled into AI Chat, and AI Chat membership does not unlock music generation.</p>
+              <p className="mt-2 text-[11px] text-amber-200">AI Music prices and creator-credit packs still need commercial approval. Checkout is not enabled.</p>
+            </div>
+            <a href="/music" className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold">Open Music Studio</a>
+          </div>
+        </article>
       </section>
 
       {/* Live Assistant Terminal */}
       <section id="assistant" className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h3 className="text-2xl font-black uppercase tracking-wider font-sans text-white">Ask the assistant</h3>
-          <button type="button" disabled={!authenticated || loading} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
+          <div className="flex gap-2">
+            <button type="button" disabled={!authenticated || !conversationId || loading} onClick={() => void pinCurrentConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">Pin chat</button>
+            <button type="button" disabled={!authenticated || loading} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
+          </div>
         </div>
         <div className="glass-panel-strong rounded-3xl border border-white/15 overflow-hidden flex flex-col shadow-2xl h-[600px]">
           
