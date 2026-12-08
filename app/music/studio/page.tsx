@@ -25,6 +25,9 @@ type Project = {
   submitted_at: string | null;
   reviewer_notes: string | null;
   created_at: string;
+  label_name?: string | null;
+  upc?: string | null;
+  copyright_line?: string | null;
   tracks: MusicTrack[];
 };
 
@@ -50,22 +53,30 @@ export default function MusicStudioPage() {
   const [biography, setBiography] = useState('');
   const [projectForm, setProjectForm] = useState({
     title: '', projectType: 'single', genre: '', description: '', releaseDate: '',
+    labelName: '', upc: '', copyrightLine: '',
     rightsConfirmed: false, aiAssistanceDisclosed: false, samplesDisclosure: '',
   });
   const [videoForm, setVideoForm] = useState({ projectId: '', title: '', description: '' });
+  const [pricingProducts, setPricingProducts] = useState<Array<{ product_key: string; name: string; description: string; currency: string; price_minor: number | null }>>([]);
+  const [pricingStatus, setPricingStatus] = useState('loading');
+  const [preflight, setPreflight] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [accountResponse, projectsResponse] = await Promise.all([
+      const [accountResponse, projectsResponse, pricingResponse] = await Promise.all([
         fetch('/api/music/account', { cache: 'no-store' }),
         fetch('/api/music/projects', { cache: 'no-store' }),
+        fetch('/api/music/pricing', { cache: 'no-store' }),
       ]);
       const accountData = await readJson(accountResponse);
       const projectData = await readJson(projectsResponse);
+      const pricingData = await readJson(pricingResponse);
       setAccount(accountData.account ?? null);
       setProjects(Array.isArray(projectData.projects) ? projectData.projects : []);
+      setPricingProducts(Array.isArray(pricingData.products) ? pricingData.products : []);
+      setPricingStatus(typeof pricingData.status === 'string' ? pricingData.status : 'unavailable');
       if (accountData.account) {
         setArtistName(accountData.account.artist_name || '');
         setHandle(accountData.account.handle || '');
@@ -121,7 +132,7 @@ export default function MusicStudioPage() {
       });
       const data = await readJson(response);
       setMessage('Release project created. Add all tracks before submitting it for review.');
-      setProjectForm({ title: '', projectType: 'single', genre: '', description: '', releaseDate: '', rightsConfirmed: false, aiAssistanceDisclosed: false, samplesDisclosure: '' });
+      setProjectForm({ title: '', projectType: 'single', genre: '', description: '', releaseDate: '', labelName: '', upc: '', copyrightLine: '', rightsConfirmed: false, aiAssistanceDisclosed: false, samplesDisclosure: '' });
       await refresh();
       if (data.project?.id) setVideoForm((current) => ({ ...current, projectId: data.project.id }));
     } catch (cause) {
