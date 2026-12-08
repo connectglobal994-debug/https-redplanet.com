@@ -11,7 +11,7 @@ const tokenOf = (request: NextRequest) =>
   request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
   ?? request.cookies.get('rp_access_token')?.value
   ?? null;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED: Record<string, string[]> = {
   'text/plain': ['txt'],
   'text/markdown': ['md','markdown'],
