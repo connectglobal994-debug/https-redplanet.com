@@ -8,7 +8,7 @@ type MusicAccount = { id: string; account_status: string; artist_name: string; h
 type ProjectRow = {
   id: string; title: string; project_type: string; status: string; description: string | null;
   genre: string | null; release_date: string | null; rights_confirmed: boolean;
-  label_name?: string | null; upc?: string | null; copyright_line?: string | null;
+  label_name?: string | null; upc?: string | null; copyright_line?: string | null; cover_object_path?: string | null;
   ai_assistance_disclosed: boolean; submitted_at: string | null; reviewer_notes: string | null; created_at: string;
 };
 
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
     const account = await getAccount(result.session);
     if (!account) return NextResponse.json({ account: null, projects: [] }, { headers: { 'Cache-Control': 'private, no-store' } });
     const projects = await musicUserRest<ProjectRow[]>(result.session,
-      'rp_music_projects?select=id,title,project_type,status,description,genre,release_date,rights_confirmed,label_name,upc,copyright_line,ai_assistance_disclosed,submitted_at,reviewer_notes,created_at&music_account_id=eq.'
+      'rp_music_projects?select=id,title,project_type,status,description,genre,release_date,rights_confirmed,label_name,upc,copyright_line,cover_object_path,ai_assistance_disclosed,submitted_at,reviewer_notes,created_at&music_account_id=eq.'
       + encodeURIComponent(account.id) + '&order=created_at.desc&limit=100');
     const projectIds = projects.map((p) => p.id);
     let tracks: Array<Record<string, unknown>> = [];
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
-  let body: { projectId?: unknown; action?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown; title?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown; labelName?: unknown; upc?: unknown; copyrightLine?: unknown };
+  let body: { projectId?: unknown; action?: unknown; rightsConfirmed?: unknown; aiAssistanceDisclosed?: unknown; samplesDisclosure?: unknown; title?: unknown; description?: unknown; genre?: unknown; releaseDate?: unknown; labelName?: unknown; upc?: unknown; copyrightLine?: unknown; coverObjectPath?: unknown };
   try { body = await request.json() as typeof body; } catch { return musicError('A valid JSON request is required.', 400); }
   const projectId = typeof body.projectId === 'string' ? body.projectId : '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(projectId)) return musicError('A valid project ID is required.', 400);
@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
       'rp_music_accounts?select=id&user_id=eq.' + encodeURIComponent(result.session.userId) + '&limit=1');
     if (!accounts[0]) return musicError('Music ID not found.', 404);
     const projects = await musicUserRest<ProjectRow[]>(result.session,
-      'rp_music_projects?select=id,title,project_type,status,rights_confirmed,ai_assistance_disclosed&music_account_id=eq.'
+      'rp_music_projects?select=id,title,project_type,status,rights_confirmed,ai_assistance_disclosed,cover_object_path&music_account_id=eq.'
       + encodeURIComponent(accounts[0].id) + '&id=eq.' + encodeURIComponent(projectId) + '&limit=1');
     const project = projects[0];
     if (!project) return musicError('Project not found or access denied.', 404);
@@ -124,6 +124,34 @@ export async function PATCH(request: NextRequest) {
       patch.upc = upc || null;
     }
     if (typeof body.copyrightLine === 'string') patch.copyright_line = body.copyrightLine.trim().slice(0,240) || null;
+    if (typeof body.coverObjectPath === 'string') {
+      const objectPath = body.coverObjectPath;
+      const safePath = new RegExp('^' + result.session.userId + '/' + projectId + '/cover-[0-9a-f-]{36}\\.(jpg|jpeg|png|webp)
+    if (typeof body.aiAssistanceDisclosed === 'boolean') patch.ai_assistance_disclosed = body.aiAssistanceDisclosed;
+    if (typeof body.samplesDisclosure === 'string') patch.samples_disclosure = body.samplesDisclosure.trim().slice(0,2000) || null;
+    await musicUserRest(result.session, 'rp_music_projects?id=eq.' + encodeURIComponent(projectId), {
+      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch),
+    });
+    return NextResponse.json({ ok: true });
+  } catch {
+    return musicError('The release project could not be saved.', 503);
+  }
+}
+, 'i');
+      if (!safePath.test(objectPath)) return musicError('Cover artwork path is invalid for this Music project.', 400);
+      const storagePath = objectPath.split('/').map(encodeURIComponent).join('/');
+      const infoResponse = await fetch(result.session.url + '/storage/v1/object/info/rp-music-private/' + storagePath, {
+        headers: { apikey: result.session.key, Authorization: 'Bearer ' + result.session.token },
+        cache: 'no-store', signal: AbortSignal.timeout(8000),
+      });
+      if (!infoResponse.ok) return musicError('Upload the cover artwork before attaching it to the release.', 400);
+      const info = await infoResponse.json().catch(() => ({})) as { size?: unknown; mimetype?: unknown; metadata?: { size?: unknown; mimetype?: unknown } };
+      const size = Number(info.size ?? info.metadata?.size ?? 0);
+      const mime = String(info.mimetype ?? info.metadata?.mimetype ?? '');
+      if (!Number.isSafeInteger(size) || size <= 0 || size > 8 * 1024 * 1024) return musicError('Cover artwork must be 8 MB or smaller.', 400);
+      if (mime && !['image/jpeg','image/png','image/webp'].includes(mime)) return musicError('Cover artwork must be JPEG, PNG or WebP.', 400);
+      patch.cover_object_path = objectPath;
+    }
     if (typeof body.rightsConfirmed === 'boolean') patch.rights_confirmed = body.rightsConfirmed;
     if (typeof body.aiAssistanceDisclosed === 'boolean') patch.ai_assistance_disclosed = body.aiAssistanceDisclosed;
     if (typeof body.samplesDisclosure === 'string') patch.samples_disclosure = body.samplesDisclosure.trim().slice(0,2000) || null;
