@@ -79,8 +79,8 @@ export async function POST(request: NextRequest) {
     if (existing[0]?.published) return NextResponse.json({ ok: true, releaseId: existing[0].id, alreadyPublished: true });
     if (existing[0]) return musicError('A draft catalogue release already exists for this project. Contact engineering to reconcile it before retrying.', 409);
 
-    const accounts = await musicUserRest<Array<{ artist_profile_id: string | null; artist_name: string; handle: string }>>(result.session,
-      'rp_music_accounts?select=artist_profile_id,artist_name,handle&id=eq.' + encodeURIComponent(project.music_account_id) + '&limit=1');
+    const accounts = await musicUserRest<Array<{ user_id: string; artist_profile_id: string | null; artist_name: string; handle: string }>>(result.session,
+      'rp_music_accounts?select=user_id,artist_profile_id,artist_name,handle&id=eq.' + encodeURIComponent(project.music_account_id) + '&limit=1');
     const account = accounts[0];
     if (!account?.artist_profile_id) return musicError('The Music ID is not linked to a valid artist profile.', 409);
 
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
       const fileName = parts[parts.length - 1] || '';
       const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
       if (!AUDIO_EXTENSIONS.has(extension)) throw new Error('Audio file extension is not supported for track ' + track.track_number + '.');
-      if (!track.audio_object_path.startsWith(identity.userId + '/' + projectId + '/')) {
+      if (!track.audio_object_path.startsWith(account.user_id + '/' + projectId + '/')) {
         throw new Error('A release track references a file outside its owning Music account.');
       }
       const destination = 'releases/' + releaseId + '/' + String(track.track_number).padStart(2, '0')
