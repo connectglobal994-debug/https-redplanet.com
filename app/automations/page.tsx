@@ -16,6 +16,7 @@ type Workflow = {
   enabled: boolean;
   status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
   last_run_at: string | null;
+  readiness?: { ready: boolean; missing: string[]; reason: string };
 };
 
 type Identity = { authenticated?: boolean; roles?: string[] };
@@ -253,12 +254,15 @@ export default function AutomationsPage() {
                     </div>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-400">{workflow.description}</p>
                     <p className="mt-2 text-[10px] uppercase tracking-wider text-neutral-500">{triggerText(workflow)} · {workflow.integration_key} · {workflow.requires_approval ? 'Approval required' : 'No approval'}</p>
+                    {workflow.readiness && !workflow.readiness.ready && (
+                      <p className="mt-2 max-w-3xl text-[10px] leading-5 text-amber-300">Provider setup required: {workflow.readiness.missing.join(' · ')}</p>
+                    )}
                   </div>
                   <div className="flex flex-shrink-0 flex-wrap gap-2">
                     {canManage && (workflow.status === 'enabled' ? (
                       <button type="button" disabled={busyId !== null} onClick={() => void setWorkflowStatus(workflow,'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Pause'}</button>
                     ) : (
-                      <button type="button" disabled={busyId !== null || !integration.dispatchReady} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
+                      <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
                     ))}
                     <button type="button" disabled={busyId !== null || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
                   </div>
