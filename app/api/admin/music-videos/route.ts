@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (!identity || !identity.roles.some(allowedReview)) return musicError('Music review staff access is required.', 403);
   try {
     const videos = await musicUserRest<Array<Record<string, unknown>>>(result.session,
-      'rp_music_project_videos?select=id,music_account_id,project_id,title,description,video_object_path,duration_seconds,visibility,status,reviewed_at,reviewer_notes,created_at,rp_music_accounts(artist_name,handle,user_id)&status=in.(submitted,in_review,needs_changes)&order=created_at.asc&limit=100');
+      'rp_music_project_videos?select=id,music_account_id,project_id,title,description,video_object_path,duration_seconds,mime_type,visibility,status,delivery_object_path,published_at,reviewed_at,reviewer_notes,created_at,rp_music_accounts(artist_name,handle,user_id)&status=in.(submitted,in_review,needs_changes,approved)&order=created_at.asc&limit=100');
     const enriched = await Promise.all(videos.map(async (video) => ({
       ...video,
       preview_url: typeof video.video_object_path === 'string'
