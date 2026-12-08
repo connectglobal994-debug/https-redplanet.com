@@ -130,8 +130,10 @@ export default function MusicStudioPage() {
   }
 
   async function addTrack(event: FormEvent<HTMLFormElement>, project: Project) {
-    event.preventDefault(); setBusy(true); setError(''); setMessage('');
-    const formData = new FormData(event.currentTarget);
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setBusy(true); setError(''); setMessage('');
+    const formData = new FormData(formElement);
     const title = String(formData.get('trackTitle') || '').trim();
     const file = formData.get('audioFile');
     if (!(file instanceof File) || !file.size) {
@@ -158,7 +160,7 @@ export default function MusicStudioPage() {
       });
       await readJson(save);
       setMessage('Track uploaded privately and added to ' + project.title + '.');
-      event.currentTarget.reset();
+      formElement.reset();
       await refresh();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Track upload failed.');
@@ -180,9 +182,11 @@ export default function MusicStudioPage() {
     } finally { setBusy(false); }
   }
 
-  async function uploadVideo(event: FormEvent) {
-    event.preventDefault(); setBusy(true); setError(''); setMessage('');
-    const formData = new FormData(event.currentTarget as HTMLFormElement);
+  async function uploadVideo(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    setBusy(true); setError(''); setMessage('');
+    const formData = new FormData(formElement);
     const file = formData.get('videoFile');
     if (!(file instanceof File) || !file.size) { setBusy(false); setError('Choose a video file first.'); return; }
     try {
@@ -202,7 +206,7 @@ export default function MusicStudioPage() {
       await readJson(save);
       setMessage('Music video uploaded privately and sent for review.');
       setVideoForm({ projectId: '', title: '', description: '' });
-      (event.currentTarget as HTMLFormElement).reset();
+      formElement.reset();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Video upload failed.');
     } finally { setBusy(false); }
@@ -304,7 +308,7 @@ export default function MusicStudioPage() {
               <p className="mt-1 text-sm text-neutral-400">Music videos are stored privately while reviewed. The current upload ceiling is 250 MB per file.</p>
               <form onSubmit={uploadVideo} className="mt-4 grid gap-3 md:grid-cols-2">
                 <label className={label}>Video title<input required maxLength={180} value={videoForm.title} onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })} className={input} /></label>
-                <label className={label}>Link to a release project<select value={videoForm.projectId} onChange={(e) => setVideoForm({ ...videoForm, projectId: e.target.value })} className={input}><option value="">No project link</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+                <label className={label}>Link to a release project<select required value={videoForm.projectId} onChange={(e) => setVideoForm({ ...videoForm, projectId: e.target.value })} className={input}><option value="">Select project</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
                 <label className={label + ' md:col-span-2'}>Description<textarea rows={2} maxLength={5000} value={videoForm.description} onChange={(e) => setVideoForm({ ...videoForm, description: e.target.value })} className={input} /></label>
                 <label className={label + ' md:col-span-2'}>Video file · MP4, WebM or MOV<input required name="videoFile" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" className={input} /></label>
                 <div className="md:col-span-2"><button disabled={busy || !videoForm.title.trim()} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-bold disabled:opacity-50">Upload privately and submit video</button></div>
