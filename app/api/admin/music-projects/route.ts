@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
   }
   try {
     const projects = await musicUserRest<Array<Record<string, unknown>>>(result.session,
-      'rp_music_projects?select=id,music_account_id,title,project_type,status,description,genre,release_date,rights_confirmed,ai_assistance_disclosed,samples_disclosure,submitted_at,reviewer_notes,created_at,rp_music_accounts(artist_name,handle,user_id),rp_music_project_tracks(id,title,track_number,duration_seconds,explicit_content,isrc,audio_object_path)&status=in.(submitted,in_review,needs_changes)&order=submitted_at.asc.nullsfirst&limit=100');
+      'rp_music_projects?select=id,music_account_id,title,project_type,status,description,genre,release_date,rights_confirmed,ai_assistance_disclosed,samples_disclosure,submitted_at,reviewer_notes,created_at,rp_music_accounts(artist_name,handle,user_id),rp_music_project_tracks(id,title,track_number,duration_seconds,explicit_content,isrc,audio_object_path)&status=in.(submitted,in_review,needs_changes,approved)&order=submitted_at.asc.nullsfirst&limit=100');
     const hydrated = await Promise.all(projects.map(async (project) => {
       const rawTracks = Array.isArray(project.rp_music_project_tracks) ? project.rp_music_project_tracks as Array<Record<string, unknown>> : [];
       const tracks = await Promise.all(rawTracks.map(async (track) => ({
