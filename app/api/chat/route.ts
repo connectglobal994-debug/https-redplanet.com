@@ -581,7 +581,7 @@ export async function POST(req: NextRequest) {
 
   // Current-information requests can use hosted web search. Search is not added to ordinary chats,
   // avoiding unnecessary live-search calls and provider costs.
-  const shouldUseLiveWebSearch = /\\b(?:latest|current|today|yesterday|tomorrow|this week|this month|recent|news|weather|price|pricing|schedule|score|results|regulation|law|release|version|202[5-9]|search the web|look up|verify online)\\b/i.test(lastUserMessage);
+  const shouldUseLiveWebSearch = /\b(?:latest|current|today|yesterday|tomorrow|this week|this month|recent|news|weather|price|pricing|schedule|score|results|regulation|law|release|version|202[5-9]|search the web|look up|verify online)\b/i.test(lastUserMessage);
 
   // File attachments are sent only to OpenAI. Never silently fall back to a text-only provider.
   const providersToAttempt = attachmentMedia.length > 0 ? ['openai' as const] : availableProviderOrder;
