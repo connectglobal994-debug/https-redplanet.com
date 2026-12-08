@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
   let body: { trackRef?: unknown; source?: unknown };
   try { body = await request.json() as typeof body; } catch { return musicError('A valid JSON request is required.', 400); }
   if (!validTrackRef(body.trackRef)) return musicError('A valid track reference is required.', 400);
-  const source = ['red_planet','spotify','apple_music','youtube'].includes(String(body.source)) ? String(body.source) : 'red_planet';
+  const source = 'red_planet';
   try {
     await musicUserRest(result.session, 'rp_music_library_items', {
       method: 'POST',
