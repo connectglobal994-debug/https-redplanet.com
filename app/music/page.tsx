@@ -195,6 +195,10 @@ export default function RedPlanetMusicHubPage() {
 
   const genres = ['ALL', 'ALTERNATIVE HIP HOP', 'AFROBEATS', 'ELECTRONIC', 'SYNTHWAVE', 'GLOBAL INDIE'];
 
+  const libraryTracks = tracks.filter((track) => savedTrackIds.includes(track.id));
+  const savedArtists = [...new Set(libraryTracks.map((track) => track.artist || 'Independent Artist'))];
+  const savedAlbums = [...new Set(libraryTracks.map((track) => track.album || 'Singles'))];
+
   const filteredTracks = tracks.filter((track) => {
     const title = track.title ?? '';
     const artist = track.artist ?? '';
@@ -620,18 +624,32 @@ export default function RedPlanetMusicHubPage() {
 
             {playlists.length > 0 && (libraryFilter === 'all' || libraryFilter === 'playlists') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {playlists.map((playlist) => (
-                  <article key={playlist.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                    <div className="font-bold text-sm text-white">{playlist.title}</div>
-                    <div className="mt-1 text-[10px] uppercase tracking-wide text-neutral-500">{playlist.visibility} · {playlist.tracks?.length || 0} tracks</div>
-                  </article>
-                ))}
+                {playlists.map((playlist) => {
+                  const playlistTracks = tracks.filter((track) => (playlist.tracks || []).includes(track.id));
+                  return (
+                    <article key={playlist.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <div className="font-bold text-sm text-white">{playlist.title}</div>
+                      <div className="mt-1 text-[10px] uppercase tracking-wide text-neutral-500">{playlist.visibility} · {playlist.tracks?.length || 0} tracks</div>
+                      <button
+                        type="button"
+                        disabled={!playlistTracks.length}
+                        onClick={() => {
+                          setPlaylist(playlistTracks);
+                          if (playlistTracks[0]) playTrack(playlistTracks[0]);
+                        }}
+                        className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40"
+                      >
+                        Play playlist
+                      </button>
+                    </article>
+                  );
+                })}
               </div>
             )}
 
             {/* Filter Pills */}
             <div className="flex items-center gap-2 bg-obsidian p-3 rounded-2xl border border-white/10 overflow-x-auto">
-              {(['all', 'playlists', 'artists', 'albums', 'downloaded'] as const).map((filter) => (
+              {(['all', 'playlists', 'artists', 'albums'] as const).map((filter) => (
                 <button
                   key={filter}
                   type="button"
@@ -645,8 +663,40 @@ export default function RedPlanetMusicHubPage() {
               ))}
             </div>
 
-            {/* Display Saved Tracks */}
-            {savedTrackIds.length === 0 ? (
+            {libraryFilter === 'artists' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {savedArtists.map((artist) => (
+                  <article key={artist} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                    <p className="text-xs uppercase tracking-widest text-neonCyan">Artist</p>
+                    <h3 className="mt-2 font-bold">{artist}</h3>
+                    <p className="mt-1 text-xs text-neutral-500">{libraryTracks.filter((track) => (track.artist || 'Independent Artist') === artist).length} saved tracks</p>
+                    <button type="button" onClick={() => {
+                      setSearchQuery(artist);
+                      setActiveTab('search');
+                    }} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase">Explore artist</button>
+                  </article>
+                ))}
+                {savedArtists.length === 0 && <p className="text-xs text-neutral-400">Artists appear here when you save their music.</p>}
+              </div>
+            ) : libraryFilter === 'albums' ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {savedAlbums.map((album) => {
+                  const albumTracks = libraryTracks.filter((track) => (track.album || 'Singles') === album);
+                  return (
+                    <article key={album} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                      <p className="text-xs uppercase tracking-widest text-marsRed">Album / release</p>
+                      <h3 className="mt-2 font-bold">{album}</h3>
+                      <p className="mt-1 text-xs text-neutral-500">{albumTracks.length} saved tracks</p>
+                      <button type="button" disabled={!albumTracks.length} onClick={() => {
+                        setPlaylist(albumTracks);
+                        if (albumTracks[0]) playTrack(albumTracks[0]);
+                      }} className="mt-3 rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase disabled:opacity-40">Play release</button>
+                    </article>
+                  );
+                })}
+                {savedAlbums.length === 0 && <p className="text-xs text-neutral-400">Albums appear here when you save their tracks.</p>}
+              </div>
+            ) : savedTrackIds.length === 0 ? (
               <div className="text-center py-20 text-xs text-neutral-400 glass-panel rounded-3xl border border-white/10">
                 {libraryMessage || 'Your library is currently empty. Save music from the catalogue to keep it in your account.'}
                 <div className="mt-4"><Link href="/account" className="text-neonCyan underline">Sign in or create account</Link></div>
