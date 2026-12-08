@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
   const identity = await getVerifiedRedPlanetRoles(request);
-  if (!identity || !identity.roles.some((role) => ['administrator','platform_owner','editor'].includes(role))) {
+  if (!identity || !identity.roles.some((role) => ['administrator','editor'].includes(role))) {
     return musicError('Only an administrator or editor can publish Music ID releases.', 403);
   }
 
