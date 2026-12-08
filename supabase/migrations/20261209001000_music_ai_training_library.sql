@@ -47,7 +47,9 @@ drop policy if exists rp_music_ai_training_owner_read on public.rp_music_ai_trai
 create policy rp_music_ai_training_owner_read on public.rp_music_ai_training_assets
 for select to authenticated
 using (owner_user_id=(select auth.uid())
-  or public.has_redplanet_role(array['administrator','platform_owner','editor']));
+  or public.has_redplanet_role(array['administrator','platform_owner','editor'])
+  or (usage_scope='team_training_candidate' and status='approved_for_shared_library'
+    and training_consent=true and rights_confirmed=true));
 drop policy if exists rp_music_ai_training_owner_insert on public.rp_music_ai_training_assets;
 create policy rp_music_ai_training_owner_insert on public.rp_music_ai_training_assets
 for insert to authenticated
