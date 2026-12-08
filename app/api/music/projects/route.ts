@@ -4,6 +4,8 @@ import { musicError, musicUserRest, requireMusicSession, type MusicSession } fro
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 type MusicAccount = { id: string; account_status: string; artist_name: string; handle: string };
 type ProjectRow = {
   id: string; title: string; project_type: string; status: string; description: string | null;
@@ -126,20 +128,19 @@ export async function PATCH(request: NextRequest) {
     if (typeof body.copyrightLine === 'string') patch.copyright_line = body.copyrightLine.trim().slice(0,240) || null;
     if (typeof body.coverObjectPath === 'string') {
       const objectPath = body.coverObjectPath;
-      const safePath = new RegExp('^' + result.session.userId + '/' + projectId + '/cover-[0-9a-f-]{36}\\.(jpg|jpeg|png|webp)
-    if (typeof body.aiAssistanceDisclosed === 'boolean') patch.ai_assistance_disclosed = body.aiAssistanceDisclosed;
-    if (typeof body.samplesDisclosure === 'string') patch.samples_disclosure = body.samplesDisclosure.trim().slice(0,2000) || null;
-    await musicUserRest(result.session, 'rp_music_projects?id=eq.' + encodeURIComponent(projectId), {
-      method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(patch),
-    });
-    return NextResponse.json({ ok: true });
-  } catch {
-    return musicError('The release project could not be saved.', 503);
-  }
-}
-, 'i');
-      if (!safePath.test(objectPath)) return musicError('Cover artwork path is invalid for this Music project.', 400);
-      const storagePath = objectPath.split('/').map(encodeURIComponent).join('/');
+      const parts = objectPath.split('/');
+      const fileName = parts[2] ?? '';
+      const dot = fileName.lastIndexOf('.');
+      const fileId = fileName.startsWith('cover-') && dot > 0 ? fileName.slice(6, dot) : '';
+      const extension = dot > 0 ? fileName.slice(dot + 1).toLowerCase() : '';
+      if (
+        parts.length !== 3 ||
+        parts[0] !== result.session.userId ||
+        parts[1] !== projectId ||
+        !UUID.test(fileId) ||
+        !['jpg','jpeg','png','webp'].includes(extension)
+      ) return musicError('Cover artwork path is invalid for this Music project.', 400);
+      const storagePath = parts.map(encodeURIComponent).join('/');
       const infoResponse = await fetch(result.session.url + '/storage/v1/object/info/rp-music-private/' + storagePath, {
         headers: { apikey: result.session.key, Authorization: 'Bearer ' + result.session.token },
         cache: 'no-store', signal: AbortSignal.timeout(8000),
