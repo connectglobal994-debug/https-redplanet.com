@@ -4,6 +4,7 @@
 
 alter table public.rp_music_project_videos
   add column if not exists delivery_object_path text,
+  add column if not exists mime_type text,
   add column if not exists published_at timestamptz,
   add column if not exists published_by uuid references auth.users(id),
   add column if not exists youtube_video_id text,
@@ -11,6 +12,15 @@ alter table public.rp_music_project_videos
 
 do $$
 begin
+  if not exists (
+    select 1 from pg_constraint
+    where conname='rp_music_project_videos_mime_type_check'
+      and conrelid='public.rp_music_project_videos'::regclass
+  ) then
+    alter table public.rp_music_project_videos
+      add constraint rp_music_project_videos_mime_type_check
+      check (mime_type is null or mime_type in ('video/mp4','video/webm','video/quicktime'));
+  end if;
   if not exists (
     select 1 from pg_constraint
     where conname='rp_music_project_videos_youtube_status_check'
@@ -82,7 +92,7 @@ using (
 -- Public metadata only. Never expose the original private object path, reviewer notes,
 -- reviewer identity, private account owner IDs or any draft submission fields.
 grant select (
-  id,title,description,duration_seconds,visibility,music_account_id,project_id,
+  id,title,description,duration_seconds,visibility,mime_type,music_account_id,project_id,
   delivery_object_path,published_at,youtube_video_id,youtube_upload_status
 ) on public.rp_music_project_videos to anon,authenticated;
 
