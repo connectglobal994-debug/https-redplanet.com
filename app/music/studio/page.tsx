@@ -1,0 +1,321 @@
+'use client';
+
+import Link from 'next/link';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+
+type MusicAccount = {
+  id: string;
+  artist_name: string;
+  handle: string;
+  biography: string | null;
+  account_status: string;
+  public_profile: boolean;
+};
+type MusicTrack = { id: string; title: string; track_number: number; duration_seconds: number | null; explicit_content: boolean };
+type Project = {
+  id: string;
+  title: string;
+  project_type: 'single' | 'ep' | 'album';
+  status: string;
+  description: string | null;
+  genre: string | null;
+  release_date: string | null;
+  rights_confirmed: boolean;
+  ai_assistance_disclosed: boolean;
+  submitted_at: string | null;
+  reviewer_notes: string | null;
+  created_at: string;
+  tracks: MusicTrack[];
+};
+
+const panel = 'rounded-2xl border border-white/10 bg-white/[0.03] p-5';
+const input = 'mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
+const label = 'block text-xs text-neutral-400';
+
+async function readJson(response: Response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : 'The Music service could not complete this request.');
+  return data;
+}
+
+export default function MusicStudioPage() {
+  const [account, setAccount] = useState<MusicAccount | null>(null);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const [artistName, setArtistName] = useState('');
+  const [handle, setHandle] = useState('');
+  const [biography, setBiography] = useState('');
+  const [projectForm, setProjectForm] = useState({
+    title: '', projectType: 'single', genre: '', description: '', releaseDate: '',
+    rightsConfirmed: false, aiAssistanceDisclosed: false, samplesDisclosure: '',
+  });
+  const [videoForm, setVideoForm] = useState({ projectId: '', title: '', description: '' });
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const [accountResponse, projectsResponse] = await Promise.all([
+        fetch('/api/music/account', { cache: 'no-store' }),
+        fetch('/api/music/projects', { cache: 'no-store' }),
+      ]);
+      const accountData = await readJson(accountResponse);
+      const projectData = await readJson(projectsResponse);
+      setAccount(accountData.account ?? null);
+      setProjects(Array.isArray(projectData.projects) ? projectData.projects : []);
+      if (accountData.account) {
+        setArtistName(accountData.account.artist_name || '');
+        setHandle(accountData.account.handle || '');
+        setBiography(accountData.account.biography || '');
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Music Studio could not load.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  async function createMusicId(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/music/account', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artistName, handle, biography }),
+      });
+      const data = await readJson(response);
+      setAccount(data.account ?? null);
+      setMessage(data.message || 'Music ID created.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Music ID could not be created.');
+    } finally { setBusy(false); }
+  }
+
+  async function saveMusicId(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/music/account', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ artistName, handle, biography }),
+      });
+      await readJson(response);
+      setMessage('Music ID profile saved.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Music ID could not be saved.');
+    } finally { setBusy(false); }
+  }
+
+  async function createProject(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/music/projects', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(projectForm),
+      });
+      const data = await readJson(response);
+      setMessage('Release project created. Add all tracks before submitting it for review.');
+      setProjectForm({ title: '', projectType: 'single', genre: '', description: '', releaseDate: '', rightsConfirmed: false, aiAssistanceDisclosed: false, samplesDisclosure: '' });
+      await refresh();
+      if (data.project?.id) setVideoForm((current) => ({ ...current, projectId: data.project.id }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Release project could not be created.');
+    } finally { setBusy(false); }
+  }
+
+  async function addTrack(event: FormEvent<HTMLFormElement>, project: Project) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    const formData = new FormData(event.currentTarget);
+    const title = String(formData.get('trackTitle') || '').trim();
+    const file = formData.get('audioFile');
+    if (!(file instanceof File) || !file.size) {
+      setBusy(false); setError('Choose an audio master first.'); return;
+    }
+    try {
+      const intentResponse = await fetch('/api/music/projects/upload-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id, fileName: file.name, contentType: file.type, size: file.size, mediaType: 'audio' }),
+      });
+      const intent = await readJson(intentResponse);
+      const upload = await fetch(intent.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type, 'x-upsert': 'false', 'cache-control': 'max-age=3600' },
+        body: file,
+      });
+      if (!upload.ok) throw new Error('Private audio upload failed (' + upload.status + ').');
+      const save = await fetch('/api/music/projects/tracks', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          projectId: project.id, title, trackNumber: project.tracks.length + 1,
+          audioObjectPath: intent.objectPath, mimeType: file.type,
+        }),
+      });
+      await readJson(save);
+      setMessage('Track uploaded privately and added to ' + project.title + '.');
+      event.currentTarget.reset();
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Track upload failed.');
+    } finally { setBusy(false); }
+  }
+
+  async function submitProject(project: Project) {
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const response = await fetch('/api/music/projects', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id, action: 'submit', rightsConfirmed: project.rights_confirmed }),
+      });
+      const data = await readJson(response);
+      setMessage(data.message || 'Release submitted for review.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Release could not be submitted.');
+    } finally { setBusy(false); }
+  }
+
+  async function uploadVideo(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    const formData = new FormData(event.currentTarget as HTMLFormElement);
+    const file = formData.get('videoFile');
+    if (!(file instanceof File) || !file.size) { setBusy(false); setError('Choose a video file first.'); return; }
+    try {
+      const intentResponse = await fetch('/api/music/projects/upload-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: videoForm.projectId, fileName: file.name, contentType: file.type, size: file.size, mediaType: 'video' }),
+      });
+      const intent = await readJson(intentResponse);
+      const upload = await fetch(intent.uploadUrl, {
+        method: 'PUT', headers: { 'Content-Type': file.type, 'x-upsert': 'false' }, body: file,
+      });
+      if (!upload.ok) throw new Error('Private video upload failed (' + upload.status + ').');
+      const save = await fetch('/api/music/projects/videos', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: videoForm.projectId, title: videoForm.title, description: videoForm.description, videoObjectPath: intent.objectPath }),
+      });
+      await readJson(save);
+      setMessage('Music video uploaded privately and sent for review.');
+      setVideoForm({ projectId: '', title: '', description: '' });
+      (event.currentTarget as HTMLFormElement).reset();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Video upload failed.');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-xs uppercase tracking-[0.24em] text-neonCyan">Red Planet Music · Artist workspace</p>
+            <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Music Studio</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Your dedicated music identity, release projects, private masters and video submissions. Listener libraries and artist projects are kept separate from the general website workspace.</p>
+          </div>
+          <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Back to Music</Link>
+        </header>
+
+        {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
+        {message && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-200">{message}</p>}
+        {loading && <section className={panel + ' text-sm text-neutral-400'}>Loading your Music workspace…</section>}
+
+        {!loading && !account && (
+          <section className={panel + ' max-w-2xl'}>
+            <p className="text-xs uppercase tracking-widest text-marsRed">Create your Music ID</p>
+            <h2 className="mt-2 text-2xl font-bold">One artist identity. Your own catalogue.</h2>
+            <p className="mt-2 text-sm text-neutral-400">Create a Music ID for your artist or label workspace. It uses your verified RED PLANET sign-in but has its own music profile, releases and permissions. It does not grant access to other departments.</p>
+            <form onSubmit={createMusicId} className="mt-5 space-y-4">
+              <label className={label}>Artist / label name<input required minLength={2} maxLength={120} value={artistName} onChange={(e) => setArtistName(e.target.value)} className={input} /></label>
+              <label className={label}>Music ID handle<input required minLength={2} maxLength={40} value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/^@/, ''))} className={input} placeholder="yourartistname" /><span className="mt-1 block text-[11px] text-neutral-500">Your public handle will appear as @{handle || 'yourartistname'}</span></label>
+              <label className={label}>Artist bio<textarea rows={3} maxLength={3000} value={biography} onChange={(e) => setBiography(e.target.value)} className={input} /></label>
+              <button disabled={busy} className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold disabled:opacity-50">{busy ? 'Creating Music ID…' : 'Create Music ID'}</button>
+            </form>
+          </section>
+        )}
+
+        {!loading && account && (
+          <>
+            <section className={panel}>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-xs uppercase tracking-widest text-neonCyan">Music ID · @{account.handle}</p>
+                  <h2 className="mt-2 text-2xl font-bold">{account.artist_name}</h2>
+                  <p className="mt-1 text-sm text-neutral-400">{account.biography || 'Add a bio to introduce your music to listeners.'}</p>
+                </div>
+                <span className="rounded-full border border-emerald-400/30 px-3 py-1 text-[10px] uppercase text-emerald-300">{account.account_status}</span>
+              </div>
+              <form onSubmit={saveMusicId} className="mt-5 grid gap-4 md:grid-cols-3">
+                <label className={label}>Artist name<input value={artistName} onChange={(e) => setArtistName(e.target.value)} className={input} maxLength={120} /></label>
+                <label className={label}>Handle<input value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/^@/, ''))} className={input} maxLength={40} /></label>
+                <label className={label}>Biography<input value={biography} onChange={(e) => setBiography(e.target.value)} className={input} maxLength={3000} /></label>
+                <div className="md:col-span-3"><button disabled={busy} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm disabled:opacity-50">Save Music ID</button></div>
+              </form>
+            </section>
+
+            <section className={panel}>
+              <p className="text-xs uppercase tracking-widest text-marsRed">Release builder</p>
+              <h2 className="mt-2 text-2xl font-bold">Create a Single, EP or Album</h2>
+              <p className="mt-2 text-sm text-neutral-400">Start a private draft, then upload each track in order. Multi-track EPs and albums are built as one release project.</p>
+              <form onSubmit={createProject} className="mt-5 grid gap-4 md:grid-cols-2">
+                <label className={label}>Release title<input required minLength={2} maxLength={180} value={projectForm.title} onChange={(e) => setProjectForm({ ...projectForm, title: e.target.value })} className={input} /></label>
+                <label className={label}>Release type<select value={projectForm.projectType} onChange={(e) => setProjectForm({ ...projectForm, projectType: e.target.value })} className={input}><option value="single">Single</option><option value="ep">EP</option><option value="album">Album</option></select></label>
+                <label className={label}>Genre<input maxLength={100} value={projectForm.genre} onChange={(e) => setProjectForm({ ...projectForm, genre: e.target.value })} className={input} placeholder="Afrobeats, hip-hop, R&B…" /></label>
+                <label className={label}>Planned release date<input type="date" value={projectForm.releaseDate} onChange={(e) => setProjectForm({ ...projectForm, releaseDate: e.target.value })} className={input} /></label>
+                <label className={label + ' md:col-span-2'}>Release description<textarea rows={3} maxLength={4000} value={projectForm.description} onChange={(e) => setProjectForm({ ...projectForm, description: e.target.value })} className={input} /></label>
+                <label className="flex items-start gap-3 text-xs text-neutral-300 md:col-span-2"><input type="checkbox" checked={projectForm.rightsConfirmed} onChange={(e) => setProjectForm({ ...projectForm, rightsConfirmed: e.target.checked })} className="mt-0.5" /> I own or control the rights to every recording, composition, sample, artwork and contributor element in this release.</label>
+                <label className="flex items-start gap-3 text-xs text-neutral-300 md:col-span-2"><input type="checkbox" checked={projectForm.aiAssistanceDisclosed} onChange={(e) => setProjectForm({ ...projectForm, aiAssistanceDisclosed: e.target.checked })} className="mt-0.5" /> AI tools were used to create or materially edit this release.</label>
+                <label className={label + ' md:col-span-2'}>Sample and third-party material notes<textarea rows={2} maxLength={2000} value={projectForm.samplesDisclosure} onChange={(e) => setProjectForm({ ...projectForm, samplesDisclosure: e.target.value })} className={input} /></label>
+                <div className="md:col-span-2"><button disabled={busy} className="rounded-xl bg-marsRed px-5 py-3 text-sm font-bold disabled:opacity-50">{busy ? 'Creating project…' : 'Create private release project'}</button></div>
+              </form>
+            </section>
+
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-neonCyan">My catalogue</p><h2 className="mt-1 text-2xl font-bold">Release projects</h2></div><span className="text-xs text-neutral-500">{projects.length} project(s)</span></div>
+              {projects.length === 0 ? <div className={panel + ' text-sm text-neutral-400'}>You have no release projects yet. Create a Single, EP or Album above.</div> : projects.map((project) => (
+                <article key={project.id} className={panel + ' space-y-4'}>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div><p className="text-[10px] uppercase tracking-widest text-marsRed">{project.project_type} · {project.status.replaceAll('_',' ')}</p><h3 className="mt-1 text-xl font-bold">{project.title}</h3><p className="mt-1 text-xs text-neutral-500">{project.genre || 'Genre not set'} · {project.tracks.length} track(s)</p></div>
+                    {project.status === 'draft' || project.status === 'needs_changes' ? <button disabled={busy || !project.rights_confirmed || project.tracks.length === 0} onClick={() => void submitProject(project)} className="rounded-xl bg-marsRed px-4 py-2.5 text-xs font-bold disabled:opacity-40">Submit for review</button> : <span className="rounded-full border border-white/15 px-3 py-1 text-[10px] uppercase text-neutral-400">Locked for review</span>}
+                  </div>
+                  {project.reviewer_notes && <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Reviewer notes: {project.reviewer_notes}</p>}
+                  <div className="space-y-2">
+                    {project.tracks.map((track) => <div key={track.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm"><span>{String(track.track_number).padStart(2,'0')} · {track.title}</span><span className="text-xs text-neutral-500">{track.duration_seconds ? Math.floor(track.duration_seconds/60)+':'+String(track.duration_seconds%60).padStart(2,'0') : 'Duration pending'}</span></div>)}
+                  </div>
+                  {(project.status === 'draft' || project.status === 'needs_changes') && (
+                    <form onSubmit={(event) => void addTrack(event, project)} className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 md:grid-cols-[1fr_1fr_auto] md:items-end">
+                      <label className={label}>Track title<input required name="trackTitle" maxLength={180} className={input} placeholder="Track title" /></label>
+                      <label className={label}>Audio master · MP3, WAV, FLAC, M4A etc. · max 50 MB<input required name="audioFile" type="file" accept=".mp3,.wav,.m4a,.mp4,.aac,.ogg,.flac,.webm,audio/*" className={input} /></label>
+                      <button disabled={busy} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold disabled:opacity-50">Upload track #{project.tracks.length+1}</button>
+                    </form>
+                  )}
+                  <p className="text-[11px] text-neutral-500">Submitting moves the project into the private editorial queue. Approval is not the same as public streaming or external Spotify/Apple delivery.</p>
+                </article>
+              ))}
+            </section>
+
+            <section className={panel}>
+              <p className="text-xs uppercase tracking-widest text-marsRed">Music video uploads</p>
+              <h2 className="mt-2 text-xl font-bold">Submit a video for review</h2>
+              <p className="mt-1 text-sm text-neutral-400">Music videos are stored privately while reviewed. The current upload ceiling is 250 MB per file.</p>
+              <form onSubmit={uploadVideo} className="mt-4 grid gap-3 md:grid-cols-2">
+                <label className={label}>Video title<input required maxLength={180} value={videoForm.title} onChange={(e) => setVideoForm({ ...videoForm, title: e.target.value })} className={input} /></label>
+                <label className={label}>Link to a release project<select value={videoForm.projectId} onChange={(e) => setVideoForm({ ...videoForm, projectId: e.target.value })} className={input}><option value="">No project link</option>{projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}</select></label>
+                <label className={label + ' md:col-span-2'}>Description<textarea rows={2} maxLength={5000} value={videoForm.description} onChange={(e) => setVideoForm({ ...videoForm, description: e.target.value })} className={input} /></label>
+                <label className={label + ' md:col-span-2'}>Video file · MP4, WebM or MOV<input required name="videoFile" type="file" accept=".mp4,.webm,.mov,video/mp4,video/webm,video/quicktime" className={input} /></label>
+                <div className="md:col-span-2"><button disabled={busy || !videoForm.title.trim()} className="rounded-xl border border-white/15 px-4 py-3 text-sm font-bold disabled:opacity-50">Upload privately and submit video</button></div>
+              </form>
+            </section>
+          </>
+        )}
+        <footer className="rounded-xl border border-white/10 p-4 text-xs leading-5 text-neutral-500">
+          Red Planet currently plays approved tracks in its own catalogue. A release project does not automatically distribute to Spotify, Apple Music or YouTube Music. External DSP delivery needs an approved distribution partner, identifier/metadata checks and delivery credentials. Listener plays in Red Planet are first-party analytics, not official DSP royalty statements.
+        </footer>
+      </div>
+    </main>
+  );
+}
