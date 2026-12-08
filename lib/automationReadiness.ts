@@ -30,11 +30,25 @@ function addMissing(missing: string[], names: readonly string[]) {
  * Never return credential values to the client. n8n is the transport for this
  * pilot; provider credentials remain isolated server-side in Vercel.
  */
-export function getWorkflowReadiness(integrationKey: string): WorkflowReadiness {
+export function getWorkflowReadiness(integrationKey: string, workflowKey?: string): WorkflowReadiness {
   const missing: string[] = [];
 
   if (!isN8nConfigured()) {
     addMissing(missing, ['N8N_WEBHOOK_URL', 'N8N_SHARED_SECRET']);
+  }
+
+  // The shared heartbeat endpoint is transport-only. A business workflow must be
+  // individually allow-listed only after its n8n implementation and tests exist.
+  const approvedWorkflowKeys = (process.env.N8N_APPROVED_WORKFLOW_KEYS || '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter(Boolean);
+  if (!workflowKey || !approvedWorkflowKeys.includes(workflowKey)) {
+    missing.push(
+      workflowKey
+        ? 'Operational n8n workflow approval: add ' + workflowKey + ' to N8N_APPROVED_WORKFLOW_KEYS only after its workflow is implemented and tested'
+        : 'N8N_APPROVED_WORKFLOW_KEYS (workflow-specific implementation approval)',
+    );
   }
 
   switch (integrationKey) {
