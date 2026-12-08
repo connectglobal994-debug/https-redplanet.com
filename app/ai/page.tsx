@@ -25,6 +25,7 @@ type Automation = {
   enabled: boolean;
   status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
   last_run_at: string | null;
+  readiness?: { ready: boolean; missing: string[]; reason: string };
 };
 
 type AccountIdentity = {
@@ -33,7 +34,7 @@ type AccountIdentity = {
   isAdministrator?: boolean;
 };
 
-type AIProvider = { id: string; name: string; configured: boolean };
+type AIProvider = { id: string; name: string; configured: boolean; model?: string };
 
 type Feature = {
   icon: string;
@@ -97,6 +98,7 @@ export default function RedPlanetAIPage() {
   const [attachmentMessage, setAttachmentMessage] = useState('');
   const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
   const [providers, setProviders] = useState<AIProvider[]>([]);
+  const [selectedProvider, setSelectedProvider] = useState<'auto' | 'openai' | 'anthropic' | 'gemini'>('auto');
   const [error, setError] = useState<string | null>(null);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [automationLoading, setAutomationLoading] = useState(true);
@@ -188,7 +190,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model', conversationId, attachmentIds: attachments.map((item) => item.id) }),
+        body: JSON.stringify({ messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model', provider: selectedProvider, conversationId, attachmentIds: attachments.map((item) => item.id) }),
       });
 
       const data = await res.json();
@@ -245,9 +247,13 @@ export default function RedPlanetAIPage() {
       const extension = file.name.split('.').pop()?.toLowerCase() || '';
       const inferredMime: Record<string, string> = {
         txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', json: 'application/json',
+        pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif',
+        docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       };
       const contentType = file.type || inferredMime[extension] || '';
-      if (!contentType) throw new Error('Choose a TXT, Markdown, CSV or JSON file.');
+      if (!contentType) throw new Error('Choose a supported text file, PDF, Office document or image.');
       let activeConversationId = conversationId;
       if (!activeConversationId) {
         const created = await fetch('/api/ai/conversations', {
@@ -329,7 +335,7 @@ export default function RedPlanetAIPage() {
   }
 
   function statusLabel(workflow: Automation) {
-    if (workflow.status === 'enabled' && workflow.enabled && n8nConfigured) return 'Connected · enabled';
+    if (workflow.status === 'enabled' && workflow.enabled && n8nConfigured && workflow.readiness?.ready) return 'Connected · enabled';
     if (workflow.status === 'paused') return 'Paused';
     if (workflow.status === 'error') return 'Error · check logs';
     if (workflow.status === 'draft') return 'Draft';
@@ -365,6 +371,21 @@ export default function RedPlanetAIPage() {
             {aiMode === 'reference' ? 'Approved training excerpts · no model billing' : 'Live model answers · provider usage may incur charges'}
             {providers.length > 0 ? ' · ' + providers.filter((provider) => provider.configured).map((provider) => provider.name).join(' + ') : ' · No provider key configured'}
           </p>
+          <label className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-neutral-500">
+            Model routing
+            <select
+              value={selectedProvider}
+              onChange={(event) => setSelectedProvider(event.target.value as 'auto' | 'openai' | 'anthropic' | 'gemini')}
+              disabled={aiMode !== 'model'}
+              className="rounded-lg border border-white/15 bg-obsidian px-2 py-2 text-[11px] normal-case text-white disabled:opacity-40"
+              aria-label="Choose AI model provider"
+            >
+              <option value="auto">Auto select</option>
+              {providers.filter((provider) => provider.configured).map((provider) => (
+                <option key={provider.id} value={provider.id}>{provider.name}{provider.model ? ' · ' + provider.model : ''}</option>
+              ))}
+            </select>
+          </label>
         </div>
       </header>
 
@@ -537,8 +558,8 @@ export default function RedPlanetAIPage() {
           <div className="border-t border-white/10 px-4 pt-3 bg-obsidian/90">
             <div className="flex flex-wrap items-center gap-2">
               <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan">
-                {attachmentBusy ? 'Saving file…' : 'Attach TXT / MD / CSV / JSON'}
-                <input type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" disabled={!authenticated || attachmentBusy} className="hidden" onChange={(event) => {
+                {attachmentBusy ? 'Saving file…' : 'Attach document / photo'}
+                <input type="file" accept=".txt,.md,.markdown,.csv,.json,.pdf,.docx,.pptx,.xlsx,.png,.jpg,.jpeg,.webp,.gif,text/plain,text/markdown,text/csv,application/json,application/pdf,image/png,image/jpeg,image/webp,image/gif" disabled={!authenticated || attachmentBusy} className="hidden" onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void uploadAttachment(file);
                   event.currentTarget.value = '';
@@ -623,13 +644,16 @@ export default function RedPlanetAIPage() {
                   </div>
                   <p className="text-xs text-neutral-400">{workflow.description}</p>
                   <p className="text-[10px] uppercase tracking-wider text-neutral-500">{workflow.category} · {workflow.integration_key} · {workflow.trigger_type} · {workflow.requires_approval ? 'Approval required' : 'No approval gate'}</p>
+                  {workflow.readiness && !workflow.readiness.ready && (
+                    <p className="text-[10px] leading-5 text-amber-300">Still needs: {workflow.readiness.missing.join(' · ')}</p>
+                  )}
                 </div>
                 {canManageAutomations && (
                   <div className="flex flex-shrink-0 flex-wrap gap-2">
                     {workflow.status === 'enabled' ? (
                       <button type="button" disabled={automationActionId !== null} onClick={() => void updateAutomation(workflow, 'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">Pause</button>
                     ) : (
-                      <button type="button" disabled={automationActionId !== null || !n8nConfigured} onClick={() => void updateAutomation(workflow, 'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">Enable</button>
+                      <button type="button" disabled={automationActionId !== null || !n8nConfigured || !workflow.readiness?.ready} onClick={() => void updateAutomation(workflow, 'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">Enable</button>
                     )}
                   </div>
                 )}
