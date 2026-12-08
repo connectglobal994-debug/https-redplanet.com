@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
     const workflowRows = await response.json() as Array<Record<string, unknown>>;
     const workflows = workflowRows.map((workflow) => ({
       ...workflow,
-      readiness: getWorkflowReadiness(String(workflow.integration_key ?? '')),
+      readiness: getWorkflowReadiness(String(workflow.integration_key ?? ''), String(workflow.workflow_key ?? '')),
     }));
     const canReviewRuns = Boolean(identity?.roles.some((role) => ['administrator', 'platform_owner'].includes(role)));
     let pendingRuns: Array<{
