@@ -136,6 +136,8 @@ export async function POST(request:NextRequest) {
           published_by:identity.userId,
           updated_at:new Date().toISOString(),
           youtube_upload_status:'not_connected',
+          artist_display_name:account.artist_name,
+          artist_handle:account.handle,
         }),
       }
     );
