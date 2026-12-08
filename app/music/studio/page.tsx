@@ -65,18 +65,25 @@ export default function MusicStudioPage() {
     setLoading(true);
     setError('');
     try {
-      const [accountResponse, projectsResponse, pricingResponse] = await Promise.all([
+      const [accountResponse, projectsResponse] = await Promise.all([
         fetch('/api/music/account', { cache: 'no-store' }),
         fetch('/api/music/projects', { cache: 'no-store' }),
-        fetch('/api/music/pricing', { cache: 'no-store' }),
       ]);
-      const accountData = await readJson(accountResponse);
-      const projectData = await readJson(projectsResponse);
-      const pricingData = await readJson(pricingResponse);
+      const [accountData, projectData] = await Promise.all([
+        readJson(accountResponse),
+        readJson(projectsResponse),
+      ]);
       setAccount(accountData.account ?? null);
       setProjects(Array.isArray(projectData.projects) ? projectData.projects : []);
-      setPricingProducts(Array.isArray(pricingData.products) ? pricingData.products : []);
-      setPricingStatus(typeof pricingData.status === 'string' ? pricingData.status : 'unavailable');
+      try {
+        const pricingResponse = await fetch('/api/music/pricing', { cache: 'no-store' });
+        const pricingData = await readJson(pricingResponse);
+        setPricingProducts(Array.isArray(pricingData.products) ? pricingData.products : []);
+        setPricingStatus(typeof pricingData.status === 'string' ? pricingData.status : 'unavailable');
+      } catch {
+        setPricingProducts([]);
+        setPricingStatus('unavailable');
+      }
       if (accountData.account) {
         setArtistName(accountData.account.artist_name || '');
         setHandle(accountData.account.handle || '');
