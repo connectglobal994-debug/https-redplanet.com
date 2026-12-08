@@ -35,6 +35,7 @@ export default function RedPlanetMusicHubPage() {
   const [playlistTitle, setPlaylistTitle] = useState('');
   const [selectedPlaylistId, setSelectedPlaylistId] = useState('');
   const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [likedTrackIds, setLikedTrackIds] = useState<string[]>([]);
   const [libraryFilter, setLibraryFilter] = useState<'all' | 'playlists' | 'artists' | 'albums' | 'downloaded'>('all');
   const [libraryViewMode, setLibraryViewMode] = useState<'grid' | 'list'>('grid');
 
@@ -61,7 +62,8 @@ export default function RedPlanetMusicHubPage() {
     Promise.all([
       fetch('/api/music/library', { cache: 'no-store' }),
       fetch('/api/music/playlists', { cache: 'no-store' }),
-    ]).then(async ([libraryResponse, playlistResponse]) => {
+      fetch('/api/music/engagement', { cache: 'no-store' }),
+    ]).then(async ([libraryResponse, playlistResponse, engagementResponse]) => {
       if (!active) return;
       if (libraryResponse.ok) {
         const data = await libraryResponse.json();
@@ -76,6 +78,15 @@ export default function RedPlanetMusicHubPage() {
         const list = Array.isArray(data.playlists) ? data.playlists : [];
         setPlaylists(list);
         if (list[0]?.id) setSelectedPlaylistId(list[0].id);
+      }
+      if (engagementResponse.ok) {
+        const data = await engagementResponse.json();
+        setLikedTrackIds(Array.isArray(data.likedTrackRefs) ? data.likedTrackRefs : []);
+        const savedRatings: Record<string, number> = {};
+        if (Array.isArray(data.ratings)) for (const item of data.ratings) {
+          if (typeof item.track_ref === 'string' && Number.isInteger(item.rating)) savedRatings[item.track_ref] = item.rating;
+        }
+        setRatings(savedRatings);
       }
     }).catch(() => {
       if (active) setLibraryMessage('Could not connect to your Music Library.');
@@ -148,6 +159,22 @@ export default function RedPlanetMusicHubPage() {
       setLibraryMessage('Track added to playlist.');
     } catch (error) {
       setLibraryMessage(error instanceof Error ? error.message : 'Track could not be added.');
+    }
+  }
+
+  async function toggleLikeTrack(trackRef: string) {
+    const wasLiked = likedTrackIds.includes(trackRef);
+    try {
+      const response = await fetch('/api/music/engagement', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: wasLiked ? 'unlike' : 'like', trackRef }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Sign in to like this track.');
+      setLikedTrackIds((current) => wasLiked ? current.filter((id) => id !== trackRef) : [...current, trackRef]);
+      setLibraryMessage(wasLiked ? 'Removed your like.' : 'You liked this track.');
+    } catch (error) {
+      setLibraryMessage(error instanceof Error ? error.message : 'Like could not be saved.');
     }
   }
 
@@ -444,24 +471,43 @@ export default function RedPlanetMusicHubPage() {
                     <div className="flex items-center gap-3 w-full sm:w-auto justify-end border-t sm:border-t-0 pt-3 sm:pt-0 border-white/5">
                       <button
                         type="button"
-                        onClick={() => toggleSaveTrack(track.id)}
+                        onClick={() => void toggleSaveTrack(track.id)}
                         className={`h-10 w-10 rounded-xl border flex items-center justify-center text-xs transition-colors ${
                           savedTrackIds.includes(track.id)
                             ? 'bg-marsRed border-marsRed text-white shadow-mars'
                             : 'border-white/10 text-neutral-400 hover:text-white'
                         }`}
                         title="Save to Library"
+                        aria-label="Save to library"
                       >
-                        ♥
+                        ▣
                       </button>
                       <button
                         type="button"
-                        onClick={() => void rateTrack(track.id, 5)}
-                        className="rounded-xl border border-white/10 px-3 py-2 text-xs text-amber-300"
-                        title="Rate this track five stars"
+                        onClick={() => void toggleLikeTrack(track.id)}
+                        className={`h-10 w-10 rounded-xl border flex items-center justify-center text-sm transition-colors ${
+                          likedTrackIds.includes(track.id)
+                            ? 'border-marsRed text-marsRed'
+                            : 'border-white/10 text-neutral-400 hover:text-white'
+                        }`}
+                        title="Like track"
+                        aria-label="Like track"
                       >
-                        ★ {ratings[track.id] ? ratings[track.id] + '/5' : 'Rate'}
+                        ♥
                       </button>
+                      <div className="flex items-center gap-0.5 rounded-xl border border-white/10 px-2 py-2" aria-label="Rate this track from one to five stars">
+                        {[1,2,3,4,5].map((rating) => (
+                          <button
+                            key={rating}
+                            type="button"
+                            onClick={() => void rateTrack(track.id, rating)}
+                            className={`text-sm ${(ratings[track.id] || 0) >= rating ? 'text-amber-300' : 'text-neutral-600'} hover:text-amber-300`}
+                            aria-label={`Rate ${rating} out of 5`}
+                          >
+                            ★
+                          </button>
+                        ))}
+                      </div>
                       <button
                         type="button"
                         onClick={() => {
