@@ -6,6 +6,22 @@ export const dynamic = 'force-dynamic';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+export async function GET(request: NextRequest) {
+  const result = await requireMusicSession(request);
+  if ('response' in result) return result.response;
+  try {
+    const [likes, ratings] = await Promise.all([
+      musicUserRest<Array<{ track_ref: string }>>(result.session,
+        'rp_music_track_likes?select=track_ref&user_id=eq.' + encodeURIComponent(result.session.userId) + '&limit=1000'),
+      musicUserRest<Array<{ track_ref: string; rating: number }>>(result.session,
+        'rp_music_track_ratings?select=track_ref,rating&user_id=eq.' + encodeURIComponent(result.session.userId) + '&limit=1000'),
+    ]);
+    return NextResponse.json({ likedTrackRefs: likes.map((item) => item.track_ref), ratings }, { headers: { 'Cache-Control': 'private, no-store' } });
+  } catch {
+    return musicError('Your track likes and ratings could not be loaded.', 503);
+  }
+}
+
 export async function POST(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
@@ -42,15 +58,11 @@ export async function POST(request: NextRequest) {
         return musicError('A listening session must contain at least 30 seconds of playback.', 400);
       }
       const isUuidTrack = UUID.test(trackRef);
-      let threshold = 30;
       if (isUuidTrack) {
         const rows = await musicUserRest<Array<{ duration_seconds: number | null }>>(result.session,
           'rp_public_music_catalogue?select=duration_seconds&track_id=eq.' + encodeURIComponent(trackRef) + '&limit=1');
-        const duration = Number(rows[0]?.duration_seconds ?? 0);
         if (!rows[0]) return musicError('Track is not in the public Red Planet catalogue.', 404);
-        if (duration > 0) threshold = Math.max(30, Math.ceil(duration * 0.5));
       }
-      if (listenedSeconds < threshold) return NextResponse.json({ ok: true, qualified: false, thresholdSeconds: threshold });
       await musicUserRest(result.session, 'rp_music_play_events', {
         method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify({
@@ -58,7 +70,7 @@ export async function POST(request: NextRequest) {
           listened_seconds: listenedSeconds, qualified_play: true,
         }),
       });
-      return NextResponse.json({ ok: true, qualified: true, thresholdSeconds: threshold }, { headers: { 'Cache-Control': 'private, no-store' } });
+      return NextResponse.json({ ok: true, qualified: true, thresholdSeconds: 30 }, { headers: { 'Cache-Control': 'private, no-store' } });
     }
     return musicError('Unsupported Music engagement action.', 400);
   } catch {
