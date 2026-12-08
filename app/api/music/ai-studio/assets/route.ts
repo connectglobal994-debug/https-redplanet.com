@@ -48,6 +48,20 @@ export async function POST(request: NextRequest) {
   if (usageScope === 'team_training_candidate' && !trainingConsent) return musicError('Explicit model-training and Red Planet sharing consent is required for team candidates.',400);
   if (usageScope === 'private_reference' && trainingConsent) return musicError('Choose team training candidate scope to request shared training review.',400);
   if (!Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > 100*1024*1024) return musicError('Reference file must be 100 MB or smaller.',413);
+  const audioAsset = ['beat','stem','reference_audio'].includes(assetType);
+  const allowedMime = audioAsset
+    ? new Set(['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/flac','audio/ogg'])
+    : new Set(['text/plain','application/pdf']);
+  const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
+  const extensionsByMime: Record<string,string[]> = {
+    'audio/mpeg':['mp3'], 'audio/wav':['wav'], 'audio/x-wav':['wav'],
+    'audio/mp4':['m4a','mp4'], 'audio/x-m4a':['m4a'],
+    'audio/flac':['flac'], 'audio/ogg':['ogg'],
+    'text/plain':['txt','md'], 'application/pdf':['pdf'],
+  };
+  if (!allowedMime.has(mime) || !extensionsByMime[mime]?.includes(extension)) {
+    return musicError('Asset type, MIME type and file extension do not match.',400);
+  }
   try {
     const accounts = await musicUserRest<Array<{id:string;account_status:string}>>(result.session,
       'rp_music_accounts?select=id,account_status&user_id=eq.' + encodeURIComponent(result.session.userId) + '&limit=1');
