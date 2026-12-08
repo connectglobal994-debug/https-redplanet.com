@@ -47,6 +47,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [bufferedProgress, setBufferedProgress] = useState<number>(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const currentTrackRef = useRef<Track | null>(null);
+  const playbackSessionRef = useRef<string | null>(null);
+  const reportedPlaybackSessionRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    currentTrackRef.current = currentTrack;
+    const nextId = currentTrack?.id ?? null;
+    const activeId = playbackSessionRef.current?.split(':')[0] ?? null;
+    if (nextId !== activeId) {
+      playbackSessionRef.current = nextId ? nextId + ':' + crypto.randomUUID() : null;
+    }
+  }, [currentTrack]);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
@@ -87,7 +99,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.preload = 'auto';
     audioRef.current = audio;
 
-    const updateTime = () => setCurrentTime(audio.currentTime);
+    const updateTime = () => {
+      setCurrentTime(audio.currentTime);
+      const active = currentTrackRef.current;
+      const session = playbackSessionRef.current;
+      if (active && session && audio.currentTime >= 30 && reportedPlaybackSessionRef.current !== session) {
+        reportedPlaybackSessionRef.current = session;
+        const playbackSessionId = session.split(':')[1] ?? '';
+        fetch('/api/music/engagement', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'play',
+            trackRef: active.id,
+            playbackSessionId,
+            listenedSeconds: Math.floor(audio.currentTime),
+          }),
+        }).catch(() => {
+          // Playback itself must never stop because an analytics request failed.
+        });
+      }
+    };
     const updateDuration = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const updateBuffered = () => {
       if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.buffered.length === 0) {
