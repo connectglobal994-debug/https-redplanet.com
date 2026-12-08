@@ -28,6 +28,7 @@ type Project = {
   label_name?: string | null;
   upc?: string | null;
   copyright_line?: string | null;
+  cover_object_path?: string | null;
   tracks: MusicTrack[];
 };
 
@@ -202,6 +203,38 @@ export default function MusicStudioPage() {
     } finally { setBusy(false); }
   }
 
+  async function uploadCover(event: FormEvent<HTMLFormElement>, project: Project) {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const file = new FormData(formElement).get('coverFile');
+    if (!(file instanceof File) || !file.size) {
+      setError('Choose a cover image first.');
+      return;
+    }
+    setBusy(true); setError(''); setMessage('');
+    try {
+      const intentResponse = await fetch('/api/music/projects/upload-url', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id, fileName: file.name, contentType: file.type, size: file.size, mediaType: 'cover' }),
+      });
+      const intent = await readJson(intentResponse);
+      const upload = await fetch(intent.uploadUrl, {
+        method: 'PUT', headers: { 'Content-Type': file.type, 'x-upsert': 'false' }, body: file,
+      });
+      if (!upload.ok) throw new Error('Private cover upload failed (' + upload.status + ').');
+      const save = await fetch('/api/music/projects', {
+        method: 'PATCH', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: project.id, action: 'update', coverObjectPath: intent.objectPath }),
+      });
+      await readJson(save);
+      setMessage('Private release artwork attached to ' + project.title + '.');
+      formElement.reset();
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Cover artwork upload failed.');
+    } finally { setBusy(false); }
+  }
+
   async function submitProject(project: Project) {
     setBusy(true); setError(''); setMessage('');
     try {
@@ -279,6 +312,7 @@ export default function MusicStudioPage() {
             <p className="text-xs uppercase tracking-widest text-marsRed">Create your Music ID</p>
             <h2 className="mt-2 text-2xl font-bold">One artist identity. Your own catalogue.</h2>
             <p className="mt-2 text-sm text-neutral-400">Create a Music ID for your artist or label workspace. It uses your verified RED PLANET sign-in but has its own music profile, releases and permissions. It does not grant access to other departments.</p>
+            <p className="mt-2 text-xs text-neutral-400">Need a RED PLANET sign-in first? <Link href="/account" className="text-neonCyan underline">Sign in or create your account</Link>, then return here to create your Music ID.</p>
             <form onSubmit={createMusicId} className="mt-5 space-y-4">
               <label className={label}>Artist / label name<input required minLength={2} maxLength={120} value={artistName} onChange={(e) => setArtistName(e.target.value)} className={input} /></label>
               <label className={label}>Music ID handle<input required minLength={2} maxLength={40} value={handle} onChange={(e) => setHandle(e.target.value.toLowerCase().replace(/^@/, ''))} className={input} placeholder="yourartistname" /><span className="mt-1 block text-[11px] text-neutral-500">Your public handle will appear as @{handle || 'yourartistname'}</span></label>
@@ -337,6 +371,13 @@ export default function MusicStudioPage() {
                   </div>
                   {project.reviewer_notes && <p className="rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-100">Reviewer notes: {project.reviewer_notes}</p>}
                   <div className="rounded-xl border border-white/5 bg-black/10 p-3 text-[10px] text-neutral-500">Label: {project.label_name || 'Not set'} · UPC/EAN: {project.upc || 'Not set'} · Copyright: {project.copyright_line || 'Not set'}</div>
+                  {(project.status === 'draft' || project.status === 'needs_changes') && (
+                    <form onSubmit={(event) => void uploadCover(event, project)} className="grid gap-3 rounded-xl border border-white/10 bg-black/20 p-4 md:grid-cols-[1fr_auto] md:items-end">
+                      <label className={label}>Cover artwork · JPEG, PNG or WebP · max 8 MB<input name="coverFile" type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" className={input} /></label>
+                      <button disabled={busy} className="rounded-xl border border-white/15 px-4 py-3 text-xs font-bold disabled:opacity-50">{project.cover_object_path ? 'Replace cover' : 'Upload cover'}</button>
+                    </form>
+                  )}
+                  <div className="text-[10px] text-neutral-500">{project.cover_object_path ? 'Private cover artwork attached' : 'No cover artwork attached yet'}</div>
                   <div className="space-y-2">
                     {project.tracks.map((track) => <div key={track.id} className="flex flex-wrap justify-between gap-2 rounded-xl border border-white/5 bg-black/20 px-3 py-2 text-sm"><span>{String(track.track_number).padStart(2,'0')} · {track.title}</span><span className="text-xs text-neutral-500">{track.duration_seconds ? Math.floor(track.duration_seconds/60)+':'+String(track.duration_seconds%60).padStart(2,'0') : 'Duration pending'}</span></div>)}
                   </div>
