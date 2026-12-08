@@ -269,7 +269,7 @@ export default function MusicStudioPage() {
       if (!upload.ok) throw new Error('Private video upload failed (' + upload.status + ').');
       const save = await fetch('/api/music/projects/videos', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: videoForm.projectId, title: videoForm.title, description: videoForm.description, videoObjectPath: intent.objectPath }),
+        body: JSON.stringify({ projectId: videoForm.projectId, title: videoForm.title, description: videoForm.description, videoObjectPath: intent.objectPath, mimeType: file.type }),
       });
       await readJson(save);
       setMessage('Music video uploaded privately and sent for review.');
