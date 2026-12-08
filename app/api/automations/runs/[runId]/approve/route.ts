@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
-import { dispatchN8nAutomation, isN8nConfigured } from '@/lib/n8n';
+import { dispatchN8nAutomation } from '@/lib/n8n';
+import { getWorkflowReadiness } from '@/lib/automationReadiness';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,8 +19,6 @@ export async function POST(
     return NextResponse.json({ error: 'Only an administrator or platform owner can approve workflow execution.' }, { status: 403 });
   }
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Workflow execution is not configured.' }, { status: 503 });
-  if (!isN8nConfigured()) return NextResponse.json({ error: 'n8n is not connected. Configure the server-side webhook and shared secret first.' }, { status: 503 });
-
   const { runId } = await context.params;
   if (!UUID.test(runId)) return NextResponse.json({ error: 'Invalid run identifier.' }, { status: 400 });
 
@@ -33,11 +32,19 @@ export async function POST(
 
     const workflows = await supabaseAdmin<Array<{
       id: string; workflow_key: string; name: string; enabled: boolean; status: string;
-      requires_approval: boolean; action_config: Record<string, unknown>;
-    }>>('rp_automation_workflows?id=eq.' + run.workflow_id + '&select=id,workflow_key,name,enabled,status,requires_approval,action_config&limit=1');
+      requires_approval: boolean; action_config: Record<string, unknown>; integration_key: string;
+    }>>('rp_automation_workflows?id=eq.' + run.workflow_id + '&select=id,workflow_key,name,enabled,status,requires_approval,action_config,integration_key&limit=1');
     const workflow = workflows[0];
     if (!workflow || !workflow.enabled || workflow.status !== 'enabled' || !workflow.requires_approval) {
       return NextResponse.json({ error: 'The workflow is not enabled or its approval gate has changed.' }, { status: 409 });
+    }
+    const readiness = getWorkflowReadiness(workflow.integration_key);
+    if (!readiness.ready) {
+      return NextResponse.json({
+        error: 'The provider connections for this workflow are no longer ready. No request was sent to n8n.',
+        status: 'WORKFLOW_INTEGRATION_NOT_READY',
+        missingRequirements: readiness.missing,
+      }, { status: 409 });
     }
 
     const sentAt = new Date().toISOString();
