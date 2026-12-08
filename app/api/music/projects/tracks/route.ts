@@ -26,9 +26,7 @@ export async function POST(request: NextRequest) {
   const isrc = typeof body.isrc === 'string' ? body.isrc.trim().toUpperCase() : null;
   if (isrc && !/^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$/.test(isrc)) return musicError('ISRC must follow the standard 12-character format.', 400);
   try {
-    const projects = await musicUserRest<Array<{ id: string }>>(result.session,
-      'rp_music_projects?select=id&music_account_id=in.(select)&id=eq.' + encodeURIComponent(projectId) + '&limit=1');
-    // The project ownership check is performed with an explicit parent-account query below.
+    // Verify project ownership through the Music ID linked to this signed-in session.
     const accounts = await musicUserRest<Array<{ id: string }>>(result.session,
       'rp_music_accounts?select=id&user_id=eq.' + encodeURIComponent(result.session.userId) + '&limit=1');
     if (!accounts[0]) return musicError('Music ID not found.', 404);
