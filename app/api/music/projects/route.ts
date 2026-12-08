@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { musicError, musicUserRest, requireMusicSession } from '@/lib/musicServer';
+import { musicError, musicUserRest, requireMusicSession, type MusicSession } from '@/lib/musicServer';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,7 +11,7 @@ type ProjectRow = {
   ai_assistance_disclosed: boolean; submitted_at: string | null; reviewer_notes: string | null; created_at: string;
 };
 
-async function getAccount(session: NonNullable<Awaited<ReturnType<typeof requireMusicSession>> extends {session:infer S}?S:never>) {
+async function getAccount(session: MusicSession) {
   const rows = await musicUserRest<MusicAccount[]>(session,
     'rp_music_accounts?select=id,account_status,artist_name,handle&user_id=eq.' + encodeURIComponent(session.userId) + '&limit=1');
   return rows[0] ?? null;
