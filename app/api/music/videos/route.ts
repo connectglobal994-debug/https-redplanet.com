@@ -17,7 +17,8 @@ type PublicVideoRow={
   mime_type:string|null;
   delivery_object_path:string|null;
   published_at:string|null;
-  rp_music_accounts?:{artist_name?:string;handle?:string}|null;
+  artist_display_name:string|null;
+  artist_handle:string|null;
 };
 
 function fail(message:string,status:number){
@@ -34,8 +35,8 @@ function present(row:PublicVideoRow){
     id:row.id,title:row.title,description:row.description,
     durationSeconds:row.duration_seconds,mimeType:row.mime_type,
     visibility:row.visibility,publishedAt:row.published_at,
-    artist:row.rp_music_accounts?.artist_name??'Independent Artist',
-    artistHandle:row.rp_music_accounts?.handle??null,
+    artist:row.artist_display_name??'Independent Artist',
+    artistHandle:row.artist_handle??null,
     videoUrl,
   };
 }
@@ -49,7 +50,7 @@ export async function GET(request:NextRequest){
       ? '&id=eq.'+encodeURIComponent(id)+'&visibility=in.(public,unlisted)'
       : '&visibility=eq.public';
     const rows=await supabasePublic<PublicVideoRow[]>(
-      'rp_music_project_videos?select=id,title,description,duration_seconds,status,visibility,mime_type,delivery_object_path,published_at,rp_music_accounts(artist_name,handle)'
+      'rp_music_project_videos?select=id,title,description,duration_seconds,status,visibility,mime_type,delivery_object_path,published_at,artist_display_name,artist_handle'
       +'&status=eq.published'+filters+'&order=published_at.desc&limit='+(id?'1':'100')
     );
     const videos=rows.filter(row=>row.delivery_object_path&&row.mime_type&&row.status==='published').map(present);
