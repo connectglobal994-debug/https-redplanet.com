@@ -2,7 +2,7 @@
 -- Music account creation must use the authenticated RPC so the artist profile and Music ID stay linked.
 drop policy if exists rp_music_account_insert on public.rp_music_accounts;
 drop policy if exists rp_music_account_read on public.rp_music_accounts;
-create policy rp_music_account_read_public on public.rp_music_accounts for select to anon
+create policy rp_music_account_read_public on public.rp_music_accounts for select to anon,authenticated
 using (public_profile and account_status='active');
 create policy rp_music_account_read_owner_staff on public.rp_music_accounts for select to authenticated
 using (user_id=(select auth.uid())
