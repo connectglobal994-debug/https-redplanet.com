@@ -7,7 +7,7 @@ type Tab = 'memory' | 'pins' | 'library' | 'plugins' | 'charts';
 type MemoryItem = { id:string; label:string; memory_category:string; content:string; use_in_ai_context:boolean; status:string };
 type PinItem = { id:string; conversation_id:string; label:string|null; created_at:string };
 type LibraryItem = { id:string; original_filename:string; item_type:string; mime_type:string; byte_size:number; title:string|null; tags:string[]; processing_status:string };
-type PluginItem = { plugin_key:string; display_name:string; category:string; description:string; risk_tier:string; enabled:boolean; availability:string; connection:{status:string} };
+type PluginItem = { plugin_key:string; display_name:string; category:string; description:string; connection_type:string; risk_tier:string; enabled:boolean; availability:string; connection:{status:string} };
 type ArtifactItem = { id:string; artifact_type:string; title:string; payload:Record<string,unknown>; created_at:string };
 
 function formatBytes(value:number) {
