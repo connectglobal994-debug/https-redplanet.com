@@ -361,7 +361,7 @@ export async function POST(req: NextRequest) {
   if (typeof parsedBody !== 'object' || parsedBody === null || Array.isArray(parsedBody)) {
     return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
   }
-  const requestBody = parsedBody as { messages?: unknown; allowExternalLLM?: unknown; conversationId?: unknown; attachmentIds?: unknown };
+  const requestBody = parsedBody as { messages?: unknown; allowExternalLLM?: unknown; conversationId?: unknown; attachmentIds?: unknown; provider?: unknown };
   const userId = await getAuthenticatedUserId(req);
   if (!userId) {
     return NextResponse.json({ error: 'Sign in to use the Red Planet knowledge assistant.' }, { status: 401 });
@@ -384,16 +384,22 @@ export async function POST(req: NextRequest) {
   }
 
   const aiMode: 'reference' | 'model' = requestBody.allowExternalLLM === true ? 'model' : 'reference';
+  const providerChoice = requestBody.provider === undefined ? 'auto' : requestBody.provider;
+  if (!['auto', 'openai', 'anthropic', 'gemini'].includes(String(providerChoice))) {
+    return NextResponse.json({ error: 'Choose auto, OpenAI, Claude or Gemini as the model provider.' }, { status: 400 });
+  }
   let conversationId: string;
   let attachmentContext = '';
   let attachmentNames: string[] = [];
   let attachmentIds: string[] = [];
+  let attachmentMedia: ModelMediaInput[] = [];
   try {
     conversationId = await getOrCreateConversation(req, userId, requestBody.conversationId, lastUserMessage, aiMode);
     const attachments = await loadTextAttachments(req, userId, conversationId, requestBody.attachmentIds);
     attachmentContext = attachments.context;
     attachmentNames = attachments.names;
     attachmentIds = attachments.ids;
+    attachmentMedia = attachments.media;
   } catch (error) {
     return NextResponse.json({
       error: error instanceof Error ? error.message : 'Could not load the saved AI conversation or attachments.',
@@ -403,7 +409,7 @@ export async function POST(req: NextRequest) {
 
   await persistChatMessage(req, userId, conversationId, 'user', lastUserMessage,
     aiMode === 'model' ? 'model_request' : 'reference_request',
-    { attachmentIds, attachmentNames });
+    { attachmentIds, attachmentNames, providerChoice });
 
   // Free, authenticated reference mode is the default. It does not call an LLM
   // or transmit the user's question to an external model provider.
@@ -433,6 +439,41 @@ export async function POST(req: NextRequest) {
         status: 'REFERENCE_UNAVAILABLE',
       }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
+  }
+
+  const providerKeys = {
+    openai: process.env.OPENAI_API_KEY,
+    anthropic: process.env.ANTHROPIC_API_KEY,
+    gemini: process.env.GEMINI_API_KEY,
+  };
+  const providerOrder = providerChoice === 'auto'
+    ? ['openai', 'anthropic', 'gemini'] as const
+    : [providerChoice as 'openai' | 'anthropic' | 'gemini'];
+  const availableProviderOrder = providerOrder.filter((provider) => Boolean(providerKeys[provider]?.trim()));
+  if (providerChoice !== 'auto' && availableProviderOrder.length === 0) {
+    return NextResponse.json({
+      error: 'The selected AI provider is not configured by the administrator yet.',
+      status: 'AI_PROVIDER_NOT_CONFIGURED',
+      provider: providerChoice,
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (availableProviderOrder.length === 0) {
+    return NextResponse.json({
+      error: 'Red Planet AI model access is not configured yet. The administrator must add at least one server-side provider key.',
+      status: 'AI_NOT_CONFIGURED',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (attachmentMedia.length > 0 && !availableProviderOrder.includes('openai')) {
+    return NextResponse.json({
+      error: 'Image and PDF analysis currently requires the OpenAI Responses provider. It is not configured on this deployment yet.',
+      status: 'AI_MULTIMODAL_PROVIDER_REQUIRED',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (attachmentMedia.length > 0 && availableProviderOrder[0] !== 'openai') {
+    return NextResponse.json({
+      error: 'Select OpenAI for image and PDF analysis. Other providers remain available for text-only chats.',
+      status: 'AI_MULTIMODAL_PROVIDER_REQUIRED',
+    }, { status: 409, headers: { 'Cache-Control': 'no-store' } });
   }
 
   // Every external model request must pass the server-side usage gate first.
