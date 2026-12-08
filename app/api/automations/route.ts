@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { isN8nConfigured } from '@/lib/n8n';
+import { getWorkflowReadiness } from '@/lib/automationReadiness';
 import { hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 
@@ -36,7 +37,11 @@ export async function GET(request: NextRequest) {
       console.error('Automation catalogue read failed:', response.status);
       return NextResponse.json({ error: 'Could not load automation workflows.' }, { status: 503 });
     }
-    const workflows = await response.json();
+    const workflowRows = await response.json() as Array<Record<string, unknown>>;
+    const workflows = workflowRows.map((workflow) => ({
+      ...workflow,
+      readiness: getWorkflowReadiness(String(workflow.integration_key ?? ''), String(workflow.workflow_key ?? '')),
+    }));
     const canReviewRuns = Boolean(identity?.roles.some((role) => ['administrator', 'platform_owner'].includes(role)));
     let pendingRuns: Array<{
       id: string;

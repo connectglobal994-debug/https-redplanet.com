@@ -19,6 +19,19 @@ const ALLOWED: Record<string, string[]> = {
   'text/markdown': ['md','markdown'],
   'text/csv': ['csv'],
   'application/json': ['json'],
+  'application/pdf': ['pdf'],
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+  'text/html': ['html','htm'],
+  'application/xml': ['xml'],
+  'text/xml': ['xml'],
+  'application/rtf': ['rtf'],
+  'text/rtf': ['rtf'],
+  'image/jpeg': ['jpg','jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'image/gif': ['gif'],
 };
 
 function encodedPath(path: string) {
@@ -40,10 +53,11 @@ export async function POST(request: NextRequest) {
   const size = typeof body.size === 'number' ? body.size : Number.NaN;
   const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
   if (!UUID.test(conversationId) || !fileName || !ALLOWED[contentType]?.includes(extension)) {
-    return NextResponse.json({ error: 'For this first file release, attach TXT, Markdown, CSV or JSON files.' }, { status: 400 });
+    return NextResponse.json({ error: 'Attach a supported text file, CSV, JSON, PDF, Word, PowerPoint, Excel or JPG, PNG, WEBP or GIF image.' }, { status: 400 });
   }
-  if (!Number.isFinite(size) || size <= 0 || size > 10 * 1024 * 1024) {
-    return NextResponse.json({ error: 'Text files must be between 1 byte and 10 MB.' }, { status: 413 });
+  const maxBytes = contentType.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
+  if (!Number.isFinite(size) || size <= 0 || size > maxBytes) {
+    return NextResponse.json({ error: contentType.startsWith('image/') ? 'Images must be between 1 byte and 5 MB.' : 'Documents must be between 1 byte and 10 MB.' }, { status: 413 });
   }
 
   try {

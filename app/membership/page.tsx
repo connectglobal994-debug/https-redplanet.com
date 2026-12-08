@@ -6,7 +6,7 @@ export default function MembershipPage() {
       <header className="mx-auto mb-10 max-w-3xl text-center">
         <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">One RED PLANET account</p>
         <h1 className="mt-4 text-4xl font-black uppercase tracking-wide">Membership</h1>
-        <p className="mt-4 text-sm leading-6 text-neutral-400">Start free and use the connected RED PLANET ecosystem. Upgrade to Pro when you need higher AI and workspace allowances. Prices are displayed in US dollars.</p>
+        <p className="mt-4 text-sm leading-6 text-neutral-400">Start free in the RED PLANET ecosystem. Ecosystem membership, AI Chat and AI Music are separately entitled products: paying for one AI product does not unlock the other. Prices are displayed in US dollars.</p>
       </header>
 
       <section className="grid gap-5 md:grid-cols-3">
@@ -30,11 +30,11 @@ export default function MembershipPage() {
           <p className="mt-1 text-xs text-neutral-500">USD · 30-day access term</p>
           <p className="mt-4 text-xs leading-5 text-neutral-400">The most flexible option: a smaller commitment. Automatic renewal is not active yet; a member will need an explicit renewal checkout until recurring billing is implemented.</p>
           <ul className="mt-5 space-y-3 text-sm text-neutral-300">
-            <li>• Higher AI usage allowances</li>
-            <li>• More saved conversations and projects</li>
-            <li>• Expanded private knowledge and file capacity</li>
-            <li>• Additional AI Studio and creator-tool allowances</li>
+            <li>• Expanded RED PLANET ecosystem workspace allowances</li>
+            <li>• More saved ecosystem projects</li>
+            <li>• Additional collaboration and member tools</li>
             <li>• Priority support where available</li>
+            <li>• Does not include separate AI Chat or AI Music subscriptions</li>
           </ul>
           <span className="mt-8 inline-flex rounded-xl border border-amber-400/25 px-4 py-3 text-xs font-bold text-amber-200">Checkout not yet enabled</span>
         </article>
@@ -52,6 +52,30 @@ export default function MembershipPage() {
           </ul>
           <span className="mt-8 inline-flex rounded-xl border border-amber-400/25 px-4 py-3 text-xs font-bold text-amber-200">Checkout not yet enabled</span>
         </article>
+      </section>
+
+      <section className="mt-8 space-y-5">
+        <div className="text-center">
+          <p className="text-xs uppercase tracking-[0.22em] text-neonCyan">Separate AI products</p>
+          <h2 className="mt-2 text-2xl font-black uppercase">Choose what you use</h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-neutral-400">AI Chat and AI Music have separate product subscriptions, usage entitlements, payment records and cancellation states. Purchasing either one will not activate the other.</p>
+        </div>
+        <div className="grid gap-5 md:grid-cols-2">
+          <article className="rounded-2xl border border-neonCyan/30 bg-neonCyan/[0.035] p-6">
+            <p className="text-xs uppercase tracking-wider text-neonCyan">AI Chat</p>
+            <h3 className="mt-2 text-2xl font-bold">Red Planet Intelligence</h3>
+            <p className="mt-2 text-sm leading-6 text-neutral-400">Conversational AI, research, files, personal memory, saved charts and connected tools. Model usage is metered separately from music generation.</p>
+            <p className="mt-4 text-xs text-amber-200">Proposed AI Chat pricing is shown in the AI workspace. Checkout is not enabled.</p>
+            <a href="/ai#ai-pricing" className="mt-5 inline-flex rounded-xl border border-white/15 px-4 py-3 text-sm font-bold">View AI Chat plans</a>
+          </article>
+          <article className="rounded-2xl border border-white/10 bg-white/[0.025] p-6">
+            <p className="text-xs uppercase tracking-wider text-neutral-400">AI Music</p>
+            <h3 className="mt-2 text-2xl font-bold">Red Planet Music Studio</h3>
+            <p className="mt-2 text-sm leading-6 text-neutral-400">Music generation, creator projects, exports and usage credits. It has its own plan, usage ledger and payment lifecycle, independent of AI Chat.</p>
+            <p className="mt-4 text-xs text-amber-200">AI Music pricing and credit bundles require approval before checkout.</p>
+            <a href="/music" className="mt-5 inline-flex rounded-xl border border-white/15 px-4 py-3 text-sm font-bold">Explore Music Studio</a>
+          </article>
+        </div>
       </section>
 
       <section className="mt-8 rounded-2xl border border-white/10 p-5">

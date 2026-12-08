@@ -9,12 +9,14 @@ export async function GET(request: NextRequest) {
   if (!userId) return NextResponse.json({ error: 'Sign in to view AI provider status.' }, { status: 401 });
 
   const providers = [
-    { id: 'anthropic', name: 'Claude', configured: Boolean(process.env.ANTHROPIC_API_KEY) },
-    { id: 'gemini', name: 'Gemini', configured: Boolean(process.env.GEMINI_API_KEY) },
+    { id: 'openai', name: 'OpenAI · GPT', configured: Boolean(process.env.OPENAI_API_KEY), model: process.env.OPENAI_MODEL || 'gpt-6.2-sol' },
+    { id: 'anthropic', name: 'Anthropic · Claude', configured: Boolean(process.env.ANTHROPIC_API_KEY), model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5' },
+    { id: 'gemini', name: 'Google · Gemini', configured: Boolean(process.env.GEMINI_API_KEY), model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
   ];
   return NextResponse.json({
     providers,
     modelModeAvailable: providers.some((provider) => provider.configured),
-    defaultMode: providers.some((provider) => provider.configured) ? 'reference' : 'reference',
+    defaultMode: 'reference',
+    defaultProvider: 'auto',
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

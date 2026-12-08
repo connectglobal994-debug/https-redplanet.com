@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
-import { isN8nConfigured } from '@/lib/n8n';
+import { getWorkflowReadiness } from '@/lib/automationReadiness';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -30,18 +30,21 @@ export async function PATCH(
   if (!['enabled', 'paused', 'draft'].includes(status)) {
     return NextResponse.json({ error: 'Choose enabled, paused or draft.' }, { status: 400 });
   }
-  if (status === 'enabled' && !isN8nConfigured()) {
-    return NextResponse.json({
-      error: 'n8n is not connected yet. Add the server-only N8N_WEBHOOK_URL and N8N_SHARED_SECRET before enabling external workflows.',
-      status: 'N8N_NOT_CONFIGURED',
-    }, { status: 409 });
-  }
-
   try {
-    const rows = await supabaseAdmin<Array<{ id: string; workflow_key: string; status: string; enabled: boolean }>>(
-      'rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,status,enabled&limit=1',
+    const rows = await supabaseAdmin<Array<{ id: string; workflow_key: string; integration_key: string; status: string; enabled: boolean }>>(
+      'rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,integration_key,status,enabled&limit=1',
     );
     if (!rows[0]) return NextResponse.json({ error: 'Workflow not found.' }, { status: 404 });
+    if (status === 'enabled') {
+      const readiness = getWorkflowReadiness(rows[0].integration_key, rows[0].workflow_key);
+      if (!readiness.ready) {
+        return NextResponse.json({
+          error: 'This workflow cannot be enabled until its specific provider connections are configured.',
+          status: 'WORKFLOW_INTEGRATION_NOT_READY',
+          missingRequirements: readiness.missing,
+        }, { status: 409 });
+      }
+    }
     const updated = await supabaseAdmin<Array<{ id: string; workflow_key: string; status: string; enabled: boolean }>>(
       'rp_automation_workflows?id=eq.' + workflowId,
       {
