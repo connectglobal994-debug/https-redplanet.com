@@ -36,7 +36,7 @@ export async function PATCH(
     );
     if (!rows[0]) return NextResponse.json({ error: 'Workflow not found.' }, { status: 404 });
     if (status === 'enabled') {
-      const readiness = getWorkflowReadiness(rows[0].integration_key);
+      const readiness = getWorkflowReadiness(rows[0].integration_key, rows[0].workflow_key);
       if (!readiness.ready) {
         return NextResponse.json({
           error: 'This workflow cannot be enabled until its specific provider connections are configured.',
