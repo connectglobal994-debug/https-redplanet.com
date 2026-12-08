@@ -7,6 +7,23 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
 const TYPES = new Set(['beat','stem','reference_audio','lyrics','style_guide','prompt_notes']);
 
+async function signPrivateReference(session: {url:string;key:string;token:string}, objectPath: string): Promise<string|null> {
+  if (!objectPath || objectPath.length > 1024 || objectPath.startsWith('/')) return null;
+  const safe = objectPath.split('/').map(encodeURIComponent).join('/');
+  const response = await fetch(session.url + '/storage/v1/object/sign/rp-music-ai-training-private/' + safe, {
+    method:'POST',
+    headers:{apikey:session.key,Authorization:'Bearer '+session.token,'Content-Type':'application/json'},
+    body:JSON.stringify({expiresIn:300}),
+    cache:'no-store',
+    signal:AbortSignal.timeout(8000),
+  });
+  if (!response.ok) return null;
+  const data = await response.json().catch(()=>({})) as {signedURL?:unknown;signedUrl?:unknown};
+  const signed = typeof data.signedURL==='string' ? data.signedURL : typeof data.signedUrl==='string' ? data.signedUrl : null;
+  if (!signed) return null;
+  try { return new URL(signed,session.url).toString(); } catch { return null; }
+}
+
 export async function GET(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
@@ -18,7 +35,11 @@ export async function GET(request: NextRequest) {
       musicUserRest<Array<Record<string,unknown>>>(result.session,
         'rp_music_ai_training_assets?select=id,title,asset_type,file_name,mime_type,file_size_bytes,description,usage_scope,status,provider_sync_status,created_at&usage_scope=eq.team_training_candidate&status=eq.approved_for_shared_library&order=created_at.desc&limit=100'),
     ]);
-    return NextResponse.json({ assets: own, sharedLibrary: shared }, { headers:{'Cache-Control':'private, no-store'} });
+    const enriched = await Promise.all(own.map(async (asset) => ({
+      ...asset,
+      preview_url: typeof asset.object_path === 'string' ? await signPrivateReference(result.session, asset.object_path) : null,
+    })));
+    return NextResponse.json({ assets: enriched, sharedLibrary: shared }, { headers:{'Cache-Control':'private, no-store'} });
   } catch {
     return musicError('AI Music reference library could not be loaded.',503);
   }
