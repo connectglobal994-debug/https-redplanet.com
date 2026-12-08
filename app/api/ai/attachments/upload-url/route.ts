@@ -28,7 +28,6 @@ const ALLOWED: Record<string, string[]> = {
   'text/xml': ['xml'],
   'application/rtf': ['rtf'],
   'text/rtf': ['rtf'],
-  'text/plain': ['txt'], 
   'image/jpeg': ['jpg','jpeg'],
   'image/png': ['png'],
   'image/webp': ['webp'],
@@ -54,7 +53,7 @@ export async function POST(request: NextRequest) {
   const size = typeof body.size === 'number' ? body.size : Number.NaN;
   const extension = fileName.includes('.') ? fileName.split('.').pop()!.toLowerCase() : '';
   if (!UUID.test(conversationId) || !fileName || !ALLOWED[contentType]?.includes(extension)) {
-    return NextResponse.json({ error: 'Attach TXT, Markdown, CSV, JSON, PDF or a JPG, PNG, WEBP or GIF image.' }, { status: 400 });
+    return NextResponse.json({ error: 'Attach a supported text file, CSV, JSON, PDF, Word, PowerPoint, Excel or JPG, PNG, WEBP or GIF image.' }, { status: 400 });
   }
   const maxBytes = contentType.startsWith('image/') ? 5 * 1024 * 1024 : 10 * 1024 * 1024;
   if (!Number.isFinite(size) || size <= 0 || size > maxBytes) {
