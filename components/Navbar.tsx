@@ -61,7 +61,7 @@ const SYNDICATE_CHANNELS = [
     name: 'WIN',
     handle: '@wwwinana',
     type: 'Instagram · Official Artist Channel',
-    href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/',
+    href: 'https://www.instagram.com/wwwinana?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==',
     featured: true,
   },
   {
@@ -136,7 +136,7 @@ export default function Sidebar() {
 
       {/* Flagship Artist Spotlight Card: WIN */}
       <a
-        href="https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/"
+        href="https://www.instagram.com/wwwinana?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw=="
         target="_blank"
         rel="noreferrer"
         className="mx-2 mb-6 p-3.5 rounded-2xl bg-gradient-to-br from-marsRed/20 via-obsidian to-deepSpace border border-marsRed/40 hover:border-marsRed transition-all shadow-mars group block"
