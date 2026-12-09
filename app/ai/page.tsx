@@ -110,11 +110,35 @@ export default function RedPlanetAIPage() {
   const [n8nConfigured, setN8nConfigured] = useState(false);
   const [identity, setIdentity] = useState<AccountIdentity | null>(null);
   const [automationActionId, setAutomationActionId] = useState<string | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [typingMessageId, setTypingMessageId] = useState<string | null>(null);
+  const [typedCharacters, setTypedCharacters] = useState(0);
+  const feedRef = useRef<HTMLDivElement>(null);
 
+  // The API currently returns a completed JSON response. Reveal it progressively in the UI
+  // so the text flows downward; this is not upstream provider token streaming.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, loading]);
+    if (!typingMessageId) return;
+    const activeMessage = messages.find((message) => message.id === typingMessageId);
+    if (!activeMessage || activeMessage.role !== 'assistant') {
+      setTypingMessageId(null);
+      return;
+    }
+    if (typedCharacters >= activeMessage.content.length) {
+      setTypingMessageId(null);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setTypedCharacters((current) => Math.min(activeMessage.content.length, current + 4));
+    }, 12);
+    return () => window.clearTimeout(timer);
+  }, [messages, typingMessageId, typedCharacters]);
+
+  // Keep the newest answer in the chat pane, not underneath the fixed global player.
+  useEffect(() => {
+    const feed = feedRef.current;
+    if (!feed) return;
+    feed.scrollTo({ top: feed.scrollHeight, behavior: typingMessageId ? 'auto' : 'smooth' });
+  }, [messages, loading, typedCharacters, typingMessageId]);
 
   useEffect(() => {
     let active = true;
@@ -181,7 +205,7 @@ export default function RedPlanetAIPage() {
 
   async function sendMessage() {
     const trimmed = input.trim();
-    if (!trimmed || loading || !sessionReady || !authenticated) return;
+    if (!trimmed || loading || typingMessageId || !sessionReady || !authenticated) return;
 
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', content: trimmed };
     const nextMessages = [...messages, userMsg];
@@ -206,7 +230,17 @@ export default function RedPlanetAIPage() {
       }
 
       if (typeof data.conversationId === 'string') setConversationId(data.conversationId);
-      setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, provider: data.source, sources: Array.isArray(data.sources) ? data.sources : [] }]);
+      const assistantMessage: Message = {
+        id: crypto.randomUUID(),
+        role: 'assistant',
+        content: typeof data.reply === 'string' ? data.reply : 'The assistant returned an empty response.',
+        mode: data.mode,
+        provider: data.source,
+        sources: Array.isArray(data.sources) ? data.sources : [],
+      };
+      setMessages((prev) => [...prev, assistantMessage]);
+      setTypedCharacters(0);
+      setTypingMessageId(assistantMessage.id);
       setAttachments([]);
       setAttachmentMessage('');
     } catch {
@@ -282,6 +316,8 @@ export default function RedPlanetAIPage() {
       if (!response.ok) throw new Error(data.error || 'Could not start a new conversation.');
       setConversationId(data.conversation.id);
       setMessages(INITIAL_MESSAGES);
+      setTypingMessageId(null);
+      setTypedCharacters(0);
       setAttachments([]);
       setError(null);
       setAttachmentMessage('New private conversation started.');
@@ -395,7 +431,7 @@ export default function RedPlanetAIPage() {
   }
 
   return (
-    <main className="flex-1 flex flex-col px-6 py-8 max-w-5xl mx-auto w-full min-h-screen space-y-16 font-mono">
+    <main className="flex-1 flex flex-col px-4 py-8 pb-40 sm:px-6 max-w-5xl mx-auto w-full min-h-screen space-y-16 font-mono">
       
       {/* Header Command Area */}
       <header className="flex flex-col md:flex-row justify-between items-start md:items-center border-b border-white/10 pb-6 gap-4">
@@ -561,72 +597,72 @@ export default function RedPlanetAIPage() {
             <button type="button" disabled={!authenticated || loading} onClick={() => void startNewConversation()} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan disabled:opacity-40">New chat</button>
           </div>
         </div>
-        <div className="glass-panel-strong rounded-3xl border border-white/15 overflow-hidden flex flex-col shadow-2xl h-[600px]">
-          
-          {/* Chat Feed */}
-          <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-            {messages.map((m) => (
-              <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className={`max-w-[85%] rounded-2xl px-5 py-4 text-sm leading-relaxed ${
-                    m.role === 'user'
-                      ? 'bg-marsRed text-white shadow-mars'
-                      : 'bg-obsidian border border-white/10 text-neutral-200 shadow-glass'
-                  }`}
-                >
-                  {m.role === 'assistant' && (
-                    <div className="text-[10px] text-neonCyan mb-1 uppercase tracking-widest font-bold">
-                      [RED PLANET INTELLIGENCE NODE]
-                    </div>
-                  )}
-                  {m.content}
-                  {m.sources && m.sources.length > 0 && (
-                    <div className="mt-4 border-t border-white/10 pt-3">
-                      <p className="mb-2 text-[10px] uppercase tracking-wider text-neonCyan">Sources</p>
-                      <ul className="space-y-1">
-                        {m.sources.map((source) => (
-                          <li key={source.url || source.course_code || source.title} className="text-[11px] text-neutral-400">
-                            {source.url ? (
-                              <a href={source.url} target="_blank" rel="noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white">
-                                {source.title} ↗
-                              </a>
-                            ) : (
-                              <span>{source.course_code || 'Red Planet reference'} · {source.title}</span>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {m.mode === 'offline_reference' && (
-                    <p className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300">Offline reference · no model credits used</p>
-                  )}
+        <div className="relative flex h-[min(72vh,780px)] min-h-[440px] flex-col overflow-hidden rounded-3xl border border-red-500/25 bg-[radial-gradient(ellipse_at_top,rgba(127,29,29,0.16),transparent_55%),rgba(7,7,12,0.96)]">
+
+          {/* Conversation feed */}
+          <div ref={feedRef} aria-live="polite" aria-relevant="additions text" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-6 pb-10 sm:px-7">
+            <div className="mx-auto w-full max-w-4xl space-y-7">
+              {messages.map((m) => {
+                const visibleContent = m.id === typingMessageId
+                  ? m.content.slice(0, typedCharacters)
+                  : m.content;
+                return (
+                  <div key={m.id} className={m.role === 'user' ? 'flex justify-end' : 'flex justify-start'}>
+                    {m.role === 'user' ? (
+                      <div className="max-w-[88%] rounded-2xl rounded-br-md border border-red-400/20 bg-red-950/70 px-4 py-3 text-sm leading-7 text-white shadow-[0_8px_32px_rgba(127,29,29,0.16)] whitespace-pre-wrap break-words">
+                        {visibleContent}
+                      </div>
+                    ) : (
+                      <article className="w-full max-w-4xl py-1 text-[15px] leading-8 text-neutral-100">
+                        <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-red-300/90">
+                          <span className="inline-block h-2 w-2 rounded-full bg-red-500 shadow-[0_0_12px_rgba(239,68,68,0.9)]" />
+                          Red Planet AI
+                        </div>
+                        <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{visibleContent}</div>
+                        {m.sources && m.sources.length > 0 && (
+                          <div className="mt-5 border-t border-white/10 pt-3">
+                            <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-neonCyan">Sources</p>
+                            <ul className="space-y-1">
+                              {m.sources.map((source) => (
+                                <li key={source.url || source.course_code || source.title} className="text-xs leading-6 text-neutral-400">
+                                  {source.url ? (
+                                    <a href={source.url} target="_blank" rel="noreferrer" className="underline decoration-white/30 underline-offset-2 hover:text-white">
+                                      {source.title} ↗
+                                    </a>
+                                  ) : (
+                                    <span>{source.course_code || 'Red Planet reference'} · {source.title}</span>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+                        {m.mode === 'offline_reference' && (
+                          <p className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300">Approved reference retrieval · no model credits used</p>
+                        )}
+                      </article>
+                    )}
+                  </div>
+                );
+              })}
+
+              {loading && (
+                <div role="status" className="flex items-center gap-3 py-3 text-sm text-neutral-400">
+                  <span className="inline-flex h-2 w-2 animate-pulse rounded-full bg-red-500" />
+                  <span>Preparing your answer…</span>
                 </div>
-              </div>
-            ))}
+              )}
+              {typingMessageId && (
+                <span className="sr-only" role="status">Revealing assistant answer</span>
+              )}
 
-            {loading && (
-              <div className="flex justify-start">
-                <div className="bg-obsidian border border-white/10 rounded-2xl px-5 py-4 text-sm text-neutral-400 flex items-center gap-2">
-                  <span className="text-neonCyan">Processing Neural Matrix</span>
-                  <span className="inline-flex gap-1">
-                    <span className="animate-pulse text-marsRed">●</span>
-                    <span className="animate-pulse [animation-delay:150ms] text-marsRed">●</span>
-                    <span className="animate-pulse [animation-delay:300ms] text-marsRed">●</span>
-                  </span>
+              {error && (
+                <div role="alert" className="rounded-xl border border-red-900/50 bg-red-950/35 px-4 py-3 text-xs text-red-300">
+                  {error}
                 </div>
-              </div>
-            )}
-
-            {error && (
-              <div className="text-xs text-red-400 bg-red-950/40 border border-red-900/50 rounded-xl px-4 py-3">
-                {error}
-              </div>
-            )}
-
-            <div ref={bottomRef} />
+              )}
+            </div>
           </div>
-
           {/* Private text file attachments */}
           <div className="border-t border-white/10 px-4 pt-3 bg-obsidian/90">
             <div className="flex flex-wrap items-center gap-2">
@@ -675,7 +711,7 @@ export default function RedPlanetAIPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              disabled={!sessionReady || !authenticated || loading}
+              disabled={!sessionReady || !authenticated || loading || typingMessageId !== null}
               placeholder="Ask about Red Planet, team responsibilities, operating procedures or media guidelines..."
               rows={2}
               className="flex-1 resize-none bg-deepSpace border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-neonCyan/50"
@@ -683,7 +719,7 @@ export default function RedPlanetAIPage() {
             <button
               type="button"
               onClick={sendMessage}
-              disabled={loading || !input.trim() || !sessionReady || !authenticated}
+              disabled={loading || typingMessageId !== null || !input.trim() || !sessionReady || !authenticated}
               className="bg-neonCyan hover:bg-neonCyan/80 disabled:opacity-40 disabled:cursor-not-allowed text-deepSpace font-bold px-6 py-4 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-cyan"
             >
               Transmit
