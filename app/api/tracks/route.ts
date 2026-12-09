@@ -119,8 +119,17 @@ export async function GET(request: NextRequest) {
         'artwork_delivery_path','duration_seconds','explicit_content','release_slug',
         'release_title','release_type','release_date','published_at','artist_name','genre','description',
       ].join(',');
-      const res = await fetch(baseUrl + '/rest/v1/rp_public_music_catalogue?select=' + columns
-        + '&order=published_at.desc.nullslast&limit=500',
+      const catalogueUrl = new URL(baseUrl + '/rest/v1/rp_public_music_catalogue');
+      catalogueUrl.searchParams.set('select', columns);
+      if (requestedIds) {
+        // Resolve saved member-library IDs directly, even when a catalogue grows beyond the browse window.
+        catalogueUrl.searchParams.set('track_id', 'in.(' + [...requestedIds].join(',') + ')');
+        catalogueUrl.searchParams.set('limit', '100');
+      } else {
+        catalogueUrl.searchParams.set('order', 'published_at.desc.nullslast');
+        catalogueUrl.searchParams.set('limit', '500');
+      }
+      const res = await fetch(catalogueUrl.toString(),
         { headers: apiHeaders(publishableKey), cache: 'no-store', signal: AbortSignal.timeout(10000) });
       if (res.ok) { rows = await res.json() as CatalogueRow[]; supabaseAvailable = true; }
       else console.warn('Supabase published music catalogue returned:', res.status);
