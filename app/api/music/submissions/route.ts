@@ -240,14 +240,13 @@ export async function POST(request: NextRequest) {
       }),
     });
 
-    if (action === 'submit') {
-      try {
-        await userRest(url, anon, token, 'music_submissions?id=eq.' + submissionId, {
-          method: 'PATCH',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({ status: 'submitted', submitted_at: new Date().toISOString(), updated_at: new Date().toISOString() }),
-        });
-      } catch (error) {
+    return NextResponse.json({
+      ok: true,
+      submissionId,
+      status: 'draft',
+      message: 'Your music files and private draft are saved. Continue in Music Studio for the paid review and publication workflow.',
+    }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+  } catch (error) {
         console.warn('Music submission saved as draft after submit transition failed:', error instanceof Error ? error.message : 'unknown error');
         return NextResponse.json({
           ok: true,
