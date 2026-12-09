@@ -40,8 +40,8 @@ type Project = {
   tracks: MusicTrack[];
 };
 
-const panel = 'rounded-2xl border border-white/10 bg-white/[0.03] p-5';
-const input = 'mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
+const panel = 'rounded-2xl border border-red-500/20 bg-[linear-gradient(145deg,rgba(127,29,29,0.12),rgba(9,9,14,0.92)_48%,rgba(7,7,12,0.98))] p-5 shadow-[0_0_30px_rgba(220,38,38,0.06)]';
+const input = 'mt-2 w-full rounded-xl border border-red-500/20 bg-black/45 px-3 py-3 text-sm text-white focus:border-red-400/70 focus:outline-none focus:ring-1 focus:ring-red-500/20';
 const label = 'block text-xs text-neutral-400';
 
 async function readJson(response: Response) {
@@ -343,18 +343,23 @@ export default function MusicStudioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
+    <main className="min-h-screen bg-[radial-gradient(ellipse_at_12%_0%,rgba(153,27,27,0.2),transparent_38%),radial-gradient(ellipse_at_88%_24%,rgba(8,145,178,0.08),transparent_30%),#07070b] px-5 py-10 pb-40 text-white md:px-8">
       <div className="mx-auto max-w-6xl space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
+        <header className="relative overflow-hidden rounded-3xl border border-red-500/30 bg-[linear-gradient(120deg,rgba(69,10,10,0.86),rgba(7,7,12,0.96)_58%,rgba(8,47,73,0.32))] p-6 shadow-[0_0_55px_rgba(220,38,38,0.12)] sm:p-8">
           <div>
-            <p className="text-xs uppercase tracking-[0.24em] text-neonCyan">Red Planet Music · Artist workspace</p>
-            <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Music Studio</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Your dedicated music identity, release projects, private masters and video submissions. Listener libraries and artist projects are kept separate from the general website workspace.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.28em] text-red-300">RED PLANET MUSIC · CREATOR SYSTEMS</p>
+            <h1 className="mt-3 text-3xl font-black uppercase tracking-tight sm:text-5xl">Music Studio</h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-300">Create your artist identity, build a personal release catalogue, upload private masters and submit music videos. Your artist workspace is separate from your listener library and other departments.</p>
+            <div className="mt-5 flex flex-wrap gap-2 text-[10px] font-bold uppercase tracking-wider">
+              <span className="rounded-full border border-red-400/40 bg-red-500/10 px-3 py-1.5 text-red-200">Artist-owned catalogue</span>
+              <span className="rounded-full border border-cyan-400/30 bg-cyan-400/5 px-3 py-1.5 text-cyan-200">Private uploads</span>
+              <span className="rounded-full border border-amber-400/30 bg-amber-400/5 px-3 py-1.5 text-amber-200">Review before release</span>
+            </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link href="/music/videos" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Videos</Link>
-            <Link href="/music/ai-studio" className="rounded-xl border border-neonCyan/40 px-4 py-2.5 text-sm">AI Music Studio</Link>
-            <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Back to Music</Link>
+            <Link href="/music/videos" className="rounded-xl border border-red-400/25 bg-red-950/30 px-4 py-2.5 text-sm hover:bg-red-900/30">Music Videos</Link>
+            <Link href="/music/ai-studio" className="rounded-xl border border-cyan-400/25 bg-cyan-950/20 px-4 py-2.5 text-sm hover:bg-cyan-900/30">AI Music Studio</Link>
+            <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm hover:bg-white/5">Back to Music</Link>
           </div>
         </header>
 
