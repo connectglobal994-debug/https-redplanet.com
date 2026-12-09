@@ -7,6 +7,9 @@ const playerContext = readFileSync(new URL('../context/PlayerContext.tsx', impor
 const rootLayout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
 const musicStudio = readFileSync(new URL('../app/music/studio/page.tsx', import.meta.url), 'utf8');
 const aiMusicStudio = readFileSync(new URL('../app/music/ai-studio/page.tsx', import.meta.url), 'utf8');
+const browserAuth = readFileSync(new URL('../public/account-auth.js', import.meta.url), 'utf8');
+const sessionRoute = readFileSync(new URL('../app/api/account/session/route.ts', import.meta.url), 'utf8');
+const accountPage = readFileSync(new URL('../app/account/page.tsx', import.meta.url), 'utf8');
 
 test('AI assistant answers use an open text layout and scroll inside the conversation feed', () => {
   assert.match(aiPage, /ref=\{feedRef\}[^>]*overflow-y-auto/);
@@ -34,6 +37,17 @@ test('player remembers volume and registers Media Session controls when supporte
   assert.match(playerContext, /setHandler\('previoustrack'/);
   assert.match(playerContext, /setHandler\('nexttrack'/);
   assert.match(playerContext, /setPositionState/);
+});
+
+test('account sign-in is configured for persistent browser sessions and server refresh cookies', () => {
+  assert.match(browserAuth, /persistSession:\s*true/);
+  assert.match(browserAuth, /autoRefreshToken:\s*true/);
+  assert.match(browserAuth, /restoreServerSession/);
+  assert.match(browserAuth, /credentials:\s*"same-origin"/);
+  assert.match(sessionRoute, /httpOnly:\s*true/);
+  assert.match(sessionRoute, /maxAge: 60 \* 60 \* 24 \* 365/);
+  assert.match(sessionRoute, /grant_type=refresh_token/);
+  assert.match(accountPage, /Other website addresses[\s\S]*keep separate browser sessions/);
 });
 
 test('artist workspace supports Music IDs, personal catalogues and private release uploads', () => {
