@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import NewsroomClient from './NewsroomClient';
 
 export const dynamic = 'force-dynamic';
