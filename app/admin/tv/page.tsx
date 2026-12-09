@@ -29,6 +29,7 @@ export default function TVStudioPage() {
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('Loading TV Studio…');
   const [error,setError]=useState('');
+  const [previewUrls,setPreviewUrls]=useState<Record<string,string>>({});
   const [channel,setChannel]=useState({title:'',slug:'',description:'',category:'Red Planet Originals',channelType:'on_demand',streamUrl:''});
   const [program,setProgram]=useState({channelId:'',title:'',description:'',programType:'episode',mediaAssetId:'',posterAssetId:'',scheduledAt:''});
 
@@ -104,6 +105,18 @@ export default function TVStudioPage() {
     finally{setBusy(false);}
   }
 
+  async function previewMedia(id:string){
+    setBusy(true);setError('');setMessage('Creating a temporary private preview link…');
+    try{
+      const response=await fetch('/api/tv/studio',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'preview_media',id})});
+      const data=await response.json().catch(()=>({}));
+      if(!response.ok)throw new Error(data.error||'Media preview is unavailable.');
+      setPreviewUrls(current=>({...current,[id]:data.previewUrl}));
+      setMessage('Private media preview ready for 15 minutes.');
+    }catch(cause){setError(cause instanceof Error?cause.message:'Media preview is unavailable.');}
+    finally{setBusy(false);}
+  }
+
   const approvedVideos=assets.filter(a=>a.media_type==='video'&&a.moderation_status==='approved'&&a.visibility==='public');
   const approvedImages=assets.filter(a=>a.media_type==='image'&&a.moderation_status==='approved'&&a.visibility==='public');
   const pending=assets.filter(a=>a.moderation_status==='pending');
@@ -112,7 +125,7 @@ export default function TVStudioPage() {
     <main className="min-h-screen bg-obsidian px-5 py-12 text-white">
       <section className="mx-auto max-w-6xl">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <div><p className="text-xs uppercase tracking-[0.3em] text-neonCyan">Red Planet TV · Broadcast operations</p><h1 className="mt-3 text-4xl font-semibold md:text-5xl">TV Studio.</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">Create channels, upload original video, review private media and schedule programmes. Content only reaches public playback after the media and programme are approved.</p></div>
+          <div><p className="text-xs uppercase tracking-[0.3em] text-neonCyan">Red Planet TV · Broadcast operations</p><h1 className="mt-3 text-4xl font-semibold md:text-5xl">TV Studio.</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">Create channels, upload original video, preview private media, review assets and prepare programmes. Content reaches public playback only after media review and an explicit programme publish.</p></div>
           <Link href="/tv" className="rounded-xl border border-white/15 px-4 py-3 text-sm hover:bg-white/5">Open TV catalogue</Link>
         </div>
         {error&&<p role="alert" className="mt-6 rounded-xl border border-red-400/25 bg-red-400/5 p-4 text-sm text-red-100">{error}</p>}
@@ -146,7 +159,12 @@ export default function TVStudioPage() {
               <div className="mt-4 space-y-3">
                 {assets.map(asset=><article key={asset.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 p-4">
                   <div><h3 className="text-sm font-semibold">{asset.original_filename}</h3><p className="mt-1 text-xs text-neutral-500">{pretty(asset.media_type)} · {asset.mime_type} · {(asset.byte_size/1024/1024).toFixed(1)} MB</p><p className="mt-1 text-[10px] uppercase tracking-widest text-neutral-500">{asset.moderation_status} · {asset.visibility}</p></div>
-                  {asset.moderation_status==='pending'&&<div className="flex gap-2"><button disabled={busy} onClick={()=>void patch('moderate_media',asset.id,'approve')} className="rounded-lg border border-emerald-400/25 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Approve</button><button disabled={busy} onClick={()=>void patch('moderate_media',asset.id,'reject')} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-50">Reject</button></div>}
+                  <div className="flex flex-wrap gap-2">
+                    {asset.moderation_status==='pending'&&<button disabled={busy} onClick={()=>void previewMedia(asset.id)} className="rounded-lg border border-white/20 px-3 py-2 text-xs disabled:opacity-50">Preview privately</button>}
+                    {asset.moderation_status==='pending'&&<button disabled={busy} onClick={()=>void patch('moderate_media',asset.id,'approve')} className="rounded-lg border border-emerald-400/25 px-3 py-2 text-xs text-emerald-200 disabled:opacity-50">Approve</button>}
+                    {asset.moderation_status==='pending'&&<button disabled={busy} onClick={()=>void patch('moderate_media',asset.id,'reject')} className="rounded-lg border border-white/15 px-3 py-2 text-xs disabled:opacity-50">Reject</button>}
+                    {previewUrls[asset.id]&&<a href={previewUrls[asset.id]} target="_blank" rel="noopener noreferrer" className="rounded-lg border border-neonCyan/25 px-3 py-2 text-xs text-neonCyan">Open 15-minute preview ↗</a>}
+                  </div>
                 </article>)}
                 {assets.length===0&&<p className="text-sm text-neutral-500">No TV media has been uploaded yet.</p>}
               </div>
@@ -162,7 +180,7 @@ export default function TVStudioPage() {
                   <label className={label}>Programme type<select value={program.programType} onChange={e=>changeProgram('programType',e.target.value)} className={field}>{['episode','film','music_video','sports','talent','documentary','live_event','other'].map(v=><option key={v} value={v}>{pretty(v)}</option>)}</select></label>
                   {program.programType!=='live_event'&&<label className={label}>Approved video<select required value={program.mediaAssetId} onChange={e=>changeProgram('mediaAssetId',e.target.value)} className={field}><option value="">Select approved TV video</option>{approvedVideos.map(a=><option key={a.id} value={a.id}>{a.original_filename}</option>)}</select></label>}
                   <label className={label}>Approved poster (optional)<select value={program.posterAssetId} onChange={e=>changeProgram('posterAssetId',e.target.value)} className={field}><option value="">No poster</option>{approvedImages.map(a=><option key={a.id} value={a.id}>{a.original_filename}</option>)}</select></label>
-                  <label className={label}>Schedule date and time (optional)<input type="datetime-local" value={program.scheduledAt} onChange={e=>changeProgram('scheduledAt',e.target.value)} className={field}/></label>
+                  <label className={label}>Planned release time (optional; publishing remains manual)<input type="datetime-local" value={program.scheduledAt} onChange={e=>changeProgram('scheduledAt',e.target.value)} className={field}/></label>
                   <button disabled={busy||!channels.length} className="rounded-xl border border-white/20 px-5 py-3 text-sm font-semibold disabled:opacity-50">{busy?'Saving…':'Save programme draft'}</button>
                 </form>
               </section>
