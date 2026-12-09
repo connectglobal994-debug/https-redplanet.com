@@ -6,12 +6,14 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
 
 type MusicTab = 'home' | 'new' | 'radio' | 'library' | 'search';
+
+const CATALOGUE_PAGE_SIZE = 50;
 
 const RADIO_STATIONS = [
   { id: 'rs-1', title: 'Red Planet 1', subtitle: 'Global Hits & Telemetry Anthems', frequency: '98.4 FM', cover: 'gradient-mars' },
@@ -22,9 +24,16 @@ const RADIO_STATIONS = [
 
 export default function RedPlanetMusicHubPage() {
   const { currentTrack, isPlaying, playTrack, setPlaylist } = usePlayer();
+  const catalogueRequestVersion = useRef(0);
   const [tracks, setTracks] = useState<Track[]>([]);
+  const [memberLibraryTracks, setMemberLibraryTracks] = useState<Track[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [catalogMessage, setCatalogMessage] = useState('Loading published Red Planet releases…');
+  const [totalTracks, setTotalTracks] = useState(0);
+  const [nextOffset, setNextOffset] = useState(CATALOGUE_PAGE_SIZE);
+  const [hasMore, setHasMore] = useState(false);
+  const [catalogSort, setCatalogSort] = useState<'newest' | 'artist' | 'title'>('newest');
   const [activeTab, setActiveTab] = useState<MusicTab>('home');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('ALL');
@@ -41,22 +50,58 @@ export default function RedPlanetMusicHubPage() {
   const [libraryViewMode, setLibraryViewMode] = useState<'grid' | 'list'>('grid');
 
   useEffect(() => {
-    fetch('/api/tracks', { cache: 'no-store' })
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.message || 'The published music catalogue is unavailable.');
-        const list: Track[] = Array.isArray(data.tracks) ? data.tracks : [];
-        setTracks(list);
-        setPlaylist(list);
-        setCatalogMessage(data.message || (list.length ? '' : 'No releases have been published yet. Artist submissions stay private until approved by the Red Planet music review team.'));
-      })
-      .catch((error) => {
-        setTracks([]);
-        setPlaylist([]);
-        setCatalogMessage(error instanceof Error ? error.message : 'The published music catalogue is temporarily unavailable.');
-      })
-      .finally(() => setLoading(false));
-  }, [setPlaylist]);
+    let active = true;
+    const requestVersion = ++catalogueRequestVersion.current;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadingMore(false);
+    setCatalogMessage(searchQuery.trim() || selectedGenre !== 'ALL'
+      ? 'Searching the published Red Planet catalogue…'
+      : 'Loading published Red Planet releases…');
+
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        limit: String(CATALOGUE_PAGE_SIZE),
+        offset: '0',
+        sort: catalogSort,
+      });
+      if (activeTab === 'search' && searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (selectedGenre !== 'ALL') params.set('genre', selectedGenre);
+
+      fetch('/api/tracks?' + params.toString(), { cache: 'no-store', signal: controller.signal })
+        .then(async (res) => {
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || 'The published music catalogue is unavailable.');
+          if (!active || requestVersion !== catalogueRequestVersion.current) return;
+          const list: Track[] = Array.isArray(data.tracks) ? data.tracks : [];
+          const total = Number.isFinite(Number(data.totalTracks)) ? Number(data.totalTracks) : list.length;
+          setTracks(list);
+          setPlaylist(list);
+          setTotalTracks(total);
+          setNextOffset(CATALOGUE_PAGE_SIZE);
+          setHasMore(CATALOGUE_PAGE_SIZE < total);
+          setCatalogMessage(data.message || (list.length ? '' : 'No releases have been published yet. Artist submissions stay private until approved by the Red Planet music review team.'));
+        })
+        .catch((error) => {
+          if (!active || requestVersion !== catalogueRequestVersion.current || (error instanceof Error && error.name === 'AbortError')) return;
+          setTracks([]);
+          setPlaylist([]);
+          setTotalTracks(0);
+          setNextOffset(0);
+          setHasMore(false);
+          setCatalogMessage(error instanceof Error ? error.message : 'The published music catalogue is temporarily unavailable.');
+        })
+        .finally(() => {
+          if (active && requestVersion === catalogueRequestVersion.current) setLoading(false);
+        });
+    }, activeTab === 'search' ? 250 : 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeTab, searchQuery, selectedGenre, catalogSort, setPlaylist]);
 
   useEffect(() => {
     let active = true;
@@ -66,9 +111,15 @@ export default function RedPlanetMusicHubPage() {
       fetch('/api/music/engagement', { cache: 'no-store' }),
     ]).then(async ([libraryResponse, playlistResponse, engagementResponse]) => {
       if (!active) return;
+      let savedRefs: string[] = [];
+      let playlistList: Array<{ id: string; title: string; visibility: string; tracks?: string[] }> = [];
       if (libraryResponse.ok) {
         const data = await libraryResponse.json();
-        setSavedTrackIds(Array.isArray(data.items) ? data.items.filter((item: { source?: string }) => item.source === 'red_planet').map((item: { track_ref: string }) => item.track_ref) : []);
+        const savedItems = Array.isArray(data.items)
+          ? data.items.filter((item: { source?: string; track_ref?: string }) => item.source === 'red_planet' && typeof item.track_ref === 'string')
+          : [];
+        savedRefs = savedItems.map((item: { track_ref: string }) => item.track_ref);
+        setSavedTrackIds(savedRefs);
         const recentRows = (Array.isArray(data.recentlyPlayed) ? data.recentlyPlayed : []) as Array<{ track_ref?: unknown }>;
         const recentIds = recentRows.flatMap((item) => typeof item.track_ref === 'string' && item.track_ref.length > 0 ? [item.track_ref] : []);
         setRecentTrackIds(Array.from(new Set<string>(recentIds)));
@@ -79,9 +130,31 @@ export default function RedPlanetMusicHubPage() {
       }
       if (playlistResponse.ok) {
         const data = await playlistResponse.json();
-        const list = Array.isArray(data.playlists) ? data.playlists : [];
-        setPlaylists(list);
-        if (list[0]?.id) setSelectedPlaylistId(list[0].id);
+        playlistList = Array.isArray(data.playlists) ? data.playlists : [];
+        setPlaylists(playlistList);
+        if (playlistList[0]?.id) setSelectedPlaylistId(playlistList[0].id);
+      }
+      const memberTrackRefs = Array.from(new Set([
+        ...savedRefs,
+        ...playlistList.flatMap((playlist) => Array.isArray(playlist.tracks) ? playlist.tracks : []),
+      ])).filter((id): id is string => typeof id === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(id));
+      if (memberTrackRefs.length) {
+        try {
+          const chunks: string[][] = [];
+          for (let index = 0; index < memberTrackRefs.length; index += 100) chunks.push(memberTrackRefs.slice(index, index + 100));
+          const pages = await Promise.all(chunks.map(async (ids) => {
+            const params = new URLSearchParams({ ids: ids.join(','), limit: '100', offset: '0', sort: 'title' });
+            const response = await fetch('/api/tracks?' + params.toString(), { cache: 'no-store' });
+            if (!response.ok) return [] as Track[];
+            const result = await response.json().catch(() => ({}));
+            return Array.isArray(result.tracks) ? result.tracks as Track[] : [];
+          }));
+          if (active) setMemberLibraryTracks(pages.flat());
+        } catch {
+          if (active) setLibraryMessage('Your saved music list loaded, but some track details could not be refreshed.');
+        }
+      } else if (active) {
+        setMemberLibraryTracks([]);
       }
       if (engagementResponse.ok) {
         const data = await engagementResponse.json();
@@ -120,6 +193,12 @@ export default function RedPlanetMusicHubPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || (response.status === 401 ? 'Sign in to save music to your library.' : 'Could not update your library.'));
       setSavedTrackIds((current) => alreadySaved ? current.filter((item) => item !== id) : [...current, id]);
+      if (alreadySaved) {
+        setMemberLibraryTracks((current) => current.filter((track) => track.id !== id));
+      } else {
+        const savedTrack = tracks.find((track) => track.id === id);
+        if (savedTrack) setMemberLibraryTracks((current) => current.some((track) => track.id === id) ? current : [...current, savedTrack]);
+      }
       setLibraryMessage(alreadySaved ? 'Removed from your library.' : 'Saved to your Music Library.');
     } catch (error) {
       setLibraryMessage(error instanceof Error ? error.message : 'Could not update your library.');
@@ -197,9 +276,42 @@ export default function RedPlanetMusicHubPage() {
     }
   }
 
+  async function loadMoreTracks() {
+    if (loadingMore || !hasMore) return;
+    const requestVersion = catalogueRequestVersion.current;
+    setLoadingMore(true);
+    try {
+      const params = new URLSearchParams({
+        limit: String(CATALOGUE_PAGE_SIZE),
+        offset: String(nextOffset),
+        sort: catalogSort,
+      });
+      if (activeTab === 'search' && searchQuery.trim()) params.set('q', searchQuery.trim());
+      if (selectedGenre !== 'ALL') params.set('genre', selectedGenre);
+      const response = await fetch('/api/tracks?' + params.toString(), { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'More published releases could not be loaded.');
+      if (requestVersion !== catalogueRequestVersion.current) return;
+      const incoming: Track[] = Array.isArray(data.tracks) ? data.tracks : [];
+      const byId = new Map(tracks.map((track) => [track.id, track]));
+      for (const track of incoming) byId.set(track.id, track);
+      const combined = [...byId.values()];
+      const total = Number.isFinite(Number(data.totalTracks)) ? Number(data.totalTracks) : totalTracks;
+      setTracks(combined);
+      setPlaylist(combined);
+      setTotalTracks(total);
+      setNextOffset(nextOffset + CATALOGUE_PAGE_SIZE);
+      setHasMore(nextOffset + CATALOGUE_PAGE_SIZE < total);
+    } catch (error) {
+      if (requestVersion === catalogueRequestVersion.current) setCatalogMessage(error instanceof Error ? error.message : 'More published releases could not be loaded.');
+    } finally {
+      if (requestVersion === catalogueRequestVersion.current) setLoadingMore(false);
+    }
+  }
+
   const genres = ['ALL', 'ALTERNATIVE HIP HOP', 'AFROBEATS', 'ELECTRONIC', 'SYNTHWAVE', 'GLOBAL INDIE'];
 
-  const libraryTracks = tracks.filter((track) => savedTrackIds.includes(track.id));
+  const libraryTracks = memberLibraryTracks.filter((track) => savedTrackIds.includes(track.id));
   const savedArtists = [...new Set(libraryTracks.map((track) => track.artist || 'Independent Artist'))];
   const savedAlbums = [...new Set(libraryTracks.map((track) => track.album || 'Singles'))];
 
@@ -213,7 +325,9 @@ export default function RedPlanetMusicHubPage() {
     const matchesSearch =
       title.toLowerCase().includes(searchQuery.toLowerCase()) ||
       artist.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      description.toLowerCase().includes(searchQuery.toLowerCase());
+      description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      album.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      genre.toLowerCase().includes(searchQuery.toLowerCase());
 
     const matchesGenre = selectedGenre === 'ALL' || genre.toUpperCase().includes(selectedGenre);
     return matchesSearch && matchesGenre;
@@ -427,6 +541,21 @@ export default function RedPlanetMusicHubPage() {
                 </button>
               ))}
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
+              <span>{loading ? 'Updating catalogue…' : 'Showing ' + tracks.length + ' loaded tracks · ' + totalTracks + ' catalogue matches'}</span>
+              <label className="flex items-center gap-2">
+                Sort by
+                <select
+                  value={catalogSort}
+                  onChange={(event) => setCatalogSort(event.target.value as 'newest' | 'artist' | 'title')}
+                  className="rounded-lg border border-white/15 bg-obsidian px-3 py-2 text-white"
+                >
+                  <option value="newest">Latest releases</option>
+                  <option value="artist">Artist A–Z</option>
+                  <option value="title">Title A–Z</option>
+                </select>
+              </label>
+            </div>
 
             {/* Tracks List */}
             <div className="grid grid-cols-1 gap-4">
@@ -553,6 +682,19 @@ export default function RedPlanetMusicHubPage() {
                 );
               })}
             </div>
+            {hasMore && (
+              <div className="flex flex-col items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => void loadMoreTracks()}
+                  disabled={loadingMore || loading}
+                  className="rounded-xl border border-white/15 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white hover:border-neonCyan disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading more releases…' : 'Load more releases'}
+                </button>
+                <span className="text-[10px] text-neutral-500">More approved releases are loaded as you browse.</span>
+              </div>
+            )}
           </div>
         )}
 
@@ -657,7 +799,7 @@ export default function RedPlanetMusicHubPage() {
             {playlists.length > 0 && (libraryFilter === 'all' || libraryFilter === 'playlists') && (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {playlists.map((playlist) => {
-                  const playlistTracks = tracks.filter((track) => (playlist.tracks || []).includes(track.id));
+                  const playlistTracks = memberLibraryTracks.filter((track) => (playlist.tracks || []).includes(track.id));
                   return (
                     <article key={playlist.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
                       <div className="font-bold text-sm text-white">{playlist.title}</div>
@@ -735,13 +877,12 @@ export default function RedPlanetMusicHubPage() {
               </div>
             ) : libraryViewMode === 'grid' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {tracks
-                  .filter((t) => savedTrackIds.includes(t.id))
+                {libraryTracks
                   .map((track) => (
                     <div
                       key={track.id}
                       onClick={() => {
-                        setPlaylist(tracks);
+                        setPlaylist(libraryTracks);
                         playTrack(track);
                       }}
                       className="glass-panel p-4 rounded-2xl border border-white/10 hover:border-marsRed/50 transition-all cursor-pointer group"
@@ -761,8 +902,7 @@ export default function RedPlanetMusicHubPage() {
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-3">
-                {tracks
-                  .filter((t) => savedTrackIds.includes(t.id))
+                {libraryTracks
                   .map((track) => (
                     <div key={track.id} className="glass-panel p-4 rounded-2xl border border-white/10 flex justify-between items-center">
                       <div>
@@ -797,12 +937,27 @@ export default function RedPlanetMusicHubPage() {
               <div className="relative w-full">
                 <i className="ti ti-search absolute left-4 top-1/2 -translate-y-1/2 text-neutral-400" />
                 <input
-                  type="text"
-                  placeholder="Type song title, artist name, or genre..."
+                  type="search"
+                  placeholder="Search every published song, artist, album, or genre..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="w-full bg-deepSpace border border-white/20 rounded-2xl pl-12 pr-4 py-3.5 text-sm text-white placeholder-neutral-500 focus:outline-none focus:border-marsRed shadow-inner"
                 />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-neutral-400">
+                <span>{loading ? 'Searching…' : String(totalTracks) + ' matching catalogue entries'}</span>
+                <label className="flex items-center gap-2">
+                  Sort by
+                  <select
+                    value={catalogSort}
+                    onChange={(event) => setCatalogSort(event.target.value as 'newest' | 'artist' | 'title')}
+                    className="rounded-lg border border-white/15 bg-obsidian px-3 py-2 text-white"
+                  >
+                    <option value="newest">Latest releases</option>
+                    <option value="artist">Artist A–Z</option>
+                    <option value="title">Title A–Z</option>
+                  </select>
+                </label>
               </div>
             </div>
 
@@ -839,6 +994,18 @@ export default function RedPlanetMusicHubPage() {
                 </div>
               ))}
             </div>
+            {hasMore && (
+              <div className="flex justify-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => void loadMoreTracks()}
+                  disabled={loadingMore || loading}
+                  className="rounded-xl border border-white/15 px-6 py-3 text-xs font-bold uppercase tracking-wider text-white hover:border-neonCyan disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingMore ? 'Loading more results…' : 'Load more results'}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
