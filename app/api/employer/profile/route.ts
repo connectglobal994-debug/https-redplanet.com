@@ -16,7 +16,7 @@ const optionalUrl = (value: unknown): string | null | false => {
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type IdentityContext = { userId: string } | { error: NextResponse };
+type IdentityContext = { userId?: string; error?: NextResponse };
 
 async function identity(request: NextRequest): Promise<IdentityContext> {
   const userId = await getAuthenticatedUserId(request);
@@ -27,7 +27,7 @@ async function identity(request: NextRequest): Promise<IdentityContext> {
 
 export async function GET(request: NextRequest) {
   const auth = await identity(request);
-  if ('error' in auth) return auth.error;
+  if (auth.error) return auth.error;
   try {
     const rows = await supabaseAdmin<Record<string, unknown>[]>(
       'job_employer_profiles?owner_user_id=eq.' + encodeURIComponent(auth.userId!)
