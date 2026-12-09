@@ -106,6 +106,41 @@ export async function POST(request: NextRequest) {
 
   const action = clean(body.action, 40);
   try {
+    if (action === 'preview_media') {
+      const assetId = clean(body.id, 64);
+      if (!UUID.test(assetId)) return fail('A valid media asset identifier is required.', 400);
+      const assets = await userRest<Record<string, unknown>[]>(auth.session,
+        'media_assets?id=eq.' + encodeURIComponent(assetId)
+        + '&department=eq.tv&select=id,object_path,moderation_status&limit=1');
+      if (!assets[0] || assets[0].moderation_status === 'removed') return fail('TV media asset not found.', 404);
+      const objectPath = clean(assets[0].object_path, 1024);
+      if (!objectPath || objectPath.startsWith('/') || objectPath.split('/').some(part => !part || part === '.' || part === '..')) {
+        return fail('TV media storage path is invalid.', 409);
+      }
+      const signedResponse = await fetch(auth.session.url + '/storage/v1/object/sign/rp-tv-media/'
+        + objectPath.split('/').map(encodeURIComponent).join('/'), {
+          method: 'POST',
+          headers: { apikey: auth.session.key, Authorization: 'Bearer ' + auth.session.access, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ expiresIn: 900 }),
+          cache: 'no-store',
+          signal: AbortSignal.timeout(10000),
+        });
+      const signedBody = await signedResponse.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
+      if (!signedResponse.ok) return fail('A private TV preview URL could not be created.', 502);
+      const rawUrl = typeof signedBody.signedURL === 'string' ? signedBody.signedURL
+        : typeof signedBody.signedUrl === 'string' ? signedBody.signedUrl : '';
+      if (!rawUrl) return fail('TV Storage did not return a signed preview URL.', 502);
+      let previewUrl: URL;
+      try { previewUrl = new URL(rawUrl, auth.session.url); } catch { return fail('TV Storage returned an invalid preview URL.', 502); }
+      if (previewUrl.origin !== new URL(auth.session.url).origin
+        || !previewUrl.pathname.startsWith('/storage/v1/object/sign/rp-tv-media/')) {
+        return fail('TV Storage returned an unexpected preview URL.', 502);
+      }
+      return NextResponse.json({ previewUrl: previewUrl.toString(), expiresInSeconds: 900 }, {
+        headers: { 'Cache-Control': 'private, no-store' },
+      });
+    }
+
     if (action === 'create_channel') {
       const title = clean(body.title, 160);
       const slug = clean(body.slug, 120).toLowerCase();
