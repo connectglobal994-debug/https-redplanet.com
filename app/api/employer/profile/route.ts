@@ -16,7 +16,9 @@ const optionalUrl = (value: unknown): string | null | false => {
 };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-async function identity(request: NextRequest) {
+type IdentityContext = { userId: string } | { error: NextResponse };
+
+async function identity(request: NextRequest): Promise<IdentityContext> {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return { error: NextResponse.json({ error: 'Sign in to create an employer profile.' }, { status: 401 }) };
   if (!hasSupabaseAdminConfig()) return { error: NextResponse.json({ error: 'Employer services are not configured.' }, { status: 503 }) };
@@ -25,7 +27,7 @@ async function identity(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const auth = await identity(request);
-  if (auth.error) return auth.error;
+  if ('error' in auth) return auth.error;
   try {
     const rows = await supabaseAdmin<Record<string, unknown>[]>(
       'job_employer_profiles?owner_user_id=eq.' + encodeURIComponent(auth.userId!)
