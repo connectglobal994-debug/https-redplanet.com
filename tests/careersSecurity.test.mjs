@@ -16,7 +16,7 @@ test('safe internal redirect rejects protocol-relative and external destinations
 });
 
 test('safe internal redirect rejects backslashes, control characters, and oversized values', () => {
-  assert.equal(safeInternalRedirect('/\\\\evil.example'), null);
+  assert.equal(safeInternalRedirect('/\\evil.example'), null);
   assert.equal(safeInternalRedirect('/jobs/\nnext'), null);
   assert.equal(safeInternalRedirect('/' + 'a'.repeat(2050)), null);
 });
