@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const aiPage = readFileSync(new URL('../app/ai/page.tsx', import.meta.url), 'utf8');
+const playerContext = readFileSync(new URL('../context/PlayerContext.tsx', import.meta.url), 'utf8');
+const rootLayout = readFileSync(new URL('../app/layout.tsx', import.meta.url), 'utf8');
+const musicStudio = readFileSync(new URL('../app/music/studio/page.tsx', import.meta.url), 'utf8');
+const aiMusicStudio = readFileSync(new URL('../app/music/ai-studio/page.tsx', import.meta.url), 'utf8');
+
+test('AI assistant answers use an open text layout and scroll inside the conversation feed', () => {
+  assert.match(aiPage, /ref=\{feedRef\}[^>]*overflow-y-auto/);
+  assert.match(aiPage, /<article className="w-full max-w-4xl py-1/);
+  assert.match(aiPage, /whitespace-pre-wrap break-words/);
+  assert.match(aiPage, /feed\.scrollTo\(\{ top: feed\.scrollHeight/);
+  assert.doesNotMatch(aiPage, /bottomRef\.current\?\.scrollIntoView/);
+});
+
+test('AI reply reveal is paced and does not claim provider token streaming', () => {
+  assert.match(aiPage, /typedCharacters/);
+  assert.match(aiPage, /The API currently returns a completed JSON response/);
+  assert.match(aiPage, /setTypingMessageId\(assistantMessage\.id\)/);
+});
+
+test('global music player is rooted at the app layout for route-to-route playback continuity', () => {
+  assert.match(rootLayout, /PlayerProvider/);
+  assert.match(rootLayout, /MusicPlayer/);
+  assert.match(playerContext, /const audio = new Audio\(\)/);
+});
+
+test('player remembers volume and registers Media Session controls when supported', () => {
+  assert.match(playerContext, /redplanet\.music\.volume/);
+  assert.match(playerContext, /navigator\.mediaSession/);
+  assert.match(playerContext, /setActionHandler\('previoustrack'/);
+  assert.match(playerContext, /setActionHandler\('nexttrack'/);
+  assert.match(playerContext, /setPositionState/);
+});
+
+test('artist workspace supports Music IDs, personal catalogues and private release uploads', () => {
+  assert.match(musicStudio, /Create your Music ID/);
+  assert.match(musicStudio, /Create a Single, EP or Album/);
+  assert.match(musicStudio, /upload-url/);
+  assert.match(musicStudio, /Track uploaded privately/);
+  assert.match(musicStudio, /Submit for review/);
+});
+
+test('AI Music reference library stays honest about provider-based generation readiness', () => {
+  assert.match(aiMusicStudio, /provider connections are not configured yet/);
+  assert.match(aiMusicStudio, /Private reference/);
+  assert.match(aiMusicStudio, /trainingConsent/);
+});
