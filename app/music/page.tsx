@@ -30,6 +30,7 @@ export default function RedPlanetMusicHubPage() {
   const [selectedGenre, setSelectedGenre] = useState('ALL');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [savedTrackIds, setSavedTrackIds] = useState<string[]>([]);
+  const [recentTrackIds, setRecentTrackIds] = useState<string[]>([]);
   const [libraryMessage, setLibraryMessage] = useState('');
   const [playlists, setPlaylists] = useState<Array<{ id: string; title: string; visibility: string; tracks?: string[] }>>([]);
   const [playlistTitle, setPlaylistTitle] = useState('');
@@ -68,6 +69,9 @@ export default function RedPlanetMusicHubPage() {
       if (libraryResponse.ok) {
         const data = await libraryResponse.json();
         setSavedTrackIds(Array.isArray(data.items) ? data.items.filter((item: { source?: string }) => item.source === 'red_planet').map((item: { track_ref: string }) => item.track_ref) : []);
+        setRecentTrackIds(Array.isArray(data.recentlyPlayed)
+          ? [...new Set(data.recentlyPlayed.map((item: { track_ref?: unknown }) => typeof item.track_ref === 'string' ? item.track_ref : '').filter(Boolean))]
+          : []);
       } else if (libraryResponse.status === 401) {
         setLibraryMessage('Sign in to keep your saved music and playlists across devices.');
       } else {
@@ -619,6 +623,28 @@ export default function RedPlanetMusicHubPage() {
             </div>
 
             {libraryMessage && <p role="status" className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-neutral-300">{libraryMessage}</p>}
+
+            {recentTrackIds.length > 0 && (
+              <section className="space-y-3">
+                <div className="flex items-end justify-between gap-3">
+                  <div><p className="text-[10px] uppercase tracking-widest text-neonCyan">Your listening history</p><h3 className="mt-1 text-lg font-bold text-white">Recently played</h3></div>
+                  <span className="text-[10px] text-neutral-500">Saved to your account</span>
+                </div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                  {recentTrackIds.map((trackId) => {
+                    const track = tracks.find((item) => item.id === trackId);
+                    if (!track) return null;
+                    return (
+                      <button key={trackId} type="button" onClick={() => { setPlaylist(tracks); playTrack(track); }}
+                        className="rounded-xl border border-white/10 bg-white/[0.03] p-3 text-left transition hover:border-neonCyan/40">
+                        <div className="truncate text-xs font-bold text-white">{track.title}</div>
+                        <div className="mt-1 truncate text-[10px] text-neutral-500">{track.artist || 'Independent Artist'}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             <div className="grid gap-4 lg:grid-cols-[1fr_auto]">
               <form onSubmit={createPlaylist} className="flex flex-wrap items-end gap-3 rounded-2xl border border-white/10 bg-white/[0.025] p-4">
