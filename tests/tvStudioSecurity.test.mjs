@@ -25,14 +25,14 @@ test('programme publication requires a published channel and approved public med
 });
 
 test('TV media moderation only updates pending review assets', () => {
-  assert.match(studioApi, /department=eq\\.tv&moderation_status=eq\\.pending/);
+  assert.match(studioApi, /department=eq\.tv&moderation_status=eq\\.pending/);
   assert.match(studioApi, /TV media is not pending review/);
 });
 
 test('TV programme publication rechecks the poster is still approved and public', () => {
   assert.match(studioApi, /poster_asset_id,program_type,status,scheduled_at/);
   assert.match(studioApi, /posters\[0\]/);
-  assert.match(studioApi, /media_type=eq\\.image&moderation_status=eq\\.approved&visibility=eq\\.public/);
+  assert.match(studioApi, /media_type=eq\.image&moderation_status=eq\\.approved&visibility=eq\\.public/);
 });
 
 test('TV uploads are registered as private pending assets and storage metadata is checked', () => {
