@@ -134,7 +134,7 @@ async function start() {
     const params = new URLSearchParams(window.location.search);
     const rawNext = params.get("next");
     let emailRedirectTo = window.location.origin + "/account";
-    if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\\\")) {
+    if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\")) {
       try {
         const destination = new URL(rawNext, window.location.origin);
         if (destination.origin === window.location.origin) {
