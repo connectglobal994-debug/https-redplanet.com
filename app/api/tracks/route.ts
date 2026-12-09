@@ -90,6 +90,11 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get('q') ?? '').trim().toLowerCase().slice(0, 120);
   const artistFilter = (searchParams.get('artist') ?? '').trim().toLowerCase().slice(0, 120);
+  const genreFilter = (searchParams.get('genre') ?? '').trim().toLowerCase().slice(0, 80);
+  const requestedIds = searchParams.has('ids')
+    ? new Set((searchParams.get('ids') ?? '').split(',').map((id) => id.trim())
+        .filter((id) => /^[A-Za-z0-9_-]{1,100}$/.test(id)).slice(0, 100))
+    : null;
   const sort = searchParams.get('sort') ?? 'newest';
   const parsedLimit = Number.parseInt(searchParams.get('limit') ?? '50', 10);
   const parsedOffset = Number.parseInt(searchParams.get('offset') ?? '0', 10);
@@ -139,9 +144,12 @@ export async function GET(request: NextRequest) {
     || item.artist.toLowerCase().includes(query) || item.album.toLowerCase().includes(query)
     || item.genre.toLowerCase().includes(query) || item.description.toLowerCase().includes(query));
   if (artistFilter) filtered = filtered.filter((item) => item.artist.toLowerCase() === artistFilter);
+  if (genreFilter) filtered = filtered.filter((item) => item.genre.toLowerCase().includes(genreFilter));
+  if (requestedIds) filtered = filtered.filter((item) => requestedIds.has(item.id));
   filtered.sort((a, b) => {
     if (sort === 'artist') return a.artist.localeCompare(b.artist) || a.title.localeCompare(b.title);
     if (sort === 'title') return a.title.localeCompare(b.title);
+    if (sort === 'oldest') return a.releaseDate.localeCompare(b.releaseDate) || a.title.localeCompare(b.title);
     return b.releaseDate.localeCompare(a.releaseDate) || a.title.localeCompare(b.title);
   });
 
@@ -170,7 +178,8 @@ export async function GET(request: NextRequest) {
 
   const storage = rows.length && legacy.length ? 'mixed' : rows.length ? 'supabase' : uploaded.length ? 'cloud' : 'bundle';
   return response(request, {
-    status: 'success', totalTracks: total, returned: tracks.length, limit, offset, tracks, storage,
+    status: 'success', totalTracks: total, returned: tracks.length, limit, offset,
+    hasMore: offset + limit < total, tracks, storage,
     message: tracks.length ? undefined : 'No playable releases are published yet.',
     timestamp: new Date().toISOString(),
   });
