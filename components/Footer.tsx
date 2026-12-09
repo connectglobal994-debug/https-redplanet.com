@@ -11,7 +11,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 
 const SYNDICATE_FOOTER_CHANNELS = [
-  { name: 'WIN', handle: '@wwwinana', href: 'https://www.instagram.com/channel/nDyOtSXr_8oJ-Kee/', featured: true },
+  { name: 'WIN', handle: '@wwwinana', href: 'https://www.instagram.com/wwwinana?utm_source=ig_web_button_share_sheet&knvt=ZDNlZDc0MzIxNw==', featured: true },
   { name: 'Pillar Alliance', handle: '@pillar.alliance', href: 'https://instagram.com/pillar.alliance/', featured: true },
   { name: 'Deblaq443', handle: '@deblaq443', href: null, featured: false },
   { name: 'Win Syndicate', handle: '@kidsoulwin', href: null, featured: false },

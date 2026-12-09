@@ -57,6 +57,37 @@ function renderAiMessage(role,content){
  const body=document.createElement("p");body.style.whiteSpace="pre-wrap";body.textContent=content;
  article.append(heading,body);root.append(article);root.scrollTop=root.scrollHeight;
 }
+async function loadAiTeacherHistory(){
+ if(!client||!currentUser||!$("ai-teacher-history"))return;
+ const root=$("ai-teacher-history");
+ root.textContent="Loading your private learning history…";
+ const {data,error}=await client.from("rp_ai_teacher_interactions")
+  .select("id,question,answer,response_mode,created_at")
+  .eq("user_id",currentUser.id)
+  .order("created_at",{ascending:false})
+  .limit(20);
+ if(error){root.textContent="Your saved learning history is unavailable: "+error.message;return;}
+ root.replaceChildren();
+ if(!data?.length){root.textContent="No saved AI Teacher questions yet.";return;}
+ data.forEach(item=>{
+  const article=document.createElement("article");article.className="item";article.style.display="block";
+  const details=document.createElement("details");
+  const summary=document.createElement("summary");summary.textContent=item.question;
+  const answer=document.createElement("p");answer.style.whiteSpace="pre-wrap";answer.textContent=item.answer;
+  const meta=document.createElement("small");meta.textContent=(item.response_mode==="offline_reference"?"Offline reference":"AI Teacher")+" · "+new Date(item.created_at).toLocaleString();
+  details.append(summary,answer,meta);article.append(details);root.append(article);
+ });
+}
+$("ai-teacher-history-refresh")?.addEventListener("click",()=>loadAiTeacherHistory());
+$("ai-teacher-history-clear")?.addEventListener("click",async()=>{
+ if(!client||!currentUser)return;
+ if(!window.confirm("Delete all AI Teacher questions and answers saved to your account? This cannot be undone."))return;
+ const button=$("ai-teacher-history-clear");button.disabled=true;
+ const {error}=await client.from("rp_ai_teacher_interactions").delete().eq("user_id",currentUser.id);
+ say("ai-teacher-status",error?"Could not delete your learning history: "+error.message:"Your saved AI Teacher history has been deleted.");
+ if(!error){aiConversation.length=0;await loadAiTeacherHistory();}
+ button.disabled=false;
+});
 $("ai-teacher-form")?.addEventListener("submit",async e=>{
  e.preventDefault();
  if(!client||!currentUser){say("ai-teacher-status","Sign in before asking the AI teacher.");return;}
@@ -69,11 +100,12 @@ $("ai-teacher-form")?.addEventListener("submit",async e=>{
   if(error)throw error;
   const answer=String(data?.answer||"The AI teacher did not return an answer.");
   renderAiMessage("assistant",answer);aiConversation.push({role:"assistant",content:answer});
-  say("ai-teacher-status",data?.mode==="offline_reference"?(data?.sources?.length?"Offline reference mode · retrieved "+data.sources.length+" approved team resource(s). No OpenAI credits used.":"Offline reference mode · no matching published resource found. No OpenAI credits used."):(data?.sources?.length?"Answered using "+data.sources.length+" approved team resource(s).":"Answered without a matching published team resource. Verify company-specific instructions with your manager."));
+  say("ai-teacher-status",(data?.mode==="offline_reference"?(data?.sources?.length?"Offline reference mode · retrieved "+data.sources.length+" approved team resource(s). No OpenAI credits used.":"Offline reference mode · no matching published resource found. No OpenAI credits used."):(data?.sources?.length?"Answered using "+data.sources.length+" approved team resource(s).":"Answered without a matching published team resource. Verify company-specific instructions with your manager."))+(data?.historySaved?" Saved privately to your learning history.":""));
+  if(data?.historySaved)await loadAiTeacherHistory();
  }catch(error){aiConversation.pop();renderAiMessage("assistant","I couldn't reach the AI teacher service. Your question has not been lost—please try again after the AI service is configured.");say("ai-teacher-status",error.message||"AI teacher service unavailable.");}
  finally{button.disabled=false;input.disabled=false;input.focus();}
 });
-async function refresh(){await loadProfile();await Promise.all([loadTasks(),loadKpis(),loadProgress(),loadTrainingMaterials()]);setReady(true)}
+async function refresh(){await loadProfile();await Promise.all([loadTasks(),loadKpis(),loadProgress(),loadTrainingMaterials(),loadAiTeacherHistory()]);setReady(true)}
 async function boot(){
  initCourses();
  try{

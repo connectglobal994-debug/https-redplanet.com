@@ -47,6 +47,25 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [bufferedProgress, setBufferedProgress] = useState<number>(0);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const currentTrackRef = useRef<Track | null>(null);
+  const playbackSessionRef = useRef<string | null>(null);
+  const reportedPlaybackSessionRef = useRef<string | null>(null);
+  const reportingPlaybackSessionRef = useRef<string | null>(null);
+  const listenedSecondsRef = useRef(0);
+  const lastObservedAudioTimeRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    currentTrackRef.current = currentTrack;
+    const nextId = currentTrack?.id ?? null;
+    const activeId = playbackSessionRef.current?.split(':')[0] ?? null;
+    if (nextId !== activeId) {
+      playbackSessionRef.current = nextId ? nextId + ':' + crypto.randomUUID() : null;
+      listenedSecondsRef.current = 0;
+      lastObservedAudioTimeRef.current = null;
+      reportedPlaybackSessionRef.current = null;
+      reportingPlaybackSessionRef.current = null;
+    }
+  }, [currentTrack]);
 
   const nextTrack = useCallback(() => {
     if (queue.length === 0) return;
@@ -87,7 +106,50 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.preload = 'auto';
     audioRef.current = audio;
 
-    const updateTime = () => setCurrentTime(audio.currentTime);
+    const updateTime = () => {
+      const currentAudioTime = audio.currentTime;
+      setCurrentTime(currentAudioTime);
+
+      // Count only forward audio actually played between adjacent timeupdate events.
+      // A seek, pause or long buffering gap must not turn into a qualified play.
+      if (!Number.isFinite(currentAudioTime) || audio.paused || audio.seeking) {
+        lastObservedAudioTimeRef.current = null;
+        return;
+      }
+      const previousAudioTime = lastObservedAudioTimeRef.current;
+      if (previousAudioTime !== null) {
+        const elapsedMediaSeconds = currentAudioTime - previousAudioTime;
+        if (elapsedMediaSeconds > 0 && elapsedMediaSeconds <= 2.5) {
+          listenedSecondsRef.current += elapsedMediaSeconds;
+        }
+      }
+      lastObservedAudioTimeRef.current = currentAudioTime;
+
+      const active = currentTrackRef.current;
+      const session = playbackSessionRef.current;
+      if (active && session && listenedSecondsRef.current >= 30
+          && reportedPlaybackSessionRef.current !== session
+          && reportingPlaybackSessionRef.current !== session) {
+        reportingPlaybackSessionRef.current = session;
+        const playbackSessionId = session.split(':')[1] ?? '';
+        fetch('/api/music/engagement', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'play',
+            trackRef: active.id,
+            playbackSessionId,
+            listenedSeconds: Math.floor(listenedSecondsRef.current),
+          }),
+        }).then((response) => {
+          if (response.ok) reportedPlaybackSessionRef.current = session;
+          reportingPlaybackSessionRef.current = null;
+        }).catch(() => {
+          // Retry on a later timeupdate; idempotency is enforced by the playback session ID.
+          reportingPlaybackSessionRef.current = null;
+        });
+      }
+    };
     const updateDuration = () => setDuration(Number.isFinite(audio.duration) ? audio.duration : 0);
     const updateBuffered = () => {
       if (!Number.isFinite(audio.duration) || audio.duration <= 0 || audio.buffered.length === 0) {
@@ -101,6 +163,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const stopBuffering = () => {
       setIsBuffering(false);
       updateBuffered();
+    };
+    const resetListeningClock = () => { lastObservedAudioTimeRef.current = null; };
+    const primeListeningClock = () => {
+      lastObservedAudioTimeRef.current = !audio.paused && !audio.seeking ? audio.currentTime : null;
     };
     const handleEnded = () => nextTrackRef.current();
     const handleError = () => {
@@ -122,6 +188,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener('stalled', startBuffering);
     audio.addEventListener('canplay', stopBuffering);
     audio.addEventListener('playing', stopBuffering);
+    audio.addEventListener('playing', primeListeningClock);
+    audio.addEventListener('pause', resetListeningClock);
+    audio.addEventListener('seeking', resetListeningClock);
+    audio.addEventListener('seeked', primeListeningClock);
     audio.addEventListener('ended', handleEnded);
     audio.addEventListener('error', handleError);
     audio.addEventListener('emptied', handleEmptied);
@@ -135,6 +205,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener('stalled', startBuffering);
       audio.removeEventListener('canplay', stopBuffering);
       audio.removeEventListener('playing', stopBuffering);
+      audio.removeEventListener('playing', primeListeningClock);
+      audio.removeEventListener('pause', resetListeningClock);
+      audio.removeEventListener('seeking', resetListeningClock);
+      audio.removeEventListener('seeked', primeListeningClock);
       audio.removeEventListener('ended', handleEnded);
       audio.removeEventListener('error', handleError);
       audio.removeEventListener('emptied', handleEmptied);
