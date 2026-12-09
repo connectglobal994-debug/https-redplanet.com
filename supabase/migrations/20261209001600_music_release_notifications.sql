@@ -17,7 +17,8 @@ create index if not exists rp_music_notifications_user_created_idx
 
 alter table public.rp_music_notifications enable row level security;
 revoke all on public.rp_music_notifications from anon, authenticated;
-grant select, update on public.rp_music_notifications to authenticated;
+grant select on public.rp_music_notifications to authenticated;
+grant update (read_at) on public.rp_music_notifications to authenticated;
 
 drop policy if exists rp_music_notifications_owner_read on public.rp_music_notifications;
 create policy rp_music_notifications_owner_read
