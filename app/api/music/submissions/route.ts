@@ -176,6 +176,10 @@ export async function POST(request: NextRequest) {
   const aiAssistanceDisclosed = body.aiAssistanceDisclosed === true;
   const sampleDisclosure = typeof body.sampleDisclosure === 'string' ? body.sampleDisclosure.trim().slice(0, 1200) : null;
 
+  if (action === 'submit') {
+    return jsonError('Direct submission through the legacy endpoint is disabled. Continue in Music Studio, where the approved submission price and verified payment are checked before review.', 409);
+  }
+
   try {
     const audioCheck = await verifyPrivateObject(url, anon, token, audioPath, 50 * 1024 * 1024,
       ['audio/mpeg','audio/wav','audio/x-wav','audio/mp4','audio/x-m4a','audio/aac','audio/ogg','audio/flac','audio/webm']);
