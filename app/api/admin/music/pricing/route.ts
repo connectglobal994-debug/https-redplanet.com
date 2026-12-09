@@ -15,7 +15,9 @@ const PRODUCT_KEYS = new Set([
   'distribution_delivery',
 ]);
 
-async function authorize(request: NextRequest) {
+type FinanceAuth = { userId: string; response?: never } | { userId?: never; response: NextResponse };
+
+async function authorize(request: NextRequest): Promise<FinanceAuth> {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return { response: NextResponse.json({ error: 'Sign in to manage Music submission pricing.' }, { status: 401 }) };
   if (!(await hasAnyRedPlanetRole(request, FINANCE_ROLES))) {
@@ -29,7 +31,7 @@ async function authorize(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
   const auth = await authorize(request);
-  if (auth.response) return auth.response;
+  if ('response' in auth) return auth.response;
   try {
     const products = await supabaseAdmin<Record<string, unknown>[]>(
       'rp_music_submission_products?select=product_key,name,description,currency,price_minor,active,approval_note,updated_at&order=name.asc'
