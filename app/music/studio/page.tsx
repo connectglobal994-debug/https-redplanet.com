@@ -12,6 +12,14 @@ type MusicAccount = {
   public_profile: boolean;
 };
 type MusicTrack = { id: string; title: string; track_number: number; duration_seconds: number | null; explicit_content: boolean };
+type MusicNotification = {
+  id: string;
+  event_key: string;
+  title: string;
+  message: string;
+  read_at: string | null;
+  created_at: string;
+};
 type Project = {
   id: string;
   title: string;
@@ -60,6 +68,7 @@ export default function MusicStudioPage() {
   const [videoForm, setVideoForm] = useState({ projectId: '', title: '', description: '' });
   const [pricingProducts, setPricingProducts] = useState<Array<{ product_key: string; name: string; description: string; currency: string; price_minor: number | null }>>([]);
   const [pricingStatus, setPricingStatus] = useState('loading');
+  const [notifications, setNotifications] = useState<MusicNotification[]>([]);
   const [preflight, setPreflight] = useState<Record<string, string>>({});
 
   const refresh = useCallback(async () => {
@@ -76,6 +85,17 @@ export default function MusicStudioPage() {
       ]);
       setAccount(accountData.account ?? null);
       setProjects(Array.isArray(projectData.projects) ? projectData.projects : []);
+      if (accountData.account) {
+        try {
+          const notificationResponse = await fetch('/api/music/notifications', { cache: 'no-store' });
+          const notificationData = await notificationResponse.json().catch(() => ({}));
+          setNotifications(notificationResponse.ok && Array.isArray(notificationData.notifications) ? notificationData.notifications : []);
+        } catch {
+          setNotifications([]);
+        }
+      } else {
+        setNotifications([]);
+      }
       try {
         const pricingResponse = await fetch('/api/music/pricing', { cache: 'no-store' });
         const pricingData = await readJson(pricingResponse);
@@ -98,6 +118,23 @@ export default function MusicStudioPage() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+
+  async function markNotificationRead(notificationId?: string) {
+    try {
+      const response = await fetch('/api/music/notifications', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(notificationId ? { notificationId } : { markAllRead: true }),
+      });
+      await readJson(response);
+      const readAt = new Date().toISOString();
+      setNotifications((current) => current.map((item) =>
+        !notificationId || item.id === notificationId ? { ...item, read_at: readAt } : item
+      ));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Music notifications could not be updated.');
+    }
+  }
 
   async function createMusicId(event: FormEvent) {
     event.preventDefault();
@@ -334,6 +371,35 @@ export default function MusicStudioPage() {
 
         {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
         {message && <p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-200">{message}</p>}
+        {account && notifications.length > 0 && (
+          <section className={panel}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-widest text-neonCyan">Artist activity</p>
+                <h2 className="mt-1 text-lg font-bold">Release notifications</h2>
+                <p className="mt-1 text-xs text-neutral-500">{notifications.filter((item) => !item.read_at).length} unread updates</p>
+              </div>
+              {notifications.some((item) => !item.read_at) && (
+                <button type="button" onClick={() => void markNotificationRead()} className="rounded-lg border border-white/15 px-3 py-2 text-xs text-neutral-300 hover:text-white">Mark all as read</button>
+              )}
+            </div>
+            <div className="mt-4 space-y-2">
+              {notifications.slice(0, 8).map((item) => (
+                <div key={item.id} className={'flex flex-wrap items-start justify-between gap-3 rounded-xl border p-3 ' + (item.read_at ? 'border-white/5 bg-black/10' : 'border-neonCyan/25 bg-neonCyan/[0.04]')}>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      {!item.read_at && <span className="rounded-full bg-neonCyan/15 px-2 py-0.5 text-[9px] uppercase tracking-wider text-neonCyan">New</span>}
+                    </div>
+                    <p className="mt-1 text-xs leading-5 text-neutral-400">{item.message}</p>
+                    <time className="mt-1 block text-[10px] text-neutral-600" dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time>
+                  </div>
+                  {!item.read_at && <button type="button" onClick={() => void markNotificationRead(item.id)} className="rounded-lg border border-white/10 px-2.5 py-1.5 text-[10px] text-neutral-400 hover:text-white">Mark read</button>}
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
         {loading && <section className={panel + ' text-sm text-neutral-400'}>Loading your Music workspace…</section>}
 
         {!loading && !account && (
