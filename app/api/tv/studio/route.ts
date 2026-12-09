@@ -246,9 +246,10 @@ export async function PATCH(request: NextRequest) {
         ? { moderation_status: 'approved', visibility: 'public' }
         : { moderation_status: 'rejected', visibility: 'private' };
       const rows = await userRest<Record<string, unknown>[]>(auth.session,
-        'media_assets?id=eq.' + encodeURIComponent(id) + '&department=eq.tv',
+        'media_assets?id=eq.' + encodeURIComponent(id)
+        + '&department=eq.tv&moderation_status=eq.pending',
         { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(patch) });
-      if (!rows[0]) return fail('TV media asset not found.', 404);
+      if (!rows[0]) return fail('TV media is not pending review. Refresh the media queue before making another decision.', 409);
       return NextResponse.json({ ok: true, asset: rows[0], message: decision === 'approve' ? 'TV media approved for programme use.' : 'TV media rejected and kept private.' });
     }
 
@@ -275,7 +276,7 @@ export async function PATCH(request: NextRequest) {
     if (action === 'publish_program') {
       const programs = await userRest<Record<string, unknown>[]>(auth.session,
         'tv_programs?id=eq.' + encodeURIComponent(id)
-        + '&select=id,channel_id,media_asset_id,program_type,status,scheduled_at&limit=1');
+        + '&select=id,channel_id,media_asset_id,poster_asset_id,program_type,status,scheduled_at&limit=1');
       const program = programs[0];
       if (!program) return fail('TV programme not found.', 404);
       if (program.scheduled_at && Date.parse(String(program.scheduled_at)) > Date.now()) {
@@ -294,6 +295,12 @@ export async function PATCH(request: NextRequest) {
           'media_assets?id=eq.' + encodeURIComponent(String(program.media_asset_id))
           + '&department=eq.tv&media_type=eq.video&moderation_status=eq.approved&visibility=eq.public&select=id&limit=1');
         if (!videos[0]) return fail('This programme has no approved public video asset.', 409);
+        if (program.poster_asset_id) {
+          const posters = await userRest<Record<string, unknown>[]>(auth.session,
+            'media_assets?id=eq.' + encodeURIComponent(String(program.poster_asset_id))
+            + '&department=eq.tv&media_type=eq.image&moderation_status=eq.approved&visibility=eq.public&select=id&limit=1');
+          if (!posters[0]) return fail('This programme poster is no longer approved for public display.', 409);
+        }
       }
       const now = new Date().toISOString();
       const rows = await userRest<Record<string, unknown>[]>(auth.session,
