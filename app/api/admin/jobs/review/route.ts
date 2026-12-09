@@ -73,6 +73,18 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'This employer draft is no longer pending review.' }, { status: 404 });
     }
 
+    if (decision === 'publish') {
+      const employerRows = await supabaseAdmin<Record<string, unknown>[]>(
+        'job_employer_profiles?owner_user_id=eq.' + encodeURIComponent(String(current[0].created_by))
+        + '&select=verification_status&limit=1'
+      );
+      if (employerRows[0]?.verification_status !== 'verified') {
+        return NextResponse.json({
+          error: 'The employer organization must be verified before this job can be published.',
+        }, { status: 403 });
+      }
+    }
+
     const now = new Date().toISOString();
     const patch = {
       status: decision === 'publish' ? 'published' : 'rejected',
