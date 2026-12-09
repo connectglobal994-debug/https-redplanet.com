@@ -151,7 +151,7 @@ Development contains five published training courses and five published knowledg
   'AI Teacher and learner development',
   array['AI Teacher','learner history','training','RAG','feedback','knowledge governance','fine tuning'],
   'manual',
-  'supabase/functions/ai-teacher/index.ts; supabase/migrations/20261209001200_ai_teacher_learning_history.sql; Development database verification on 9 December 2026',
+  'supabase/functions/ai-teacher/index.ts; supabase/migrations/20261209001700_ai_teacher_learning_history.sql; Development database verification on 9 December 2026',
   'Internal Red Planet AI architecture and training material, authorized by the project owner for internal AI teaching and retrieval.',
   'published',
   now()
