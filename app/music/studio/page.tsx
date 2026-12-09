@@ -238,11 +238,36 @@ export default function MusicStudioPage() {
   async function submitProject(project: Project) {
     setBusy(true); setError(''); setMessage('');
     try {
-      const response = await fetch('/api/music/projects', {
+      const requestSubmission = () => fetch('/api/music/projects', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ projectId: project.id, action: 'submit', rightsConfirmed: project.rights_confirmed }),
       });
-      const data = await readJson(response);
+      let response = await requestSubmission();
+      let data = await response.json().catch(() => ({})) as { error?: string; message?: string; code?: string };
+      if (response.status === 402 && data.code === 'MUSIC_PRICE_PENDING') {
+        throw new Error(data.error || 'Submission pricing is awaiting Red Planet management approval. Your private release remains saved.');
+      }
+      if (response.status === 402 && data.code === 'MUSIC_PAYMENT_REQUIRED') {
+        const checkoutResponse = await fetch('/api/music/checkout', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId: project.id }),
+        });
+        const checkout = await checkoutResponse.json().catch(() => ({})) as { error?: string; code?: string; checkoutUrl?: string; alreadyPaid?: boolean };
+        if (!checkoutResponse.ok) {
+          throw new Error(checkout.error || 'The Music payment step is not available yet.');
+        }
+        if (checkout.alreadyPaid === true) {
+          response = await requestSubmission();
+          data = await response.json().catch(() => ({})) as { error?: string; message?: string; code?: string };
+        } else if (typeof checkout.checkoutUrl === 'string' && checkout.checkoutUrl.startsWith('https://checkout.flutterwave.com/')) {
+          setMessage('Opening secure Red Planet submission checkout…');
+          window.location.assign(checkout.checkoutUrl);
+          return;
+        } else {
+          throw new Error('The payment provider did not return a secure checkout link.');
+        }
+      }
+      if (!response.ok) throw new Error(data.error || 'Release could not be submitted.');
       setMessage(data.message || 'Release submitted for review.');
       await refresh();
     } catch (cause) {
