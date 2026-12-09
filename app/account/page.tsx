@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { safeInternalRedirect } from '@/lib/safeInternalRedirect';
 
 type Identity = {
   authenticated: boolean;
@@ -62,6 +63,7 @@ export default function AccountPage() {
   const [busy, setBusy] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
+  const [nextPath, setNextPath] = useState<string | null>(null);
 
   const loadProfile = useCallback(async () => {
     try {
@@ -83,6 +85,10 @@ export default function AccountPage() {
   useEffect(() => {
     let active = true;
     const accountWindow = window as AccountWindow;
+    const search = new URLSearchParams(window.location.search);
+    const requestedNext = safeInternalRedirect(search.get('next'));
+    if (requestedNext) setNextPath(requestedNext);
+    if (search.get('mode') === 'signup') setMode('signup');
 
     const loadSession = async () => {
       if (!active) return;
@@ -102,6 +108,10 @@ export default function AccountPage() {
           isAdministrator: result.isAdministrator === true,
         };
         setIdentity(nextIdentity);
+        if (nextIdentity.authenticated && requestedNext) {
+          window.location.replace(requestedNext);
+          return;
+        }
         if (nextIdentity.authenticated) await loadProfile();
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not verify your account session.');
@@ -171,6 +181,7 @@ export default function AccountPage() {
           isAdministrator: result.isAdministrator === true,
         };
         setIdentity(nextIdentity);
+        if (nextIdentity.authenticated && nextPath) { window.location.assign(nextPath); return; }
         if (nextIdentity.authenticated) await loadProfile();
         setStatus('Signed in. Your secure browser and website sessions are active on this website address.');
       } else {
@@ -185,6 +196,7 @@ export default function AccountPage() {
             isAdministrator: result.isAdministrator === true,
           };
           setIdentity(nextIdentity);
+          if (nextIdentity.authenticated && nextPath) { window.location.assign(nextPath); return; }
           if (nextIdentity.authenticated) await loadProfile();
           setStatus('Your account is ready and signed in.');
         }
