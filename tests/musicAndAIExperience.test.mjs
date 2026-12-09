@@ -31,8 +31,8 @@ test('global music player is rooted at the app layout for route-to-route playbac
 test('player remembers volume and registers Media Session controls when supported', () => {
   assert.match(playerContext, /redplanet\.music\.volume/);
   assert.match(playerContext, /navigator\.mediaSession/);
-  assert.match(playerContext, /setHandler\\('previoustrack'/);
-  assert.match(playerContext, /setHandler\\('nexttrack'/);
+  assert.match(playerContext, /setHandler\('previoustrack'/);
+  assert.match(playerContext, /setHandler\('nexttrack'/);
   assert.match(playerContext, /setPositionState/);
 });
 
