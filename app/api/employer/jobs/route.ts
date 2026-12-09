@@ -13,7 +13,9 @@ const validUrl = (value: string) => {
   catch { return false; }
 };
 
-async function employer(request: NextRequest) {
+type EmployerContext = { userId: string; profile: Record<string, unknown> } | { response: NextResponse };
+
+async function employer(request: NextRequest): Promise<EmployerContext> {
   const userId = await getAuthenticatedUserId(request);
   if (!userId) return { response: NextResponse.json({ error: 'Sign in to manage employer listings.' }, { status: 401 }) };
   if (!hasSupabaseAdminConfig()) return { response: NextResponse.json({ error: 'Employer jobs are not configured.' }, { status: 503 }) };
@@ -34,9 +36,9 @@ async function employer(request: NextRequest) {
 export async function GET(request: NextRequest) {
   try {
     const auth = await employer(request);
-    if (auth.response) return auth.response;
+    if ('response' in auth) return auth.response;
     const jobs = await supabaseAdmin<Record<string, unknown>[]>(
-      'rp_jobs?created_by=eq.' + encodeURIComponent(auth.userId!)
+      'rp_jobs?created_by=eq.' + encodeURIComponent(auth.userId)
       + '&select=id,title,company_name,category,employment_type,work_mode,location_text,status,published_at,expires_at,created_at,updated_at&order=created_at.desc&limit=100'
     );
     return NextResponse.json({ jobs });
@@ -47,13 +49,13 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  let auth: Awaited<ReturnType<typeof employer>>;
+  let auth: EmployerContext;
   try { auth = await employer(request); }
   catch (error) {
     console.error('Employer authorization failed:', error instanceof Error ? error.message : 'unknown error');
     return NextResponse.json({ error: 'Could not verify your employer profile.' }, { status: 503 });
   }
-  if (auth.response) return auth.response;
+  if ('response' in auth) return auth.response;
 
   let body: Record<string, unknown>;
   try { body = await request.json(); }
@@ -89,7 +91,7 @@ export async function POST(request: NextRequest) {
   const record = {
     id,
     title,
-    company_name: String(auth.profile?.organization_name ?? ''),
+    company_name: String(auth.profile.organization_name ?? ''),
     description,
     category,
     employment_type: employmentType,
