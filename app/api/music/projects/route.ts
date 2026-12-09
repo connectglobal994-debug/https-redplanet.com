@@ -98,9 +98,50 @@ export async function PATCH(request: NextRequest) {
     if (!project) return musicError('Project not found or access denied.', 404);
     if (body.action === 'submit') {
       if (body.rightsConfirmed !== true && project.rights_confirmed !== true) return musicError('Confirm that you control the rights to all recordings, artwork, samples and included material.', 400);
+      if (project.status !== 'draft' && project.status !== 'needs_changes') {
+        return musicError('This release is already in the review or publication workflow.', 409);
+      }
       const tracks = await musicUserRest<Array<{ id: string }>>(result.session,
         'rp_music_project_tracks?select=id&project_id=eq.' + encodeURIComponent(projectId) + '&limit=100');
       if (!tracks.length) return musicError('Add at least one finished audio track before submitting this release.', 400);
+
+      const productKey = project.project_type === 'single' ? 'single_submission'
+        : project.project_type === 'ep' ? 'ep_submission'
+        : project.project_type === 'album' ? 'album_submission' : '';
+      if (!productKey) return musicError('This release type cannot be submitted.', 400);
+      const products = await musicUserRest<Array<{ product_key: string; name: string; description: string; currency: string; price_minor: number | null; active: boolean }>>(
+        result.session,
+        'rp_music_submission_products?select=product_key,name,description,currency,price_minor,active&product_key=eq.'
+          + encodeURIComponent(productKey) + '&active=eq.true&limit=1'
+      );
+      const product = products[0];
+      if (!product || product.price_minor === null || !Number.isSafeInteger(Number(product.price_minor)) || Number(product.price_minor) <= 0) {
+        return NextResponse.json({
+          error: 'Red Planet has not published an approved price for this submission type yet. Your private draft and uploaded masters remain saved.',
+          code: 'MUSIC_PRICE_PENDING',
+          productKey,
+        }, { status: 402, headers: { 'Cache-Control': 'no-store' } });
+      }
+
+      const paidOrders = await musicUserRest<Array<{ id: string; amount_minor: number; currency: string; verified_at: string | null }>>(
+        result.session,
+        'rp_music_checkout_orders?select=id,amount_minor,currency,verified_at&user_id=eq.'
+          + encodeURIComponent(result.session.userId)
+          + '&project_id=eq.' + encodeURIComponent(projectId)
+          + '&product_key=eq.' + encodeURIComponent(productKey)
+          + '&status=eq.completed&verified_at=not.is.null'
+          + '&amount_minor=eq.' + encodeURIComponent(String(product.price_minor))
+          + '&currency=eq.' + encodeURIComponent(String(product.currency).trim().toUpperCase())
+          + '&limit=1'
+      );
+      if (!paidOrders.length) {
+        return NextResponse.json({
+          error: 'Payment is required before this release can enter editorial review.',
+          code: 'MUSIC_PAYMENT_REQUIRED',
+          product: { productKey, name: product.name, description: product.description, currency: String(product.currency).trim().toUpperCase(), priceMinor: Number(product.price_minor) },
+        }, { status: 402, headers: { 'Cache-Control': 'no-store' } });
+      }
+
       const patch = {
         status: 'submitted', rights_confirmed: true,
         ai_assistance_disclosed: body.aiAssistanceDisclosed === true || project.ai_assistance_disclosed,
