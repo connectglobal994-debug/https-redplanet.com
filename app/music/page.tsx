@@ -69,9 +69,9 @@ export default function RedPlanetMusicHubPage() {
       if (libraryResponse.ok) {
         const data = await libraryResponse.json();
         setSavedTrackIds(Array.isArray(data.items) ? data.items.filter((item: { source?: string }) => item.source === 'red_planet').map((item: { track_ref: string }) => item.track_ref) : []);
-        setRecentTrackIds(Array.isArray(data.recentlyPlayed)
-          ? [...new Set(data.recentlyPlayed.map((item: { track_ref?: unknown }) => typeof item.track_ref === 'string' ? item.track_ref : '').filter(Boolean))]
-          : []);
+        const recentRows = (Array.isArray(data.recentlyPlayed) ? data.recentlyPlayed : []) as Array<{ track_ref?: unknown }>;
+        const recentIds = recentRows.flatMap((item) => typeof item.track_ref === 'string' && item.track_ref.length > 0 ? [item.track_ref] : []);
+        setRecentTrackIds(Array.from(new Set<string>(recentIds)));
       } else if (libraryResponse.status === 401) {
         setLibraryMessage('Sign in to keep your saved music and playlists across devices.');
       } else {
