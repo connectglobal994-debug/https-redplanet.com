@@ -74,7 +74,7 @@ export default function JobDetailPage() {
 
   const published = dateLabel(job.published_at);
   const closing = dateLabel(job.expires_at);
-  const sourceUrl = job.source_url || job.application_url;
+  const sourceUrl = job.source_url;
 
   return (
     <main className="min-h-screen bg-obsidian px-5 py-12 text-white">
