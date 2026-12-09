@@ -87,6 +87,28 @@ Deno.serve(async req=>{
  const tx=verified?.data;
  if(verified?.status!=="success"||tx?.status!=="successful"||typeof tx?.tx_ref!=="string")return json({received:true,processed:false,reason:"transaction_not_successful"},202);
  const db=createClient(url,service);
+
+ // Music orders share the verified Flutterwave webhook, but are reconciled
+ // independently from memberships and never grant membership entitlements.
+ const {data:musicOrder,error:musicOrderError}=await db.from("rp_music_checkout_orders")
+  .select("id,amount_minor,currency,status,project_id,product_key")
+  .eq("provider","flutterwave").eq("provider_order_id",tx.tx_ref).maybeSingle();
+ if(musicOrderError)return json({error:"Could not verify Music checkout order"},500);
+ if(musicOrder){
+  const expectedMusicAmount=BigInt(musicOrder.amount_minor);
+  const paidMusicAmount=toMinor(tx.amount,String(tx.currency||"").toUpperCase());
+  if(String(tx.currency||"").trim().toUpperCase()!==String(musicOrder.currency).trim().toUpperCase()
+     ||paidMusicAmount===null||paidMusicAmount!==expectedMusicAmount){
+   return json({received:true,processed:false,reason:"music_amount_currency_mismatch"},202);
+  }
+  if(musicOrder.status==="completed")return json({received:true,duplicate:true,music_order:true});
+  const {error:musicUpdateError}=await db.from("rp_music_checkout_orders")
+   .update({status:"completed",verified_at:new Date().toISOString(),updated_at:new Date().toISOString()})
+   .eq("id",musicOrder.id).in("status",["created","pending"]);
+  if(musicUpdateError)return json({error:"Verified payment could not be attached to the Music submission"},500);
+  return json({received:true,processed:true,music_order:true});
+ }
+
  const {data:payment,error:paymentError}=await db.from("payment_records")
   .select("id,amount_minor,currency,status,membership_id")
   .eq("provider","flutterwave").eq("provider_order_id",tx.tx_ref).maybeSingle();
