@@ -10,14 +10,23 @@ export async function GET(request: NextRequest) {
   const result = await requireMusicSession(request);
   if ('response' in result) return result.response;
   try {
-    const [items, playlists] = await Promise.all([
+    const [items, playlists, recentRows] = await Promise.all([
       musicUserRest<LibraryRow[]>(result.session,
         'rp_music_library_items?select=track_ref,source,added_at&user_id=eq.' + encodeURIComponent(result.session.userId) + '&order=added_at.desc&limit=500'),
       musicUserRest<Array<Record<string, unknown>>>(result.session,
         'rp_music_playlists?select=id,title,description,visibility,cover_object_path,collaborative,created_at,updated_at&owner_user_id=eq.'
         + encodeURIComponent(result.session.userId) + '&order=updated_at.desc&limit=100'),
+      musicUserRest<Array<{ track_ref: string; listened_seconds: number; created_at: string }>>(result.session,
+        'rp_music_play_events?select=track_ref,listened_seconds,created_at&user_id=eq.'
+        + encodeURIComponent(result.session.userId) + '&order=created_at.desc&limit=50'),
     ]);
-    return NextResponse.json({ items, playlists }, { headers: { 'Cache-Control': 'private, no-store' } });
+    const recentSeen = new Set<string>();
+    const recentlyPlayed = recentRows.filter((row) => {
+      if (recentSeen.has(row.track_ref)) return false;
+      recentSeen.add(row.track_ref);
+      return true;
+    });
+    return NextResponse.json({ items, playlists, recentlyPlayed }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return musicError('Your Music Library could not be loaded. Check the Music Platform migration.', 503);
   }
