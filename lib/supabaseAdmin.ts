@@ -39,7 +39,16 @@ export async function supabaseAdmin<T>(path: string, init: RequestInit = {}): Pr
     throw new Error('Supabase request failed (' + response.status + '): ' + detail.slice(0, 300));
   }
   if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  const body = await response.text();
+  // PostgREST can return a successful empty body for write operations using
+  // Prefer: return=minimal (including 201 responses). Do not call response.json()
+  // on an empty response; doing so produces "Unexpected end of JSON input".
+  if (!body.trim()) return undefined as T;
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new Error('Supabase request returned an invalid JSON response.');
+  }
 }
 
 export function hasSupabasePublicConfig() {
