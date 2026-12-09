@@ -60,10 +60,20 @@ export default function MusicPricingAdminPage() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   function change(key: string, field: keyof Draft, value: string | boolean) {
-    setDrafts((current) => ({
-      ...current,
-      [key]: { ...current[key], [field]: value },
-    }));
+    setDrafts((current) => {
+      const previous = current[key];
+      if (!previous) return current;
+
+      let updated: Draft;
+      if (field === 'priceKes') {
+        updated = { ...previous, priceKes: String(value) };
+      } else if (field === 'active') {
+        updated = { ...previous, active: value === true };
+      } else {
+        updated = { ...previous, approvalNote: String(value) };
+      }
+      return { ...current, [key]: updated };
+    });
   }
 
   async function save(product: Product) {
