@@ -20,7 +20,7 @@ Optional model selectors:
 | --- | --- |
 | `OPENAI_MODEL` | `gpt-6.2-sol` |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` |
-| `GEMINI_MODEL` | `gemini-3.8-flash` |
+| `GEMINI_MODEL` | `gemini-3.6-flash` |
 
 Use provider-issued keys only. Do not commit key values, paste them into GitHub, expose them in browser JavaScript, or prefix them with `NEXT_PUBLIC_`. Do not copy a Production key into Preview unless the provider owner has explicitly approved that use.
 
