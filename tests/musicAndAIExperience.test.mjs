@@ -68,9 +68,11 @@ test('AI Music reference library stays honest about provider-based generation re
 test('AI model replies stream incrementally from all configured providers', () => {
   const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
   assert.match(chatRoute, /stream:\s*true/);
-  assert.match(chatRoute, /:streamGenerateContent\?alt=sse/);
+  assert.match(chatRoute, /generativelanguage\.googleapis\.com\/v1beta\/interactions/);
   assert.match(chatRoute, /response\.output_text\.delta/);
   assert.match(chatRoute, /content_block_delta/);
+  assert.match(chatRoute, /event_type === 'step\.delta'/);
+  assert.match(chatRoute, /part\.type === 'text'/);
   assert.match(chatRoute, /createProviderSseResponse/);
   assert.match(chatRoute, /text\/event-stream/);
 });
