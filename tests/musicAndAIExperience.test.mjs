@@ -63,3 +63,31 @@ test('AI Music reference library stays honest about provider-based generation re
   assert.match(aiMusicStudio, /Private reference/);
   assert.match(aiMusicStudio, /trainingConsent/);
 });
+
+
+test('AI model replies stream incrementally from all configured providers', () => {
+  const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  assert.match(chatRoute, /stream:\s*true/);
+  assert.match(chatRoute, /:streamGenerateContent\?alt=sse/);
+  assert.match(chatRoute, /response\.output_text\.delta/);
+  assert.match(chatRoute, /content_block_delta/);
+  assert.match(chatRoute, /createProviderSseResponse/);
+  assert.match(chatRoute, /text\/event-stream/);
+});
+
+test('AI chat client consumes streamed deltas and keeps the completed JSON reference fallback', () => {
+  assert.match(aiPage, /contentType\.includes\('text\/event-stream'\)/);
+  assert.match(aiPage, /event\.type === 'delta'/);
+  assert.match(aiPage, /event\.type === 'done'/);
+  assert.match(aiPage, /const data = await res\.json\(\)/);
+  assert.match(aiPage, /event\.type === 'error'/);
+});
+
+test('streaming remains behind the existing server-side AI entitlement and quota gates', () => {
+  const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const entitlement = chatRoute.indexOf("AI_CHAT_SUBSCRIPTION_REQUIRED");
+  const quota = chatRoute.indexOf("rp_ai_consume_quota");
+  const providerStream = chatRoute.indexOf("createProviderSseResponse(openAIResponse");
+  assert.ok(entitlement > 0 && quota > entitlement && providerStream > quota);
+  assert.match(chatRoute, /getAuthenticatedUserId\(req\)/);
+});
