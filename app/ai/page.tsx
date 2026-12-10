@@ -217,15 +217,98 @@ export default function RedPlanetAIPage() {
     try {
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })), allowExternalLLM: aiMode === 'model', provider: selectedProvider, conversationId, attachmentIds: attachments.map((item) => item.id) }),
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: aiMode === 'model' ? 'text/event-stream, application/json' : 'application/json',
+        },
+        body: JSON.stringify({
+          messages: nextMessages.filter((m) => m.id !== 'm1').map((m) => ({ role: m.role, content: m.content })),
+          allowExternalLLM: aiMode === 'model',
+          provider: selectedProvider,
+          conversationId,
+          attachmentIds: attachments.map((item) => item.id),
+        }),
       });
 
-      const data = await res.json();
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('text/event-stream')) {
+        const assistantId = crypto.randomUUID();
+        setTypingMessageId(null);
+        setMessages((prev) => [...prev, {
+          id: assistantId,
+          role: 'assistant',
+          content: '',
+          mode: 'model',
+          provider: selectedProvider,
+          sources: [],
+        }]);
 
+        const reader = res.body?.getReader();
+        if (!reader) throw new Error('The AI response stream was unavailable.');
+        const decoder = new TextDecoder();
+        let buffer = '';
+        let completed = false;
+        let streamError = '';
+
+        const processEvent = (block: string) => {
+          const data = block
+            .split(/\r?\n/)
+            .filter((line) => line.startsWith('data:'))
+            .map((line) => line.slice(5).trimStart())
+            .join('\n');
+          if (!data) return;
+          const event = JSON.parse(data) as {
+            type?: string;
+            delta?: string;
+            conversationId?: string;
+            source?: string;
+            provider?: string;
+            mode?: string;
+            sources?: ChatSource[];
+            error?: string;
+          };
+
+          if (event.type === 'delta' && typeof event.delta === 'string') {
+            setMessages((current) => current.map((item) =>
+              item.id === assistantId ? { ...item, content: item.content + event.delta } : item
+            ));
+          } else if (event.type === 'done') {
+            completed = true;
+            if (typeof event.conversationId === 'string') setConversationId(event.conversationId);
+            setMessages((current) => current.map((item) => item.id === assistantId ? {
+              ...item,
+              mode: event.mode || 'model',
+              provider: event.provider || event.source || selectedProvider,
+              sources: Array.isArray(event.sources) ? event.sources : [],
+            } : item));
+          } else if (event.type === 'error') {
+            streamError = event.error || 'The AI response stream was interrupted.';
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let boundary: RegExpExecArray | null;
+          while ((boundary = /\r?\n\r?\n/.exec(buffer)) !== null) {
+            const block = buffer.slice(0, boundary.index);
+            buffer = buffer.slice(boundary.index + boundary[0].length);
+            processEvent(block);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) processEvent(buffer);
+        if (streamError) setError(streamError);
+        else if (!completed) setError('The AI response ended before the provider confirmed completion. Please retry.');
+        setAttachments([]);
+        setAttachmentMessage('');
+        return;
+      }
+
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error ?? 'Neural link failure. Check system channels.');
-        setLoading(false);
         return;
       }
 
@@ -243,8 +326,8 @@ export default function RedPlanetAIPage() {
       setTypingMessageId(assistantMessage.id);
       setAttachments([]);
       setAttachmentMessage('');
-    } catch {
-      setError('Could not reach the Red Planet neural cluster. Check connection and try again.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not reach the Red Planet neural cluster. Check connection and try again.');
     } finally {
       setLoading(false);
     }
