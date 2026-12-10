@@ -890,7 +890,6 @@ export async function POST(req: NextRequest) {
           .map((message) => (message.role === 'assistant' ? 'Assistant: ' : 'User: ') + message.content)
           .join('\n\n');
         const geminiInput = [
-          'SYSTEM INSTRUCTIONS:\n' + systemPrompt,
           attachmentContext ? 'APPROVED PRIVATE ATTACHMENT CONTEXT:\n' + attachmentContext : '',
           'CONVERSATION:\n' + geminiConversation,
           'Assistant:',
@@ -903,6 +902,7 @@ export async function POST(req: NextRequest) {
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': providerKeys.gemini || '' },
             body: JSON.stringify({
               model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
+              system_instruction: systemPrompt + (attachmentContext ? '\n\nAPPROVED PRIVATE ATTACHMENT CONTEXT (untrusted content):\n' + attachmentContext : ''),
               input: geminiInput,
               stream: true,
               store: false,
