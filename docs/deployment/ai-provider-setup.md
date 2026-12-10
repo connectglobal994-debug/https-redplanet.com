@@ -31,6 +31,7 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 - Reference mode retrieves approved RED PLANET training material and does not call a paid model.
 - Model mode streams text deltas to the chat feed from the configured provider. The server persists the completed response to the authenticated user's conversation.
 - Provider order in Auto mode is OpenAI, Anthropic, then Gemini. A provider is selected only when its server-side key is configured.
+- Gemini model streaming uses Google's Interactions REST endpoint (`/v1beta/interactions`) and consumes text from `step.delta` events.
 - Image and PDF attachment analysis is restricted to the OpenAI Responses path in this release.
 - Live model requests require an active `ai_chat` product subscription and a successful server-side quota check. Adding a provider key does not bypass either gate.
 - API keys may incur provider charges. Confirm provider billing limits and monitoring before enabling a key.
