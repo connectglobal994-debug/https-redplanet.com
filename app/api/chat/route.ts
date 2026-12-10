@@ -478,8 +478,10 @@ function createProviderSseResponse(
               if (part.type === 'text_delta' && typeof part.text === 'string') delta = part.text;
             }
           } else {
-            const candidates = Array.isArray(payload.candidates) ? payload.candidates as Array<{ content?: { parts?: Array<{ text?: unknown }> } }> : [];
-            delta = candidates[0]?.content?.parts?.map((part) => typeof part.text === 'string' ? part.text : '').join('') ?? '';
+            if (payload.event_type === 'step.delta' && payload.delta && typeof payload.delta === 'object') {
+              const part = payload.delta as { type?: unknown; text?: unknown };
+              if (part.type === 'text' && typeof part.text === 'string') delta = part.text;
+            }
           }
 
           if (delta) {
@@ -884,24 +886,33 @@ export async function POST(req: NextRequest) {
 
     if (provider === 'gemini') {
       try {
+        const geminiConversation = trimmedMessages
+          .map((message) => (message.role === 'assistant' ? 'Assistant: ' : 'User: ') + message.content)
+          .join('\n\n');
+        const geminiInput = [
+          'SYSTEM INSTRUCTIONS:\n' + systemPrompt,
+          attachmentContext ? 'APPROVED PRIVATE ATTACHMENT CONTEXT:\n' + attachmentContext : '',
+          'CONVERSATION:\n' + geminiConversation,
+          'Assistant:',
+        ].filter(Boolean).join('\n\n');
+
         const geminiResponse = await fetchWithTimeout(
-          'https://generativelanguage.googleapis.com/v1beta/models/' + (process.env.GEMINI_MODEL || 'gemini-3.8-flash') + ':streamGenerateContent?alt=sse',
+          'https://generativelanguage.googleapis.com/v1beta/interactions',
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': providerKeys.gemini || '' },
             body: JSON.stringify({
-              contents: trimmedMessages.map((message) => ({
-                role: message.role === 'assistant' ? 'model' : 'user',
-                parts: [{ text: message.content }],
-              })),
-              systemInstruction: { parts: [{ text: systemPrompt }] },
+              model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
+              input: geminiInput,
+              stream: true,
+              store: false,
             }),
           },
           UPSTREAM_TIMEOUT_MS,
         );
 
         if (!geminiResponse.ok) {
-          console.warn('Gemini API returned non-OK status:', geminiResponse.status);
+          console.warn('Gemini Interactions API returned non-OK status:', geminiResponse.status);
           continue;
         }
 
@@ -911,7 +922,7 @@ export async function POST(req: NextRequest) {
           userId,
           conversationId,
           attachmentIds,
-          model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+          model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
         });
       } catch (error) {
         console.warn('Gemini model request failed:', error instanceof Error ? error.message : 'unknown error');
