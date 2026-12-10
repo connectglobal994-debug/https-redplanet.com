@@ -94,3 +94,15 @@ test('streaming remains behind the existing server-side AI entitlement and quota
   assert.ok(entitlement > 0 && quota > entitlement && providerStream > quota);
   assert.match(chatRoute, /getAuthenticatedUserId\(req\)/);
 });
+
+
+test('Red Planet AI system prompt prioritizes verified facts and labels operational status accurately', () => {
+  const knowledge = readFileSync(new URL('../lib/redPlanetKnowledge.ts', import.meta.url), 'utf8');
+  const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const statusRoute = readFileSync(new URL('../app/api/chat/status/route.ts', import.meta.url), 'utf8');
+  assert.match(knowledge, /Truth is more important than sounding certain/);
+  assert.match(knowledge, /distinguish live Production functionality from Preview/);
+  assert.match(knowledge, /Never invent facts, numbers, dates/);
+  assert.match(chatRoute, /Prefer a correct, qualified answer over a confident guess/);
+  assert.match(statusRoute, /GEMINI_MODEL \|\| 'gemini-3\.6-flash'/);
+});
