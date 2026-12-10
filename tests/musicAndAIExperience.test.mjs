@@ -73,6 +73,7 @@ test('AI model replies stream incrementally from all configured providers', () =
   assert.match(chatRoute, /content_block_delta/);
   assert.match(chatRoute, /event_type === 'step\.delta'/);
   assert.match(chatRoute, /part\.type === 'text'/);
+  assert.match(chatRoute, /system_instruction: systemPrompt/);
   assert.match(chatRoute, /createProviderSseResponse/);
   assert.match(chatRoute, /text\/event-stream/);
 });
