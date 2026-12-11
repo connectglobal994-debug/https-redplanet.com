@@ -18,9 +18,10 @@ A repository owner must configure the environment because the connected GitHub i
 
 1. Open the repository on GitHub: `Settings → Environments`.
 2. Create an environment named exactly `production`.
-3. Add the repository owner as a **Required reviewer**. Enable **Prevent self-review** where a separate approver is available; if the owner is the only reviewer, the owner must approve the pending production job.
+3. Add the repository owner as a **Required reviewer**. In the current single-owner setup, leave **Prevent self-review** disabled so the owner can approve a workflow they initiated. If a second trusted reviewer is added later, consider enabling it.
 4. Under deployment branches, restrict the environment to the production branch `nextjs-portal-migration`.
-5. Add these environment secrets to the `production` environment only:
+5. Save and verify the environment protection rules before adding any credentials.
+6. Add these environment secrets to the `production` environment only:
    - `VERCEL_TOKEN`
    - `VERCEL_ORG_ID`
    - `VERCEL_PROJECT_ID`
@@ -32,13 +33,13 @@ Do not put these deployment credentials in general repository secrets. GitHub ma
 Open `Settings → Rules → Rulesets → New branch ruleset` and target `nextjs-portal-migration`:
 
 - Require a pull request before merging.
-- Require at least one approving review.
-- Dismiss stale approvals when new commits are pushed.
 - Require the `Red Planet CI` status checks.
 - Block force pushes and branch deletion.
-- Do not allow routine bypass for administrators; keep bypass limited to the repository owner for emergency recovery, or disable bypass entirely if the plan and recovery process permit it.
+- Restrict who can update the production branch to the repository owner.
+- Require an approving review as well when a second trusted reviewer is available. A sole owner cannot approve their own pull request; the protected `production` environment remains the explicit owner-approval point in a single-owner setup.
+- Do not permit routine bypass by other contributors.
 
-The current repository inspection found no repository rulesets and all listed branches reported `protected: false`. Do not treat this gate as fully enforced until the owner creates and verifies the branch ruleset and `production` environment.
+The current repository inspection found no repository rulesets and all listed branches reported `protected: false`. Do not treat this gate as fully enforced until the owner creates and verifies the branch ruleset and `production` environment. The workflow file must also be present on the repository's default branch before it can be manually dispatched.
 
 ## Important distinction about the supplied passcode
 
