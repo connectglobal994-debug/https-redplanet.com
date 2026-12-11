@@ -131,10 +131,24 @@ async function start() {
   }
 
   async function signUp(email, password, fullName) {
+    const params = new URLSearchParams(window.location.search);
+    const rawNext = params.get("next");
+    let emailRedirectTo = window.location.origin + "/account";
+    if (rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//") && !rawNext.includes("\\")) {
+      try {
+        const destination = new URL(rawNext, window.location.origin);
+        if (destination.origin === window.location.origin) {
+          const safePath = destination.pathname + destination.search + destination.hash;
+          emailRedirectTo += "?next=" + encodeURIComponent(safePath);
+        }
+      } catch {
+        // Ignore invalid return paths; the default account confirmation route is safe.
+      }
+    }
     const { data, error } = await client.auth.signUp({
       email,
       password,
-      options: { data: { full_name: fullName } },
+      options: { emailRedirectTo, data: { full_name: fullName } },
     });
     if (error) throw error;
     if (!data.session) {

@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { FormEvent, useState } from 'react';
 
 export default function AdminJobsPage() {
@@ -36,6 +37,10 @@ export default function AdminJobsPage() {
         <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Administrator workspace</p>
         <h1 className="mt-3 text-3xl font-semibold">Publish a job</h1>
         <p className="mt-3 text-sm text-neutral-400">Only an authenticated Red Planet administrator can submit a listing. All fields are validated by the server.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/admin/jobs/employers" className="inline-flex rounded-xl border border-neonCyan/30 px-4 py-3 text-xs font-semibold text-neonCyan hover:bg-neonCyan/5">Review employer verification requests</Link>
+          <Link href="/admin/jobs/review" className="inline-flex rounded-xl border border-white/20 px-4 py-3 text-xs font-semibold text-white hover:bg-white/5">Review employer job drafts</Link>
+        </div>
         <form onSubmit={submit} className="mt-8 grid gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-5 md:grid-cols-2">
           {([
             ['title','Job title','text'],['companyName','Company / employer','text'],['category','Category','text'],['location','Location','text'],['countryCode','Country code (optional)','text'],['applicationUrl','Application URL','url'],['sourceName','Source name','text'],['sourceUrl','Original source URL (optional)','url'],['salaryMin','Minimum salary','number'],['salaryMax','Maximum salary','number'],['salaryCurrency','Currency (e.g. USD)','text'],['salaryPeriod','Salary period (e.g. monthly)','text'],['expiresAt','Expiry date (optional)','date'],
