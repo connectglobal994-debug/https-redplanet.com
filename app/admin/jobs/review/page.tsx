@@ -36,7 +36,7 @@ export default function EmployerJobReviewPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Job review access is unavailable.');
       setJobs(Array.isArray(data.jobs) ? data.jobs : []);
-      setMessage('Employer job review queue is up to date.');
+      setMessage('Jobs review queue is up to date.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Could not load job drafts.');
     }
