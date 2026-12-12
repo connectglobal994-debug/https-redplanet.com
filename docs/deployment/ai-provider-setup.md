@@ -13,6 +13,9 @@ Add one or more provider keys to the Vercel project **redplanet-preview** as enc
 | `OPENAI_API_KEY` | OpenAI Responses API |
 | `ANTHROPIC_API_KEY` | Anthropic Messages API |
 | `GEMINI_API_KEY` | Google Gemini API |
+| `DASHSCOPE_API_KEY` | Alibaba Cloud Model Studio / Qwen |
+| `DASHSCOPE_BASE_URL` | Qwen workspace endpoint ending in `/compatible-mode/v1` (for example, the Singapore workspace host) |
+| `DEEPSEEK_API_KEY` | DeepSeek Chat Completions API |
 
 Optional model selectors:
 
@@ -20,7 +23,9 @@ Optional model selectors:
 | --- | --- |
 | `OPENAI_MODEL` | `gpt-6.2-sol` |
 | `ANTHROPIC_MODEL` | `claude-sonnet-5-5` |
-| `GEMINI_MODEL` | `gemini-3.6-flash` |
+| `GEMINI_MODEL` | `gemini-3.8-flash` |
+| `DASHSCOPE_MODEL` | `qwen4-max` |
+| `DEEPSEEK_MODEL` | `deepseek-flash` |
 
 Use provider-issued keys only. Do not commit key values, paste them into GitHub, expose them in browser JavaScript, or prefix them with `NEXT_PUBLIC_`. Do not copy a Production key into Preview unless the provider owner has explicitly approved that use.
 
@@ -30,8 +35,10 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 
 - Reference mode retrieves approved RED PLANET training material and does not call a paid model.
 - Model mode streams text deltas to the chat feed from the configured provider. The server persists the completed response to the authenticated user's conversation.
-- Provider order in Auto mode is OpenAI, Anthropic, then Gemini. A provider is selected only when its server-side key is configured.
+- Provider order in Auto mode is OpenAI, Anthropic, Gemini, Qwen, then DeepSeek. A provider is selected only when its server-side key is configured; Qwen also requires a valid HTTPS DashScope workspace base URL.
 - Gemini model streaming uses Google's Interactions REST endpoint (`/v1beta/interactions`) and consumes text from `step.delta` events.
+- Qwen and DeepSeek use their OpenAI-compatible Chat Completions streaming endpoints. They remain behind the same authenticated subscription and quota checks as the other providers.
+- Qwen workspace endpoints are restricted to Alibaba Cloud Model Studio hostnames and the `/compatible-mode/v1` path. DeepSeek uses the fixed official API host.
 - Image and PDF attachment analysis is restricted to the OpenAI Responses path in this release.
 - Live model requests require an active `ai_chat` product subscription and a successful server-side quota check. Adding a provider key does not bypass either gate.
 - API keys may incur provider charges. Confirm provider billing limits and monitoring before enabling a key.
@@ -48,6 +55,6 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 
 ## Current verified blocker
 
-As of 10 December 2026, the Vercel project environment listing contains no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, or `GEMINI_API_KEY` Preview variables. The public account runtime configuration endpoint does return an HTTP 200 response with the Supabase URL and public key configured, but no signed-in browser session was supplied to this audit. Live provider calls and authenticated conversation tests therefore remain pending until a provider key and a dedicated QA session are available.
+As of 12 December 2026, the Vercel Preview environment listing contains no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DASHSCOPE_API_KEY`, `DASHSCOPE_BASE_URL`, or `DEEPSEEK_API_KEY` variables. The public account runtime configuration endpoint does return an HTTP 200 response with the Supabase URL and public key configured, but no signed-in browser session was supplied to this audit. Live provider calls and authenticated conversation tests therefore remain pending until at least one provider is configured and a dedicated QA session is available. Add API keys only as encrypted Preview environment variables; never place values in this guide or in source control.
 
 Production remains separate and unchanged.
