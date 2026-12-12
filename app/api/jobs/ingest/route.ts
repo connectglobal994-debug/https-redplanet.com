@@ -118,10 +118,8 @@ export async function GET(request: NextRequest) {
         source_name: 'Jobicy',
         source_url: canonicalUrl,
         external_id: String(job.id),
-        status: 'published',
-        published_at: job.pubDate && !Number.isNaN(Date.parse(job.pubDate))
-          ? new Date(job.pubDate).toISOString()
-          : new Date().toISOString(),
+        // New third-party imports stay in the database's draft default until a reviewer approves them.
+        // Omitting status/published_at on conflict also preserves the editorial state of existing listings.
       }];
     });
 
