@@ -19,11 +19,13 @@ export async function GET(request: NextRequest) {
 
   try {
     const jobs = await supabaseAdmin<Record<string, unknown>[]>(
-      'rp_jobs?status=eq.draft&created_by=not.is.null'
-      + '&select=id,title,company_name,description,category,employment_type,work_mode,location_text,country_code,salary_min,salary_max,salary_currency,salary_period,expires_at,created_by,created_at'
+      'rp_jobs?status=eq.draft'
+      + '&select=id,title,company_name,description,category,employment_type,work_mode,location_text,country_code,salary_min,salary_max,salary_currency,salary_period,expires_at,created_by,source_name,source_url,application_url,external_id,created_at'
       + '&order=created_at.asc&limit=200'
     );
-    const ownerIds = [...new Set(jobs.map((job) => String(job.created_by)))];
+    const ownerIds = [...new Set(jobs.flatMap((job) =>
+      typeof job.created_by === 'string' && job.created_by ? [job.created_by] : []
+    ))];
     const employers = ownerIds.length
       ? await supabaseAdmin<Record<string, unknown>[]>(
           'job_employer_profiles?owner_user_id=in.(' + ownerIds.map(encodeURIComponent).join(',')
@@ -66,14 +68,14 @@ export async function PATCH(request: NextRequest) {
   try {
     const current = await supabaseAdmin<Record<string, unknown>[]>(
       'rp_jobs?id=eq.' + encodeURIComponent(jobId)
-      + '&status=eq.draft&created_by=not.is.null'
-      + '&select=id,title,company_name,created_by&limit=1'
+      + '&status=eq.draft'
+      + '&select=id,title,company_name,created_by,source_name,source_url,application_url&limit=1'
     );
     if (!current[0]) {
       return NextResponse.json({ error: 'This employer draft is no longer pending review.' }, { status: 404 });
     }
 
-    if (decision === 'publish') {
+    if (decision === 'publish' && current[0].created_by) {
       const employerRows = await supabaseAdmin<Record<string, unknown>[]>(
         'job_employer_profiles?owner_user_id=eq.' + encodeURIComponent(String(current[0].created_by))
         + '&select=verification_status&limit=1'
@@ -82,6 +84,25 @@ export async function PATCH(request: NextRequest) {
         return NextResponse.json({
           error: 'The employer organization must be verified before this job can be published.',
         }, { status: 403 });
+      }
+    }
+
+    // Third-party imports must retain a verifiable original source and direct HTTPS application destination.
+    // Red Planet staff-created drafts use the separately authenticated admin posting route.
+    if (decision === 'publish' && !current[0].created_by && String(current[0].source_name ?? '').trim() !== 'Red Planet') {
+      let sourceIsSafe = false;
+      let applicationIsSafe = false;
+      try {
+        sourceIsSafe = new URL(String(current[0].source_url ?? '')).protocol === 'https:';
+        applicationIsSafe = new URL(String(current[0].application_url ?? '')).protocol === 'https:';
+      } catch {
+        sourceIsSafe = false;
+        applicationIsSafe = false;
+      }
+      if (!sourceIsSafe || !applicationIsSafe) {
+        return NextResponse.json({
+          error: 'This imported listing needs a valid HTTPS source and application link before it can be published.',
+        }, { status: 400 });
       }
     }
 
