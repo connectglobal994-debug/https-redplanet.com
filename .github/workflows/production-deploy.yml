@@ -4,9 +4,14 @@ on:
   workflow_dispatch:
     inputs:
       release_note:
-        description: Explain why this production release is needed
+        description: Explain why this production run is needed
         required: true
         type: string
+      dry_run:
+        description: Validate approval and Vercel access only; do not deploy
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -49,7 +54,7 @@ jobs:
         run: npm run build
 
   deploy:
-    name: Deploy after Production environment approval
+    name: Validate Vercel access or deploy after Production approval
     needs: verify
     if: github.ref == 'refs/heads/nextjs-portal-migration'
     environment:
@@ -89,22 +94,30 @@ jobs:
           mkdir -p .vercel
           printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
 
-      - name: Pull Production project settings and environment
-        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+      - name: Verify Vercel token and Production project access
+        run: vercel pull --yes --environment=production
+
+      - name: Stop after safe dry run
+        if: ${{ inputs.dry_run }}
+        run: echo "Dry run complete. Vercel access was validated; no build or Production deployment was started."
 
       - name: Build the Production deployment
-        run: vercel build --prod --token="$VERCEL_TOKEN"
+        if: ${{ !inputs.dry_run }}
+        run: vercel build --prod
 
       - name: Deploy the prebuilt output to Production
-        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
+        if: ${{ !inputs.dry_run }}
+        run: vercel deploy --prebuilt --prod
 
       - name: Record release details
         env:
           RELEASE_NOTE: ${{ inputs.release_note }}
+          DRY_RUN: ${{ inputs.dry_run }}
         shell: bash
         run: |
           {
-            echo "### RED PLANET Production deployment"
+            echo "### RED PLANET Production deployment gate"
             printf '%s\n' "$RELEASE_NOTE"
+            printf '\nMode: %s\n' "$([ "$DRY_RUN" = "true" ] && echo "dry run — no deployment" || echo "Production deployment")"
             printf '\nSource commit: `%s`\n' "$GITHUB_SHA"
           } >> "$GITHUB_STEP_SUMMARY"
