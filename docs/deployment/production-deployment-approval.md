@@ -1,6 +1,6 @@
 # RED PLANET Production deployment approval
 
-This is a dedicated release-control change for the Vercel Production branch `nextjs-portal-migration`. It does not merge application changes or deploy the website.
+This is a dedicated release-control change for the Vercel Production branch `nextjs-portal-migration`. It does not merge application changes or deploy the website by itself.
 
 ## GitHub Production environment
 
@@ -17,27 +17,43 @@ The approval is the release authorization point. The verification job deliberate
 
 ## Production Git auto-deploy
 
-PR #52 adds `git.deploymentEnabled.nextjs-portal-migration = false` to `vercel.json`. This tells Vercel to skip automatic Git deployments for pushes to the Production branch. Preview branch deployments remain available.
+PR #52 and PR #53 add matching `vercel.json` files. Git deployment is temporarily disabled for:
+
+- `nextjs-portal-migration` — the Production branch, until the protected workflow is active.
+- `main` — the legacy default branch, because it does not yet contain the root Next.js application package.
+- `security/production-dispatch-default-branch` — the workflow-only branch, to avoid an unnecessary Vercel build.
+
+Other application feature branches remain eligible for Preview deployments. Restore main-branch Preview deployments after the full platform migration PR #4 puts the Next.js application on `main` and that branch passes its checks.
 
 ## Workflow
 
 `.github/workflows/production-deploy.yml` is manual-dispatch only and has a hard branch guard for `nextjs-portal-migration`.
 
-The workflow has two separate jobs:
+It has two jobs:
 
 1. `verify` checks out the Production branch and runs `npm ci`, `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. It has no Vercel credentials.
-2. `deploy` depends on verification, references the `Production` environment, and only then receives the three Vercel environment secrets. It links the runner to the Vercel project using a temporary `.vercel/project.json`, pulls Production settings, builds and deploys the prebuilt output.
+2. `deploy` depends on verification and references the protected `Production` environment. Only after approval and the wait timer does it receive the three Vercel environment secrets. It links the runner using a temporary `.vercel/project.json` and runs `vercel pull --yes --environment=production` to validate the token and project access.
 
-The manual input `release_note` is included in the GitHub Actions run summary.
+### Safe first-run mode
+
+The workflow requires a release note and has a boolean `dry_run` input that defaults to `true`.
+
+- **dry_run = true:** Runs the approval gate, validates that the environment secrets are present, and uses `vercel pull` to test the Vercel token and project/environment access. It skips the Vercel build and deployment commands.
+- **dry_run = false:** After the same approval gate, it builds with `vercel build --prod` and deploys with `vercel deploy --prebuilt --prod`.
+
+Use the default `true` value for the first end-to-end approval test. Do not choose `false` unless an actual Production release has been explicitly approved.
+
+The release note and run mode are recorded in the GitHub Actions summary. Secret values are not printed or copied into source code.
 
 ## Two-branch activation sequence
 
-- **PR #52** targets `nextjs-portal-migration`. It adds the Vercel automatic-deployment skip setting, the guarded workflow and this guide to the actual Production branch.
-- **PR #53** targets the GitHub default branch `main`. It adds the same workflow and guide so GitHub can expose `workflow_dispatch`. The `main` Git deployment is temporarily disabled until the full-platform migration PR #4 replaces the legacy root with the Next.js application; restore main-branch Preview deployments after that migration is verified.
-- Both PRs must be reviewed and merged. Then open GitHub Actions, select `RED PLANET Production Deployment Approval`, choose ref `nextjs-portal-migration`, enter a release reason and run the workflow.
-- The GitHub `Production` environment should pause the deploy job until the required reviewer and 15-minute wait have passed. The verification job runs first without deployment secrets.
+- **PR #52** targets `nextjs-portal-migration` and adds the guarded workflow, Production auto-deploy hold and this guide to the actual Production branch.
+- **PR #53** targets default branch `main` and adds the identical workflow, matching `vercel.json` and guide so GitHub can expose `workflow_dispatch`.
+- Both PRs must be reviewed and merged.
+- After both are merged, open GitHub Actions, select `RED PLANET Production Deployment Approval`, choose ref `nextjs-portal-migration`, enter a release reason and keep `dry_run` set to `true`.
+- The verification job runs first without deployment secrets. The protected deploy job should then pause until the required reviewer and 15-minute wait have passed. Approving the dry run must validate Vercel access without creating a deployment.
 
-Do not treat the workflow as active until both PRs are merged and a non-deploying approval-gate test confirms that the deploy job pauses as expected. Never select or promote an unverified deployment.
+Do not treat the gate as fully active until a successful dry run confirms the approval pause, secret access and Vercel project access. Only then consider a separate explicitly authorized run with `dry_run = false`.
 
 ## Limits of this gate
 
