@@ -33,7 +33,7 @@ The manual input `release_note` is included in the GitHub Actions run summary.
 ## Two-branch activation sequence
 
 - **PR #52** targets `nextjs-portal-migration`. It adds the Vercel automatic-deployment skip setting, the guarded workflow and this guide to the actual Production branch.
-- **PR #53** targets the GitHub default branch `main`. It adds the same workflow and guide so GitHub can expose `workflow_dispatch`.
+- **PR #53** targets the GitHub default branch `main`. It adds the same workflow and guide so GitHub can expose `workflow_dispatch`. The `main` Git deployment is temporarily disabled until the full-platform migration PR #4 replaces the legacy root with the Next.js application; restore main-branch Preview deployments after that migration is verified.
 - Both PRs must be reviewed and merged. Then open GitHub Actions, select `RED PLANET Production Deployment Approval`, choose ref `nextjs-portal-migration`, enter a release reason and run the workflow.
 - The GitHub `Production` environment should pause the deploy job until the required reviewer and 15-minute wait have passed. The verification job runs first without deployment secrets.
 
