@@ -72,7 +72,7 @@ export async function PATCH(request: NextRequest) {
       + '&select=id,title,company_name,created_by,source_name,source_url,application_url&limit=1'
     );
     if (!current[0]) {
-      return NextResponse.json({ error: 'This employer draft is no longer pending review.' }, { status: 404 });
+      return NextResponse.json({ error: 'This job is no longer pending review.' }, { status: 404 });
     }
 
     if (decision === 'publish' && current[0].created_by) {
@@ -114,7 +114,7 @@ export async function PATCH(request: NextRequest) {
       updated_at: now,
     };
     const updated = await supabaseAdmin<Record<string, unknown>[]>(
-      'rp_jobs?id=eq.' + encodeURIComponent(jobId) + '&status=eq.draft&created_by=not.is.null',
+      'rp_jobs?id=eq.' + encodeURIComponent(jobId) + '&status=eq.draft',
       {
         method: 'PATCH',
         headers: { Prefer: 'return=representation' },
