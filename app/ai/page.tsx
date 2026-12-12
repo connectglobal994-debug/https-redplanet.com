@@ -102,7 +102,7 @@ export default function RedPlanetAIPage() {
   const [librarySavingId, setLibrarySavingId] = useState<string | null>(null);
   const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
   const [providers, setProviders] = useState<AIProvider[]>([]);
-  const [selectedProvider, setSelectedProvider] = useState<'auto' | 'openai' | 'anthropic' | 'gemini'>('auto');
+  const [selectedProvider, setSelectedProvider] = useState<'auto' | 'openai' | 'anthropic' | 'gemini' | 'qwen' | 'deepseek'>('auto');
   const [error, setError] = useState<string | null>(null);
   const [automations, setAutomations] = useState<Automation[]>([]);
   const [automationLoading, setAutomationLoading] = useState(true);
@@ -529,7 +529,7 @@ export default function RedPlanetAIPage() {
             Free offline learning mode | Signed-in access to approved Red Planet material
           </p>
           <p className="mt-2 text-xs text-neutral-500">
-            {!sessionReady ? 'Checking your account session…' : authenticated ? 'Your session is ready. No OpenAI, Anthropic or Gemini request will be made in this mode.' : 'Sign in to retrieve team training material.'}
+            {!sessionReady ? 'Checking your account session…' : authenticated ? 'Your session is ready. No OpenAI, Anthropic, Gemini, Qwen or DeepSeek request will be made in this mode.' : 'Sign in to retrieve team training material.'}
           </p>
         </div>
         <div className="flex flex-col items-start gap-2 sm:items-end">
@@ -546,7 +546,7 @@ export default function RedPlanetAIPage() {
             Model routing
             <select
               value={selectedProvider}
-              onChange={(event) => setSelectedProvider(event.target.value as 'auto' | 'openai' | 'anthropic' | 'gemini')}
+              onChange={(event) => setSelectedProvider(event.target.value as 'auto' | 'openai' | 'anthropic' | 'gemini' | 'qwen' | 'deepseek')}
               disabled={aiMode !== 'model'}
               className="rounded-lg border border-white/15 bg-obsidian px-2 py-2 text-[11px] normal-case text-white disabled:opacity-40"
               aria-label="Choose AI model provider"
