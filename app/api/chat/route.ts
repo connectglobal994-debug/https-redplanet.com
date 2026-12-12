@@ -384,7 +384,25 @@ async function fetchWithTimeout(url: string, options: RequestInit, timeoutMs: nu
 }
 
 
-type StreamingProvider = 'openai' | 'anthropic' | 'gemini';
+type StreamingProvider = 'openai' | 'anthropic' | 'gemini' | 'qwen' | 'deepseek';
+
+function dashScopeChatCompletionsUrl(): string | null {
+  const raw = process.env.DASHSCOPE_BASE_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    const host = url.hostname.toLowerCase();
+    const allowedHost = host.endsWith('.maas.aliyuncs.com')
+      || host === 'dashscope-intl.aliyuncs.com'
+      || host === 'dashscope.aliyuncs.com';
+    const path = url.pathname.replace(/\\/+$/, '');
+    if (url.protocol !== 'https:' || !allowedHost || url.username || url.password
+      || url.search || url.hash || path !== '/compatible-mode/v1') return null;
+    return url.origin + path + '/chat/completions';
+  } catch {
+    return null;
+  }
+}
 
 function createProviderSseResponse(
   upstream: Response,
@@ -481,10 +499,21 @@ function createProviderSseResponse(
               const part = payload.delta as { type?: unknown; text?: unknown };
               if (part.type === 'text_delta' && typeof part.text === 'string') delta = part.text;
             }
-          } else {
+          } else if (options.provider === 'gemini') {
             if (payload.event_type === 'step.delta' && payload.delta && typeof payload.delta === 'object') {
               const part = payload.delta as { type?: unknown; text?: unknown };
               if (part.type === 'text' && typeof part.text === 'string') delta = part.text;
+            }
+          } else {
+            // Qwen and DeepSeek use OpenAI-compatible Chat Completions SSE chunks.
+            const choices = Array.isArray(payload.choices) ? payload.choices as Array<{ delta?: { content?: unknown } }> : [];
+            const content = choices[0]?.delta?.content;
+            if (typeof content === 'string') delta = content;
+            else if (Array.isArray(content)) {
+              delta = content.flatMap((part) => {
+                if (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string') return [part.text];
+                return [];
+              }).join('');
             }
           }
 
@@ -533,8 +562,12 @@ function createProviderSseResponse(
           source: options.provider === 'openai'
             ? 'openai_responses_api'
             : options.provider === 'anthropic'
-              ? 'anthropic_global_neural_node'
-              : 'gemini_global_neural_node',
+              ? 'anthropic_messages_api'
+              : options.provider === 'gemini'
+                ? 'google_gemini_interactions_api'
+                : options.provider === 'qwen'
+                  ? 'alibaba_qwen_chat_completions'
+                  : 'deepseek_chat_completions',
           provider: options.provider,
           mode: 'model',
           sources,
@@ -603,8 +636,8 @@ export async function POST(req: NextRequest) {
 
   const aiMode: 'reference' | 'model' = requestBody.allowExternalLLM === true ? 'model' : 'reference';
   const providerChoice = requestBody.provider === undefined ? 'auto' : requestBody.provider;
-  if (!['auto', 'openai', 'anthropic', 'gemini'].includes(String(providerChoice))) {
-    return NextResponse.json({ error: 'Choose auto, OpenAI, Claude or Gemini as the model provider.' }, { status: 400 });
+  if (!['auto', 'openai', 'anthropic', 'gemini', 'qwen', 'deepseek'].includes(String(providerChoice))) {
+    return NextResponse.json({ error: 'Choose Auto, OpenAI, Claude, Gemini, Qwen or DeepSeek as the model provider.' }, { status: 400 });
   }
   let conversationId: string;
   let attachmentContext = '';
@@ -659,14 +692,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const dashScopeUrl = dashScopeChatCompletionsUrl();
   const providerKeys = {
     openai: process.env.OPENAI_API_KEY,
     anthropic: process.env.ANTHROPIC_API_KEY,
     gemini: process.env.GEMINI_API_KEY,
+    qwen: dashScopeUrl ? process.env.DASHSCOPE_API_KEY : undefined,
+    deepseek: process.env.DEEPSEEK_API_KEY,
   };
-  const providerOrder = providerChoice === 'auto'
-    ? ['openai', 'anthropic', 'gemini'] as const
-    : [providerChoice as 'openai' | 'anthropic' | 'gemini'];
+  const providerOrder: readonly StreamingProvider[] = providerChoice === 'auto'
+    ? ['openai', 'anthropic', 'gemini', 'qwen', 'deepseek']
+    : [providerChoice as StreamingProvider];
   const availableProviderOrder = providerOrder.filter((provider) => Boolean(providerKeys[provider]?.trim()));
   if (providerChoice !== 'auto' && availableProviderOrder.length === 0) {
     return NextResponse.json({
@@ -930,6 +966,56 @@ export async function POST(req: NextRequest) {
         });
       } catch (error) {
         console.warn('Gemini model request failed:', error instanceof Error ? error.message : 'unknown error');
+      }
+    }
+
+    if (provider === 'qwen' || provider === 'deepseek') {
+      const model = provider === 'qwen'
+        ? process.env.DASHSCOPE_MODEL || 'qwen4-max'
+        : process.env.DEEPSEEK_MODEL || 'deepseek-flash';
+      const endpoint = provider === 'qwen'
+        ? dashScopeUrl
+        : 'https://api.deepseek.com/chat/completions';
+      const apiKey = providerKeys[provider] || '';
+      if (!endpoint || !apiKey.trim()) continue;
+
+      try {
+        const response = await fetchWithTimeout(
+          endpoint,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: 'Bearer ' + apiKey,
+            },
+            body: JSON.stringify({
+              model,
+              messages: [
+                { role: 'system', content: systemPrompt },
+                ...trimmedMessages,
+              ],
+              max_tokens: 2048,
+              stream: true,
+            }),
+          },
+          UPSTREAM_TIMEOUT_MS,
+        );
+
+        if (!response.ok) {
+          console.warn(provider + ' Chat Completions API returned non-OK status:', response.status);
+          continue;
+        }
+
+        return createProviderSseResponse(response, {
+          provider,
+          request: req,
+          userId,
+          conversationId,
+          attachmentIds,
+          model,
+        });
+      } catch (error) {
+        console.warn(provider + ' model request failed:', error instanceof Error ? error.message : 'unknown error');
       }
     }
   }
