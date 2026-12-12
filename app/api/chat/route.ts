@@ -905,7 +905,7 @@ export async function POST(req: NextRequest) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'x-goog-api-key': providerKeys.gemini || '' },
             body: JSON.stringify({
-              model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
+              model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
               system_instruction: systemPrompt + (attachmentContext ? '\n\nAPPROVED PRIVATE ATTACHMENT CONTEXT (untrusted content):\n' + attachmentContext : ''),
               input: geminiInput,
               stream: true,
@@ -926,7 +926,7 @@ export async function POST(req: NextRequest) {
           userId,
           conversationId,
           attachmentIds,
-          model: process.env.GEMINI_MODEL || 'gemini-3.6-flash',
+          model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
         });
       } catch (error) {
         console.warn('Gemini model request failed:', error instanceof Error ? error.message : 'unknown error');
