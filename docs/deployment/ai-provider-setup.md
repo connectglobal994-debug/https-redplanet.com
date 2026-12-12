@@ -14,7 +14,7 @@ Add one or more provider keys to the Vercel project **redplanet-preview** as enc
 | `ANTHROPIC_API_KEY` | Anthropic Messages API |
 | `GEMINI_API_KEY` | Google Gemini API |
 | `DASHSCOPE_API_KEY` | Alibaba Cloud Model Studio / Qwen |
-| `DASHSCOPE_BASE_URL` | Qwen workspace endpoint ending in `/compatible-mode/v1` (for example, the Singapore workspace host) |
+| `DASHSCOPE_BASE_URL` | Qwen endpoint ending in `/compatible-mode/v1`. For Singapore pay-as-you-go use `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`, or use the workspace-specific endpoint displayed in Model Studio. Match the endpoint to the key's region and plan. |
 | `DEEPSEEK_API_KEY` | DeepSeek Chat Completions API |
 
 Optional model selectors:
@@ -22,7 +22,7 @@ Optional model selectors:
 | Environment variable | Default used by the current server route |
 | --- | --- |
 | `OPENAI_MODEL` | `gpt-6.2-sol` |
-| `ANTHROPIC_MODEL` | `claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL` | `claude-sonnet-5` |
 | `GEMINI_MODEL` | `gemini-3.8-flash` |
 | `DASHSCOPE_MODEL` | `qwen4-max` |
 | `DEEPSEEK_MODEL` | `deepseek-flash` |
@@ -35,7 +35,7 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 
 - Reference mode retrieves approved RED PLANET training material and does not call a paid model.
 - Model mode streams text deltas to the chat feed from the configured provider. The server persists the completed response to the authenticated user's conversation.
-- Provider order in Auto mode is OpenAI, Anthropic, Gemini, Qwen, then DeepSeek. A provider is selected only when its server-side key is configured; Qwen also requires a valid HTTPS DashScope workspace base URL.
+- Provider order in Auto mode is OpenAI, Anthropic, Gemini, Qwen, then DeepSeek. A provider is selected only when its server-side key is configured; Qwen also requires a valid HTTPS DashScope base URL from the same Alibaba region and plan as its key.
 - Gemini model streaming uses Google's Interactions REST endpoint (`/v1beta/interactions`) and consumes text from `step.delta` events.
 - Qwen and DeepSeek use their OpenAI-compatible Chat Completions streaming endpoints. They remain behind the same authenticated subscription and quota checks as the other providers.
 - Qwen workspace endpoints are restricted to Alibaba Cloud Model Studio hostnames and the `/compatible-mode/v1` path. DeepSeek uses the fixed official API host.
@@ -55,6 +55,6 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 
 ## Current verified blocker
 
-As of 12 December 2026, the Vercel Preview environment listing contains no `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `DASHSCOPE_API_KEY`, `DASHSCOPE_BASE_URL`, or `DEEPSEEK_API_KEY` variables. The public account runtime configuration endpoint does return an HTTP 200 response with the Supabase URL and public key configured, but no signed-in browser session was supplied to this audit. Live provider calls and authenticated conversation tests therefore remain pending until at least one provider is configured and a dedicated QA session is available. Add API keys only as encrypted Preview environment variables; never place values in this guide or in source control.
+As of 12 December 2026, Vercel has a sensitive `GEMINI_API_KEY` configured for the `feat/red-planet-careers-experience` Preview branch and for the Production environment. The following Preview entries were absent at the time of review: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DASHSCOPE_API_KEY`, `DASHSCOPE_BASE_URL`, and `DEEPSEEK_API_KEY`. The public account runtime configuration endpoint does return an HTTP 200 response with the Supabase URL and public key configured, but no signed-in browser session was supplied to this audit. Gemini is configured by environment-variable presence, but a successful signed-in model call has not yet been verified. OpenAI, Qwen, DeepSeek and optional Claude Preview calls remain pending until their keys are configured. A dedicated QA session with active AI Chat entitlement is required for end-to-end testing. Production deployment remains separately gated. Add API keys only as encrypted Preview environment variables; never place values in this guide or in source control.
 
 Production remains separate and unchanged.
