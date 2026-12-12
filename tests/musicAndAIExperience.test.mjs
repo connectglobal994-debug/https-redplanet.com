@@ -104,5 +104,5 @@ test('Red Planet AI system prompt prioritizes verified facts and labels operatio
   assert.match(knowledge, /distinguish live Production functionality from Preview/);
   assert.match(knowledge, /Never invent facts, numbers, dates/);
   assert.match(chatRoute, /Prefer a correct, qualified answer over a confident guess/);
-  assert.match(statusRoute, /GEMINI_MODEL \|\| 'gemini-3\.6-flash'/);
+  assert.match(statusRoute, /GEMINI_MODEL \|\| 'gemini-3\.8-flash'/);
 });
