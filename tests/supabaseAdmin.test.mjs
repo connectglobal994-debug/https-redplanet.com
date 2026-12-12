@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { supabaseAdmin } from '../lib/supabaseAdmin.ts';
+// The module captures configuration at import time; use test-only dummy values.
+process.env.SUPABASE_URL = 'https://unit-test.supabase.co';
+process.env.SUPABASE_SECRET_KEY = 'sb_secret_unit_test';
+const { supabaseAdmin } = await import('../lib/supabaseAdmin.ts');
 
 test('supabaseAdmin accepts an empty HTTP 201 response for return=minimal', async () => {
   const originalFetch = globalThis.fetch;
