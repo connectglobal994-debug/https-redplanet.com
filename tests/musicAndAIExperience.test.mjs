@@ -72,6 +72,7 @@ test('AI model replies stream incrementally from all configured providers', () =
   assert.match(chatRoute, /response\.output_text\.delta/);
   assert.match(chatRoute, /content_block_delta/);
   assert.match(chatRoute, /event_type === 'step\.delta'/);
+  assert.match(chatRoute, /choices\[0\]\?\.delta\?\.content/);
   assert.match(chatRoute, /part\.type === 'text'/);
   assert.match(chatRoute, /system_instruction: systemPrompt/);
   assert.match(chatRoute, /createProviderSseResponse/);
@@ -105,4 +106,19 @@ test('Red Planet AI system prompt prioritizes verified facts and labels operatio
   assert.match(knowledge, /Never invent facts, numbers, dates/);
   assert.match(chatRoute, /Prefer a correct, qualified answer over a confident guess/);
   assert.match(statusRoute, /GEMINI_MODEL \|\| 'gemini-3\.8-flash'/);
+});
+
+
+test('Qwen and DeepSeek are available through the existing authenticated, metered AI router', () => {
+  const chatRoute = readFileSync(new URL('../app/api/chat/route.ts', import.meta.url), 'utf8');
+  const statusRoute = readFileSync(new URL('../app/api/chat/status/route.ts', import.meta.url), 'utf8');
+  const aiPage = readFileSync(new URL('../app/ai/page.tsx', import.meta.url), 'utf8');
+  assert.match(chatRoute, /DASHSCOPE_API_KEY/);
+  assert.match(chatRoute, /DASHSCOPE_BASE_URL/);
+  assert.match(chatRoute, /DEEPSEEK_API_KEY/);
+  assert.match(chatRoute, /api\.deepseek\.com\/chat\/completions/);
+  assert.match(chatRoute, /createProviderSseResponse\(response/);
+  assert.match(statusRoute, /id: 'qwen'/);
+  assert.match(statusRoute, /id: 'deepseek'/);
+  assert.match(aiPage, /'qwen' \| 'deepseek'/);
 });
