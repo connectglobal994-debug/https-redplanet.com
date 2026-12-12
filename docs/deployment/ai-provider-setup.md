@@ -2,6 +2,26 @@
 
 This guide configures live model access for the RED PLANET AI workspace. It does not enable billing, grant account roles, or change Production.
 
+## Provider account setup
+
+Create keys from the providers' official consoles. Use a separate project/key for RED PLANET so usage can be isolated and monitored.
+
+| Provider | Key creation page | Vercel variable |
+| --- | --- | --- |
+| OpenAI | https://platform.openai.com/api-keys | `OPENAI_API_KEY` |
+| Anthropic Claude | https://console.anthropic.com/settings/keys | `ANTHROPIC_API_KEY` |
+| Google Gemini | https://aistudio.google.com/app/apikey | `GEMINI_API_KEY` |
+| Alibaba Cloud Model Studio / Qwen | https://bailian.console.alibabacloud.com/ | `DASHSCOPE_API_KEY` and `DASHSCOPE_BASE_URL` |
+| DeepSeek | https://platform.deepseek.com/api_keys | `DEEPSEEK_API_KEY` |
+
+For OpenAI, select the RED PLANET API project, create a project API key and set project usage limits before enabling calls. A ChatGPT subscription does not include API usage billing.
+
+For Alibaba, create an API key in the Singapore Model Studio region and copy the matching Singapore OpenAI-compatible base URL. A pay-as-you-go key can use `https://dashscope-intl.aliyuncs.com/compatible-mode/v1`; a workspace-dedicated URL is also supported. Token Plan and Coding Plan keys must use their plan-specific endpoint. Do not pair a key from one region or plan with a different region or plan endpoint.
+
+For DeepSeek, create a platform key and ensure the account has API balance. The model is `deepseek-flash`; the API base URL is fixed by the server integration.
+
+For Claude, the current model ID is `claude-sonnet-5`. For Qwen it is `qwen4-max`; for DeepSeek it is `deepseek-flash`.
+
 ## Provider secrets
 
 Add one or more provider keys to the Vercel project **redplanet-preview** as encrypted/sensitive environment variables, scoped to Preview and the branch:
