@@ -7,7 +7,9 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "nextjs-portal-migration": false
+      "main": false,
+      "nextjs-portal-migration": false,
+      "security/production-dispatch-default-branch": false
     }
   }
 }
