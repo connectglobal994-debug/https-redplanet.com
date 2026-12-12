@@ -1,0 +1,15 @@
+{
+  "crons": [
+    {
+      "path": "/api/jobs/ingest",
+      "schedule": "0 0 * * *"
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "main": false,
+      "nextjs-portal-migration": false,
+      "security/production-dispatch-default-branch": false
+    }
+  }
+}
