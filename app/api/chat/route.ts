@@ -395,7 +395,7 @@ function dashScopeChatCompletionsUrl(): string | null {
     const allowedHost = host.endsWith('.maas.aliyuncs.com')
       || host === 'dashscope-intl.aliyuncs.com'
       || host === 'dashscope.aliyuncs.com';
-    const path = url.pathname.replace(/\\/+$/, '');
+    const path = url.pathname.replace(/\/+$/, '');
     if (url.protocol !== 'https:' || !allowedHost || url.username || url.password
       || url.search || url.hash || path !== '/compatible-mode/v1') return null;
     return url.origin + path + '/chat/completions';
