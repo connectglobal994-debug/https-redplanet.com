@@ -895,7 +895,7 @@ export async function POST(req: NextRequest) {
               'anthropic-version': '2023-06-01',
             },
             body: JSON.stringify({
-              model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
+              model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
               max_tokens: 2048,
               system: systemPrompt,
               messages: trimmedMessages,
@@ -916,7 +916,7 @@ export async function POST(req: NextRequest) {
           userId,
           conversationId,
           attachmentIds,
-          model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5',
+          model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-5',
         });
       } catch (error) {
         console.warn('Anthropic model request failed:', error instanceof Error ? error.message : 'unknown error');
