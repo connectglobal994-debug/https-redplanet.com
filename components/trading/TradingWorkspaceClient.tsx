@@ -1,6 +1,7 @@
 'use client';
 
-import { FormEvent, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import Link from 'next/link';
 
 type TradingWorkspace = {
@@ -53,7 +54,7 @@ export default function TradingWorkspaceClient() {
   const [workspaceMessage, setWorkspaceMessage] = useState('');
   const [requestMessage, setRequestMessage] = useState('');
 
-  async function loadWorkspace() {
+  const loadWorkspace = useCallback(async () => {
     setLoadState('loading');
     setLoadError('');
     try {
@@ -90,11 +91,11 @@ export default function TradingWorkspaceClient() {
       setLoadError(error instanceof Error ? error.message : 'Trading data could not be loaded.');
       setLoadState('error');
     }
-  }
+  }, []);
 
   useEffect(() => {
     void loadWorkspace();
-  }, []);
+  }, [loadWorkspace]);
 
   async function saveWorkspace(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
