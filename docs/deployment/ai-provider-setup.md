@@ -1,6 +1,6 @@
 # RED PLANET AI provider setup
 
-This guide configures live model access for the RED PLANET AI workspace. It does not enable billing, grant account roles, or change Production.
+This guide records the provider configuration and release prerequisites for the RED PLANET AI workspace. Environment-variable presence does not prove that a provider key is valid, funded, or successfully called. The provider implementation is on the engineering branch; Production application rollout remains separately gated.
 
 ## Provider account setup
 
@@ -24,9 +24,18 @@ For Claude, the current model ID is `claude-sonnet-5`. For Qwen it is `qwen4-max
 
 ## Provider secrets
 
-Add one or more provider keys to the Vercel project **redplanet-preview** as encrypted/sensitive environment variables, scoped to Preview and the branch:
+The Vercel project is **redplanet-preview**. Provider keys must be stored as encrypted/sensitive environment variables. The verified environment inventory on 13 December 2026 is:
 
-`feat/red-planet-careers-experience`
+| Environment variable | Preview: `feat/red-planet-careers-experience` | Production |
+| --- | --- | --- |
+| `OPENAI_API_KEY` | Present | Present |
+| `ANTHROPIC_API_KEY` | Present | Present |
+| `GEMINI_API_KEY` | Present | Present |
+| `DEEPSEEK_API_KEY` | Present | Present |
+| `DASHSCOPE_API_KEY` | Not configured yet | Not configured yet |
+| `DASHSCOPE_BASE_URL` | Not configured yet | Not configured yet |
+
+This table records variable names and scopes only. Secret values were not retrieved or copied into source control, and key validity, provider billing/balance and successful API calls have not yet been verified. Qwen is intentionally deferred until its key and matching endpoint are supplied.
 
 | Environment variable | Purpose |
 | --- | --- |
@@ -47,9 +56,9 @@ Optional model selectors:
 | `DASHSCOPE_MODEL` | `qwen4-max` |
 | `DEEPSEEK_MODEL` | `deepseek-flash` |
 
-Use provider-issued keys only. Do not commit key values, paste them into GitHub, expose them in browser JavaScript, or prefix them with `NEXT_PUBLIC_`. Do not copy a Production key into Preview unless the provider owner has explicitly approved that use.
+Use provider-issued keys only. Do not commit key values, paste them into GitHub, expose them in browser JavaScript, or prefix them with `NEXT_PUBLIC_`. Do not retrieve or display a decrypted value during routine environment audits.
 
-After saving a Preview variable, redeploy the Preview branch so the server runtime receives it. The signed-in `GET /api/chat/status` endpoint reports provider availability as boolean flags and model labels; it must never return the secret values.
+After saving or changing a Preview variable, redeploy the Preview branch so the server runtime receives it. The signed-in `GET /api/chat/status` endpoint reports provider availability as boolean flags and model labels; it must never return secret values.
 
 ## Chat behavior
 
@@ -65,16 +74,20 @@ After saving a Preview variable, redeploy the Preview branch so the server runti
 
 ## Acceptance checklist
 
-1. Add one Preview-only key and redeploy the Preview branch.
-2. Sign in with a dedicated QA member account.
-3. Open `/api/chat/status` while signed in and confirm the intended provider reports `configured: true`.
-4. Open `/ai`, select Model mode and choose that provider.
-5. Send a short text prompt. Confirm text appears incrementally, the final answer is saved in conversation history, and the provider/source metadata is shown.
-6. Repeat in a new conversation. Test an image/PDF only with OpenAI configured.
-7. Confirm the same account's usage limit is enforced and an account without an active AI Chat entitlement cannot use live model mode.
+1. Sign in with a dedicated QA member account on the Preview deployment.
+2. Open `/api/chat/status` while signed in and confirm the intended providers report `configured: true`.
+3. Open `/ai`, select Model mode and choose a configured provider.
+4. Send a short text prompt. Confirm text streams, the final answer is saved in conversation history, and the provider/source metadata is shown.
+5. Repeat in a new conversation. Test an image/PDF only with OpenAI configured.
+6. Confirm the same account's usage limit is enforced and an account without an active AI Chat entitlement cannot use live model mode.
+7. Record provider-specific results without copying API keys into logs, screenshots or issue comments.
 
-## Current verified blocker
+## Current verified release status — 13 December 2026
 
-As of 12 December 2026, Vercel has a sensitive `GEMINI_API_KEY` configured for the `feat/red-planet-careers-experience` Preview branch and for the Production environment. The following Preview entries were absent at the time of review: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `DASHSCOPE_API_KEY`, `DASHSCOPE_BASE_URL`, and `DEEPSEEK_API_KEY`. The public account runtime configuration endpoint does return an HTTP 200 response with the Supabase URL and public key configured, but no signed-in browser session was supplied to this audit. Gemini is configured by environment-variable presence, but a successful signed-in model call has not yet been verified. OpenAI, Qwen, DeepSeek and optional Claude Preview calls remain pending until their keys are configured. A dedicated QA session with active AI Chat entitlement is required for end-to-end testing. Production deployment remains separately gated. Add API keys only as encrypted Preview environment variables; never place values in this guide or in source control.
+- The four Vercel provider variables listed above are present in both Production and the Preview branch `feat/red-planet-careers-experience`. A fresh Preview deployment of engineering commit `06d6a33fd3af09e7d99ce52d578146339537f02d` reached `READY` at `https://redplanet-preview-6g3xoln7r-connectglobal994-debug.vercel.app` after the variables were added.
+- The deployment being READY confirms the build completed; it does not verify that the provider credentials work. A signed-in browser/API test is still required. The status endpoint intentionally requires authentication and only reports configuration booleans.
+- Qwen remains unconfigured and is deferred.
+- Production currently runs the separate `nextjs-portal-migration` release branch, not the newer provider implementation from the stacked AI/Music/Careers engineering PRs. Environment variables alone do not deploy provider code.
+- The AI Chat entitlement migration creates `rp_product_subscriptions` on Development, but this table is not yet present in Production. Consequently, the live-model entitlement gate must remain fail-closed until the Production schema is reconciled, backed up, tested and released through the approved deployment process.
+- No secret values belong in this guide or source control. Do not represent environment-variable presence as a successful provider call.
 
-Production remains separate and unchanged.
