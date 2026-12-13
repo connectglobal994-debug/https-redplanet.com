@@ -111,7 +111,7 @@ The Vercel Production variables are now present, but the currently deployed appl
 - The current Production `GET /api/chat/status` exposes only Anthropic and Gemini. The deployed `POST /api/chat` reads `ANTHROPIC_API_KEY` and `GEMINI_API_KEY`; it does not read `OPENAI_API_KEY` or `DEEPSEEK_API_KEY`. Those two newly added Vercel variables are not used by the current Production chat route.
 - The current Production chat route requires a signed-in user and calls `rp_ai_consume_quota` before it sends a request to an external model. The Production quota function enforces a maximum of 12 requests per user per minute and 150 per user per day, raising an error when a limit is reached.
 - The current Production route does not check a separate `ai_chat` subscription. The newer PR #51 route adds this entitlement gate, but Production needs `rp_product_subscriptions` before that route can be released safely.
-- The old Production route uses non-streaming model responses and its Claude model default is `claude-sonnet-5-5-5`; the newer PR #51 provider implementation uses the updated provider selection and model configuration documented above.
+- The old Production route uses non-streaming model responses and its Claude model default is `claude-sonnet-5-5`; the newer PR #51 provider implementation uses the updated provider selection and model configuration documented above.
 - Do not treat the new Production environment variables as proof that all four providers are active. The current live code path supports only Anthropic and Gemini. OpenAI and DeepSeek support is present in the newer engineering branch, not the currently deployed Production source.
 
 
