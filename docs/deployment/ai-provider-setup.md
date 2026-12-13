@@ -91,3 +91,16 @@ After saving or changing a Preview variable, redeploy the Preview branch so the 
 - The AI Chat entitlement migration creates `rp_product_subscriptions` on Development, but this table is not yet present in Production. Consequently, the live-model entitlement gate must remain fail-closed until the Production schema is reconciled, backed up, tested and released through the approved deployment process.
 - No secret values belong in this guide or source control. Do not represent environment-variable presence as a successful provider call.
 
+## AI Teacher is a separate Supabase runtime
+
+The Vercel Next.js AI Chat route and the Supabase `ai-teacher` Edge Function have separate environment-variable stores.
+
+- The Vercel values in the provider table above configure the Next.js route only. They are not automatically available inside Supabase Edge Functions.
+- The Production Supabase project has `ai-teacher` ACTIVE at version 5 with JWT verification enabled. The Development project has version 12, also with JWT verification enabled.
+- The function source reads `OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY` from Supabase Edge Function secrets. Add or confirm these independently under the correct Supabase project's Edge Function secrets. Never paste them into GitHub or this guide.
+- The Supabase tooling used for this audit does not expose Edge Function secret-presence metadata. The existence or validity of the Production and Development OpenAI function secrets is therefore not verified.
+- Development version 12 additionally reads and writes `rp_ai_teacher_interactions` and retrieves published `rp_ai_knowledge`. The learning-history table is created by `20261209001700_ai_teacher_learning_history.sql`; that table is absent in Production. Do not deploy version 12 to Production until its migration has been reviewed and applied through the controlled database release.
+- Production currently has 5 `rp_training_materials` rows and the older version 5 function reads those materials. The Production function is active, but no `ai-teacher` invocation was found in the current Supabase function-log window. This is not evidence of a successful authenticated model request.
+
+A Vercel provider key is not a substitute for the Supabase Edge Function secret. Test the Edge Function only with a signed-in QA member after confirming the Supabase secrets, quota control and required schema are ready.
+
