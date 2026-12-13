@@ -65,6 +65,8 @@ test('connection request parser enforces broker and notes limits', () => {
 
 test('connection request API authenticates, derives user identity server-side and limits reads to that owner', () => {
   assert.match(connectionRoute, /getAuthenticatedUserId\(request\)/);
+  assert.match(connectionRoute, /hasSameOrigin\(request\)/);
+  assert.match(connectionRoute, /new URL\(origin\)\.origin === new URL\(request\.url\)\.origin/);
   assert.match(connectionRoute, /user_id:\s*'eq\.'\s*\+\s*userId/);
   assert.match(connectionRoute, /user_id:\s*userId/);
   assert.match(connectionRoute, /status:\s*'pending'/);
