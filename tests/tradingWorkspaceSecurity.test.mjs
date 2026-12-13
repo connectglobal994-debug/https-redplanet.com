@@ -78,7 +78,7 @@ test('workspace API continues to force demo environment and disable bot executio
   assert.match(workspaceRoute, /environment:\s*'demo'/);
   assert.match(workspaceRoute, /bot_enabled:\s*false/);
   assert.match(workspaceRoute, /executionAvailable:\s*false/);
-  assert.match(workspaceRoute, /user_id:\s*'eq\.'\s*\+\s*userId/);
+  assert.match(workspaceRoute, /user_id:\s*`eq\.\$\{userId\}`/);
 });
 
 test('trading client never asks for MT5 credentials and clearly labels the bridge as unverified', () => {
