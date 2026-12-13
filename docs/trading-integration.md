@@ -87,3 +87,24 @@ Live trading is not part of the current implementation. It requires account-owne
 ## Release boundary
 
 The Stage 1 feature branch must pass CI and Preview acceptance before review. The changes do not modify Production data, add a Production bridge secret, deploy the Python worker or enable order execution. Production database migrations are not required for Stage 1 because the base tables already exist there.
+
+## Latest bot-workstream evidence — 12 December 2026
+
+Reviewed from the latest available Windows audit transcript and log excerpts on 13 December:
+
+- The PowerShell environment snapshot showed `RED_PLANET_DRY_RUN=false` and `RED_PLANET_LIVE_TRADING=true` in the process environment; both were also recorded at Windows User scope. This confirms the intended execution flags were set for that shell, not the broker's real/demo account type.
+- The inspected process tree contained multiple copies of `main.py`, `red_planet_watchdog.py` and `run_expert_sniper_pro_v2.py`. More than one launcher/engine chain was active. A one-worker-per-terminal/account invariant has not yet been demonstrated.
+- Latest captured engine cycles reached `#76`, repeatedly reporting `status=NO_TRADE`, `evaluated=5`, `executable=0`. The market auditor reported zero approved setups.
+- `EURUSDm`, `GBPUSDm`, `XAUUSDm` and `USDJPYm` were repeatedly rejected as `STALE_OR_UNTIMED_TICK`; `MBTUSDm` was rejected as `NO_DIRECTIONAL_SETUP`.
+- The log showed repeated `PIPELINE_COMMUNICATION_PARTIAL` results with `delivered=3 attempted=9 failed=6`.
+- The inspected evidence did not include `account_info.trade_mode`, `ACCOUNT_TRADE_MODE_REAL`, a confirmed real-account server identity, an order ticket, a broker fill/deal record or reconciliation proof. The older `configured_account=terminal-default` label does not prove account mode.
+- Therefore, these logs do **not** establish that the bot was connected to a real-money account, submitted a live order, received a broker fill or produced a completed live trade. They also do not establish the process state on 13 December; the last provided engine evidence is dated 12 December.
+
+### Required verification before live integration
+
+1. Confirm account type directly from the active MT5 terminal's `account_info().trade_mode`: `ACCOUNT_TRADE_MODE_REAL` is the real-account value; demo and contest are distinct values. Never infer this from environment flags, terminal labels or balances.
+2. Fix duplicate launch paths and prove a single supervised engine instance for each broker terminal/account, with a durable lock and watchdog ownership.
+3. Resolve stale/untimed quote rejection and failed pipeline delivery before any live execution acceptance test. Do not relax audit or risk filters to force a trade.
+4. Review the actual current Python source and tests, then produce a read-only telemetry integration test.
+5. Complete demo execution/reconciliation acceptance and independent risk/security review before one explicitly owner-approved live acceptance test with capped exposure and verified protective controls.
+
