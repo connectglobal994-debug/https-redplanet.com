@@ -44,6 +44,7 @@ In Supabase Authentication settings:
 - Set the correct Site URL for the Preview deployment.
 - Configure allowed redirect URLs for the Preview and production domains.
 - Decide whether email confirmation is required. If enabled, a new account must confirm its email before signing in.
+- Enable leaked-password protection in Authentication → Security and configure a suitable minimum password length. This is an Auth project setting, not a database migration.
 
 ## Verification checklist
 

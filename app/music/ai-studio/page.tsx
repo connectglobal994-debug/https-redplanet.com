@@ -13,9 +13,9 @@ type SharedAsset={
   usage_scope:string;status:string;provider_sync_status:string;created_at:string;
 };
 
-const input='mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
+const input='mt-2 w-full rounded-xl border border-red-500/20 bg-black/45 px-3 py-3 text-sm text-white focus:border-red-400/70 focus:outline-none focus:ring-1 focus:ring-red-500/20';
 const label='block text-xs text-neutral-400';
-const panel='rounded-2xl border border-white/10 bg-white/[0.03] p-5';
+const panel='rounded-2xl border border-red-500/20 bg-[linear-gradient(145deg,rgba(127,29,29,0.13),rgba(10,10,16,0.92)_48%,rgba(8,8,12,0.98))] p-5 shadow-[0_0_32px_rgba(220,38,38,0.06)]';
 
 async function readJson(response:Response){
   const data=await response.json().catch(()=>({}));
@@ -97,22 +97,47 @@ export default function MusicAiStudioPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:'Reference could not be removed.');}
   }
 
-  return <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
+  return <main className="min-h-screen bg-[radial-gradient(ellipse_at_12%_0%,rgba(153,27,27,0.22),transparent_38%),radial-gradient(ellipse_at_88%_24%,rgba(8,145,178,0.10),transparent_30%),#07070b] px-5 py-10 pb-40 text-white md:px-8">
     <div className="mx-auto max-w-6xl space-y-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="relative overflow-hidden rounded-3xl border border-red-500/30 bg-[linear-gradient(120deg,rgba(69,10,10,0.86),rgba(7,7,12,0.96)_58%,rgba(8,47,73,0.34))] p-6 shadow-[0_0_55px_rgba(220,38,38,0.12)] sm:p-8">
         <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Red Planet Music · AI Studio</p>
-          <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Reference & training library</h1>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">Store beats, stems, reference audio, lyrics and style guides for your Music workspace. Private references remain yours. Team training candidates require rights confirmation, explicit consent and staff review.</p>
+          <p className="text-xs font-bold uppercase tracking-[0.28em] text-red-300">RED PLANET MUSIC · CREATOR SYSTEMS</p>
+          <h1 className="mt-3 text-3xl font-black uppercase tracking-tight sm:text-5xl">AI Music Studio</h1>
+          <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-300">Build your own private sound library with beats, stems, reference audio, lyrics and style guides. Keep personal material private or send explicitly consented references to the team review desk.</p>
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-[10px] font-bold uppercase tracking-wider">
+            <span className="rounded-full border border-red-400/40 bg-red-500/10 px-3 py-1.5 text-red-200">01 · Personal library</span>
+            <span className="rounded-full border border-cyan-400/30 bg-cyan-400/5 px-3 py-1.5 text-cyan-200">02 · Rights-aware references</span>
+            <span className="rounded-full border border-amber-400/30 bg-amber-400/5 px-3 py-1.5 text-amber-200">03 · Generation provider not connected</span>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/admin/music-ai-training" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Training review desk</Link>
-          <Link href="/music/studio" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Studio</Link>
+          <Link href="/admin/music-ai-training" className="rounded-xl border border-red-400/30 bg-red-950/40 px-4 py-2.5 text-sm hover:bg-red-900/40">Training review desk</Link>
+          <Link href="/music/studio" className="rounded-xl border border-cyan-400/25 bg-cyan-950/20 px-4 py-2.5 text-sm hover:bg-cyan-900/30">Release Studio</Link>
+          <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm hover:bg-white/5">Music home</Link>
         </div>
       </header>
 
+      <section className="grid gap-3 sm:grid-cols-3">
+        <article className="rounded-2xl border border-red-500/20 bg-black/35 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-red-300">01 · Your library</p>
+          <h2 className="mt-2 text-lg font-bold">Private sounds</h2>
+          <p className="mt-1 text-xs leading-5 text-neutral-400">Upload and preview your own recordings, beats and stems.</p>
+        </article>
+        <article className="rounded-2xl border border-cyan-400/20 bg-black/35 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-cyan-200">02 · Team references</p>
+          <h2 className="mt-2 text-lg font-bold">Consent-led sharing</h2>
+          <p className="mt-1 text-xs leading-5 text-neutral-400">Share only what you have rights to and explicitly submit for review.</p>
+        </article>
+        <article className="rounded-2xl border border-amber-400/20 bg-black/35 p-4">
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-200">03 · Generation</p>
+          <h2 className="mt-2 text-lg font-bold">Provider connection pending</h2>
+          <p className="mt-1 text-xs leading-5 text-neutral-400">This workspace stores source material; it does not yet generate music.</p>
+        </article>
+      </section>
+
       <section className={panel}>
-        <h2 className="text-xl font-bold">Add AI Music reference material</h2>
+        <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-red-300">Creator intake · private by default</p>
+        <h2 className="mt-2 text-xl font-bold">Add music source material</h2>
         <form onSubmit={(event)=>void uploadAsset(event)} className="mt-5 grid gap-4 md:grid-cols-2">
           <label className={label}>Asset title<input required minLength={2} maxLength={180} value={title} onChange={(e)=>setTitle(e.target.value)} className={input} placeholder="e.g. Afro-fusion drum palette" /></label>
           <label className={label}>Asset type<select value={assetType} onChange={(e)=>setAssetType(e.target.value)} className={input}>
@@ -121,7 +146,7 @@ export default function MusicAiStudioPage(){
           <label className={label+' md:col-span-2'}>Description / context<textarea rows={3} maxLength={3000} value={description} onChange={(e)=>setDescription(e.target.value)} className={input} placeholder="Describe the sound, tempo, instruments, mood or intended creative use." /></label>
           <label className={label+' md:col-span-2'}>Reference file · audio MP3/WAV/M4A/FLAC/OGG, TXT/MD or PDF · max 100 MB<input required name="referenceFile" type="file" accept=".mp3,.wav,.m4a,.mp4,.flac,.ogg,.txt,.md,.pdf,audio/*,text/plain,application/pdf" className={input} /></label>
           <label className="flex items-start gap-3 text-xs text-neutral-300 md:col-span-2"><input type="checkbox" checked={rightsConfirmed} onChange={(e)=>setRightsConfirmed(e.target.checked)} className="mt-0.5" /> I own or have permission to store this recording, composition, writing or reference file.</label>
-          <div className="rounded-xl border border-white/10 p-4 md:col-span-2">
+          <div className="rounded-xl border border-red-500/20 bg-red-950/10 p-4 md:col-span-2">
             <label className={label}>Usage scope<select value={usageScope} onChange={(e)=>setUsageScope(e.target.value)} className={input}>
               <option value="private_reference">Private reference — only my Music account</option><option value="team_training_candidate">Team training candidate — submit for Red Planet review</option>
             </select></label>
@@ -151,7 +176,7 @@ export default function MusicAiStudioPage(){
         {shared.length===0?<p className="mt-3 text-sm text-neutral-400">No team training references have been approved yet.</p>:<div className="mt-4 space-y-2">{shared.map((asset)=><div key={asset.id} className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="font-semibold text-sm">{asset.title}</p><p className="mt-1 text-xs text-neutral-400">{asset.asset_type.replaceAll('_',' ')} · {asset.file_name}</p><p className="mt-1 text-[10px] uppercase text-neonCyan">Shared reference · provider {asset.provider_sync_status.replaceAll('_',' ')}</p></div>)}</div>}
       </section>
 
-      <section className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm leading-6 text-neutral-300">
+      <section className="rounded-2xl border border-amber-400/25 bg-[linear-gradient(120deg,rgba(120,53,15,0.12),rgba(7,7,12,0.94))] p-5 text-sm leading-6 text-neutral-300">
         <strong className="text-white">Training status:</strong> files are stored privately or entered into a consented team-review queue. They are not automatically fed to a model, and this feature does not claim a model has learned from them. Real model training, fine-tuning or generation with uploaded reference audio requires a supported music-model provider, its server-side credentials and a verified ingestion API. Those provider connections are not configured yet.
       </section>
     </div>

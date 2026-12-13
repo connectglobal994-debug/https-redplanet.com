@@ -24,7 +24,8 @@ export async function POST(request:NextRequest){
   const fileName=typeof body.fileName==='string'?body.fileName.trim():'';const contentType=typeof body.contentType==='string'?body.contentType.toLowerCase().trim():'';const size=typeof body.size==='number'?body.size:NaN;
   const extension=fileName.includes('.')?fileName.split('.').pop()!.toLowerCase():'';
   if(!fileName||fileName.length>180||!TYPES[contentType]?.includes(extension))return fail('Unsupported TV media format.',400);
-  if(!Number.isFinite(size)||size<=0||size>50*1024*1024)return fail('TV media must be between 1 byte and 50 MB.',413);
+  const maxBytes = contentType.startsWith('image/') ? 10*1024*1024 : 50*1024*1024;
+  if(!Number.isFinite(size)||size<=0||size>maxBytes)return fail(contentType.startsWith('image/')?'TV images must be 10 MB or smaller.':'TV videos must be 50 MB or smaller.',413);
   try{
     if(!await hasRole(url,key,access))return fail('Only approved TV producers or administrators can upload media.',403);
     const objectPath=userId+'/'+crypto.randomUUID()+'/source.'+extension;

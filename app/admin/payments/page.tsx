@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 type Provider = { catalogAvailable: boolean; checkoutEnabled: boolean; planCount: number; currencies: string[]; environment: string | null };
@@ -33,7 +34,7 @@ export default function AdminPaymentsPage() {
  useEffect(() => { void refresh(); }, []);
  return (
   <main className="mx-auto w-full max-w-6xl px-5 py-12 text-white">
-   <header className="mb-8"><p className="text-xs uppercase tracking-[0.24em] text-neonCyan">Administrator · Finance</p><h1 className="mt-3 text-3xl font-black uppercase tracking-wide">Payment configuration</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">RED PLANET uses USD as its membership catalogue currency. Provider credentials are intentionally not entered here or stored in the browser. Add them later through Supabase Edge Function Secrets after merchant onboarding and sandbox approval.</p></header>
+   <header className="mb-8"><p className="text-xs uppercase tracking-[0.24em] text-neonCyan">Administrator · Finance</p><h1 className="mt-3 text-3xl font-black uppercase tracking-wide">Payment configuration</h1><p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">RED PLANET uses USD as its membership catalogue currency. Provider credentials are intentionally not entered here or stored in the browser. Add them later through Supabase Edge Function Secrets after merchant onboarding and sandbox approval.</p><Link href="/admin/music/pricing" className="mt-5 inline-flex rounded-xl border border-neonCyan/30 px-4 py-3 text-xs font-semibold text-neonCyan hover:bg-neonCyan/5">Manage separate Music submission prices</Link></header>
    <section className="mb-6 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-wider text-neutral-400">Checkout control</p><p className="mt-1 text-lg font-bold">Customer checkout remains disabled until sandbox tests pass.</p></div><State ready={false}>Locked by default</State></div>
     <p className="mt-3 text-xs leading-5 text-neutral-500">The server-side PAYMENTS_CHECKOUT_ENABLED switch is required in addition to provider credentials. A configured plan catalogue alone does not authorize a charge.</p>

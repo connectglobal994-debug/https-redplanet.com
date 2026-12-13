@@ -218,6 +218,16 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Restore the member's player preference without exposing it to the server render.
+  useEffect(() => {
+    try {
+      const saved = Number(window.localStorage.getItem('redplanet.music.volume'));
+      if (Number.isFinite(saved) && saved >= 0 && saved <= 1) setVolumeState(saved);
+    } catch {
+      // Storage may be unavailable in private browsing; playback still works.
+    }
+  }, []);
+
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
@@ -286,9 +296,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }, [duration]);
 
   const setVolume = useCallback((vol: number) => {
-    if (!audioRef.current) return;
-    audioRef.current.volume = vol;
-    setVolumeState(vol);
+    const normalized = Number.isFinite(vol) ? Math.min(1, Math.max(0, vol)) : 0.8;
+    if (audioRef.current) audioRef.current.volume = normalized;
+    setVolumeState(normalized);
+    try {
+      window.localStorage.setItem('redplanet.music.volume', String(normalized));
+    } catch {
+      // Volume remains active for this session even when storage is unavailable.
+    }
   }, []);
 
   const prevTrack = useCallback(() => {
@@ -318,6 +333,72 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
     }
   }, [currentTrack]);
+
+  // Expose playback controls to the browser/OS lock screen where Media Session is supported.
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    const session = navigator.mediaSession;
+    const clearActions: MediaSessionAction[] = ['play', 'pause', 'previoustrack', 'nexttrack', 'seekto'];
+
+    const setHandler = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+      try { session.setActionHandler(action, handler); } catch { /* Unsupported action in this browser. */ }
+    };
+
+    if (!currentTrack) {
+      session.metadata = null;
+      clearActions.forEach((action) => setHandler(action, null));
+      return;
+    }
+
+    try {
+      const artwork = currentTrack.coverUrl
+        ? [{ src: new URL(currentTrack.coverUrl, window.location.origin).toString(), sizes: '512x512' }]
+        : [];
+      session.metadata = new MediaMetadata({
+        title: currentTrack.title,
+        artist: currentTrack.artist || 'Red Planet Artist',
+        album: currentTrack.album || 'Red Planet Music',
+        artwork,
+      });
+    } catch {
+      session.metadata = null;
+    }
+
+    setHandler('play', () => {
+      const audio = audioRef.current;
+      if (!audio || !audio.paused) return;
+      audio.play().then(() => setIsPlaying(true)).catch(() => setHasError(true));
+    });
+    setHandler('pause', () => {
+      audioRef.current?.pause();
+      setIsPlaying(false);
+    });
+    setHandler('previoustrack', () => prevTrack());
+    setHandler('nexttrack', () => nextTrack());
+    setHandler('seekto', (details) => {
+      if (typeof details.seekTime === 'number' && Number.isFinite(details.seekTime)) seekTo(details.seekTime);
+    });
+
+    return () => clearActions.forEach((action) => setHandler(action, null));
+  }, [currentTrack, nextTrack, prevTrack, seekTo]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || duration <= 0) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration,
+        playbackRate: 1,
+        position: Math.min(Math.max(currentTime, 0), duration),
+      });
+    } catch {
+      // Some browsers do not expose position state for every media source.
+    }
+  }, [currentTime, duration]);
 
   const progress = duration > 0 ? currentTime / duration : 0;
 
