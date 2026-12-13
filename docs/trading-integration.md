@@ -35,7 +35,19 @@ Implemented on the feature branch associated with this document:
 - Display saved workspace preferences and actual request records. Do not invent account balance, open positions, heartbeat or execution data.
 - No order placement, order modification, bot activation, live-account approval or credential storage is added.
 
-### Stage 2 — Private Python/MT5 telemetry bridge
+#### Existing Mission Control V49 telemetry file contract
+
+The available V49 Streamlit source is explicitly read-only: it does not create signals, connect to MT5, or place/modify/close orders. It reads local JSON telemetry from these paths relative to the bot directory:
+
+- Engine status: `engine_status.json`, `runtime_status.json`, `state_manager_status.json`, `brain_status.json`, `ghost_status.json`, `trade_manager_status.json`, `dashboard_status.json`.
+- Risk and execution: `data/risk_state.json`, `execution_status.json`, `data/audit_telemetry.json`, `data/position_management.json`.
+- Pipeline and decisions: `data/pipeline_contract.json`, `data/decision_log.json`, `data/engine_runtime.json`, `telemetry.json`.
+- Account and market: `data/account_snapshot.json`, `data/open_positions.json`, `data/trade_history.json`, `data/market_snapshot.json`, `data/stations.json`.
+- Activity and journal: `data/activity_log.json`, `data/journal_metrics.json`.
+
+V49 treats missing, unreadable or stale files as unavailable rather than creating replacement values. The first bridge adapter should read an allow-listed subset of these files, validate their schema and timestamps, and send a compact signed payload. Do not publish the local JSON directory as a public static folder or upload raw logs/account snapshots wholesale.
+
+## Stage 2 — Private Python/MT5 telemetry bridge
 
 The Python worker remains the only service allowed to communicate with the installed MT5 terminal and submit broker orders. The website must not call MT5 directly from the browser.
 
