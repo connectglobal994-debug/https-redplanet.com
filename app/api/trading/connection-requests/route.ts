@@ -9,6 +9,17 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const USER_FIELDS = 'id,broker_name,broker_server,requested_environment,status,created_at,updated_at';
 
+
+function hasSameOrigin(request: NextRequest): boolean {
+  const origin = request.headers.get('origin');
+  if (!origin) return true;
+  try {
+    return new URL(origin).origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
 function jsonError(message: string, status: number) {
   return NextResponse.json(
     { error: message },
@@ -42,6 +53,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  if (!hasSameOrigin(request)) return jsonError('Cross-origin trading requests are not allowed.', 403);
   const userId = await getAuthenticatedUserId(request);
   if (!userId || !UUID.test(userId)) return jsonError('Sign in before requesting a broker connection.', 401);
   if (!hasSupabaseAdminConfig()) return jsonError('Trading request storage is not configured.', 503);
