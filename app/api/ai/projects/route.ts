@@ -29,6 +29,18 @@ export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
   if (!userId || !tokenOf(request)) return NextResponse.json({ error: 'Sign in to view your projects.' }, { status: 401 });
   try {
+    const requestedId = request.nextUrl.searchParams.get('id');
+    if (requestedId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedId)) {
+        return NextResponse.json({ error: 'Invalid project identifier.' }, { status: 400 });
+      }
+      const project = await rest<Array<{id:string;title:string;payload:Record<string,unknown>;created_at:string;updated_at:string}>>(
+        request,
+        'rp_ai_artifacts?id=eq.' + requestedId + '&owner_user_id=eq.' + userId + '&' + projectFilter + '&select=id,title,payload,created_at,updated_at&limit=1',
+      );
+      if (!project[0]) return NextResponse.json({ error: 'Project not found.' }, { status: 404 });
+      return NextResponse.json({ project: project[0] }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const rows = await rest<Array<{id:string;title:string;payload:Record<string,unknown>;created_at:string;updated_at:string}>>(
       request,
       'rp_ai_artifacts?owner_user_id=eq.' + userId + '&' + projectFilter + '&select=id,title,payload,created_at,updated_at&order=updated_at.desc&limit=100',
