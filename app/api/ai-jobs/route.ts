@@ -50,6 +50,9 @@ export async function POST(request:NextRequest){
   const skills=Array.isArray(body.skills)?body.skills.filter((v):v is string=>typeof v==='string').map(v=>v.trim().slice(0,40)).filter(Boolean).slice(0,20):[];
   try{
     const profile=await rest<Array<{id:string;verification_status:string}>>(request,'job_employer_profiles?owner_user_id=eq.'+userId+'&select=id,verification_status&limit=1');
+    if(profile[0] && ['rejected','suspended'].includes(profile[0].verification_status)){
+      return NextResponse.json({error:'This employer profile cannot submit opportunities. Contact RED PLANET for a review.'},{status:403});
+    }
     if(!profile[0]){
       const created=await rest<Array<{id:string;verification_status:string}>>(request,'job_employer_profiles',{method:'POST',headers:{Prefer:'return=representation'},body:JSON.stringify({owner_user_id:userId,organization_name:organization||'Employer profile pending',website_url:clean(body.website,500)||null,contact_email:clean(body.contactEmail,254)||null,verification_status:'pending'})});
       if(!created[0]) return NextResponse.json({error:'Could not create employer profile.'},{status:503});
