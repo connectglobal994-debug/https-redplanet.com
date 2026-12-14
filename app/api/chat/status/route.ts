@@ -15,6 +15,6 @@ export async function GET(request: NextRequest) {
   return NextResponse.json({
     providers,
     modelModeAvailable: providers.some((provider) => provider.configured),
-    defaultMode: providers.some((provider) => provider.configured) ? 'reference' : 'reference',
+    defaultMode: providers.some((provider) => provider.configured) ? 'model' : 'reference',
   }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
