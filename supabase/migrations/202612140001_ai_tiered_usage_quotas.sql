@@ -44,6 +44,8 @@ begin
            m.current_period_end desc
   limit 1;
 
+  v_tier := coalesce(v_tier, 'free');
+
   if v_tier = 'pro' then
     v_minute_limit := 20;
     v_day_limit := 500;
