@@ -10,6 +10,12 @@ const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: corsHeaders });
 
 type Plan = { amount_minor: number; currency: string; period_days: number };
+const APPROVED_PLANS: Record<string, Plan> = {
+  basic_monthly: { amount_minor: 999, currency: "USD", period_days: 30 },
+  basic_annual: { amount_minor: 9900, currency: "USD", period_days: 365 },
+  pro_monthly: { amount_minor: 2000, currency: "USD", period_days: 30 },
+  pro_annual: { amount_minor: 19900, currency: "USD", period_days: 365 },
+};
 function paypalBase() {
   return Deno.env.get("PAYPAL_ENV") === "live"
     ? "https://api-m.paypal.com"
@@ -76,10 +82,10 @@ Deno.serve(async (req) => {
   let catalog: Record<string, Plan>;
   try { catalog = JSON.parse(catalogSecret); } catch { return reply({ error: "Plan catalog is invalid" }, 503); }
   const plan = catalog[planCode];
-  if (!plan || !Number.isSafeInteger(plan.amount_minor) || plan.amount_minor <= 0 ||
-      !Number.isInteger(plan.period_days) || plan.period_days < 1 || plan.period_days > 3660 ||
-      typeof plan.currency !== "string" || !/^[A-Z]{3}$/.test(plan.currency)) {
-    return reply({ error: "Selected plan is unavailable" }, 400);
+  const approved = APPROVED_PLANS[planCode];
+  if (!approved || !plan || plan.amount_minor !== approved.amount_minor ||
+      plan.currency !== approved.currency || plan.period_days !== approved.period_days) {
+    return reply({ error: "Selected plan is not yet configured at the approved RED PLANET price" }, 503);
   }
   let amount: string;
   try { amount = minorToMajor(plan.amount_minor, plan.currency); }
