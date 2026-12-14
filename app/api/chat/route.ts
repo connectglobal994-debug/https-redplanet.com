@@ -403,7 +403,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (error) {
     const detail = error instanceof Error ? error.message : 'unknown error';
-    const quotaExceeded = /quota exceeded/i.test(detail);
+    const quotaExceeded = /quota exceeded|request size limit exceeded/i.test(detail);
     console.warn('AI model request blocked by usage control:', quotaExceeded ? 'quota_exceeded' : 'usage_control_unavailable');
     return NextResponse.json(
       {
