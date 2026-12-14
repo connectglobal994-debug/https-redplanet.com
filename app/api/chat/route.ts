@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RED_PLANET_SYSTEM_PROMPT } from '@/lib/redPlanetKnowledge';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { resolveMembershipEntitlement } from '@/lib/membershipEntitlements';
 
 // Conversational intelligence policy: broad general knowledge, clear reasoning and honest source boundaries.
 const GLOBAL_INTELLIGENCE_PROMPT = `
@@ -377,6 +378,31 @@ export async function POST(req: NextRequest) {
       error: error instanceof Error ? error.message : 'Could not load the saved AI conversation or attachments.',
       status: 'AI_STORAGE_UNAVAILABLE',
     }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  let entitlement;
+  try {
+    if (!hasSupabaseAdminConfig()) throw new Error('AI plan verification is not configured.');
+    entitlement = await resolveMembershipEntitlement(userId);
+  } catch {
+    return NextResponse.json({
+      error: 'AI plan access could not be verified. Please try again shortly.',
+      status: 'AI_ENTITLEMENT_UNAVAILABLE',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (entitlement.tier === 'free' && (attachmentIds.length > 0 || typeof requestBody.projectId === 'string')) {
+    return NextResponse.json({
+      error: 'File analysis and saved AI projects are available on the Basic plan and above.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'basic',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (requestBody.researchMode === true && entitlement.tier !== 'pro') {
+    return NextResponse.json({
+      error: 'Web research and source citations are Pro features.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'pro',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
   }
 
   await persistChatMessage(req, userId, conversationId, 'user', lastUserMessage,
