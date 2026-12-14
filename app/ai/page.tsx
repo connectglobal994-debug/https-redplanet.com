@@ -296,7 +296,7 @@ export default function RedPlanetAIPage() {
           <div className="flex-1 overflow-y-auto px-4 py-8 sm:px-8">
             <div className="mx-auto max-w-3xl">
               {activeProject && <div className="mb-5 flex items-center justify-between rounded-xl border border-cyan-300/20 bg-cyan-300/[0.04] px-4 py-3"><div><p className="text-[10px] uppercase tracking-wider text-cyan-300">Working in project</p><p className="mt-1 text-sm font-medium text-slate-100">{activeProject.title}</p></div><a href="/ai/projects" className="text-xs text-slate-400 hover:text-white">Manage</a></div>}
-              {historyLoading && <p className="mb-4 text-center text-xs text-slate-500">Loading conversation…</p>
+              {historyLoading && <p className="mb-4 text-center text-xs text-slate-500">Loading conversation…</p>}
               {messages.length === 1 && messages[0]?.id === 'welcome' ? (
                 <div className="flex min-h-[58vh] flex-col justify-center">
                   <div className="mb-8 text-center">
