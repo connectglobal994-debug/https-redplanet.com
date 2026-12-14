@@ -50,7 +50,9 @@ Deno.serve(async (req) => {
       code, amount_minor: plan.amount_minor, currency: plan.currency, period_days: plan.period_days,
     }));
   const environment = Deno.env.get("PAYMENTS_ENVIRONMENT") ?? null;
-  const checkoutEnabled = Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
+  const allPlansConfigured = Object.keys(APPROVED_PLANS).every((code) => plans.some((plan) => plan.code === code));
+  const checkoutEnabled = allPlansConfigured
+    && Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
     && (environment === "sandbox" || environment === "live")
     && Deno.env.get("PAYPAL_ENV") === environment
     && Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_CLIENT_SECRET")
