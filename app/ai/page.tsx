@@ -36,6 +36,7 @@ export default function RedPlanetAIPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [activeProject, setActiveProject] = useState<{id:string;title:string} | null>(null);
   const [input, setInput] = useState('');
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -94,6 +95,13 @@ export default function RedPlanetAIPage() {
     let active = true;
     async function initialise() {
       try {
+        const projectId = new URLSearchParams(window.location.search).get('project');
+        if (projectId) {
+          const projectResponse = await fetch('/api/ai/projects?id=' + encodeURIComponent(projectId), { cache: 'no-store' });
+          const projectData = await projectResponse.json();
+          if (projectResponse.ok && projectData.project) setActiveProject({ id: projectData.project.id, title: projectData.project.title });
+          else if (active) setError(projectData.error || 'The selected project could not be loaded.');
+        }
         const sessionResponse = await fetch('/api/account/session', { cache: 'no-store' });
         const session = await sessionResponse.json();
         if (!active) return;
@@ -166,6 +174,7 @@ export default function RedPlanetAIPage() {
           allowExternalLLM: mode === 'model',
           conversationId,
           attachmentIds: attachments.map((item) => item.id),
+          projectId: activeProject?.id,
         }),
       });
       const data = await response.json();
@@ -266,7 +275,8 @@ export default function RedPlanetAIPage() {
             <p className="text-xs font-medium text-slate-300">Knowledge & privacy</p>
             <p className="mt-1 text-[11px] leading-5 text-slate-500">Private chat history is tied to your signed-in account. Internal RED PLANET answers use approved knowledge sources when available.</p>
           </div>
-          <a href="/jobs/search" className="mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>Explore AI & other jobs</span><span>↗</span></a>
+          <a href="/ai/projects" className="mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>Projects</span><span>↗</span></a>
+          <a href="/jobs/search" className="mt-1 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>Explore AI & other jobs</span><span>↗</span></a>
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col">
@@ -285,7 +295,8 @@ export default function RedPlanetAIPage() {
 
           <div className="flex-1 overflow-y-auto px-4 py-8 sm:px-8">
             <div className="mx-auto max-w-3xl">
-              {historyLoading && <p className="mb-4 text-center text-xs text-slate-500">Loading conversation…</p>}
+              {activeProject && <div className="mb-5 flex items-center justify-between rounded-xl border border-cyan-300/20 bg-cyan-300/[0.04] px-4 py-3"><div><p className="text-[10px] uppercase tracking-wider text-cyan-300">Working in project</p><p className="mt-1 text-sm font-medium text-slate-100">{activeProject.title}</p></div><a href="/ai/projects" className="text-xs text-slate-400 hover:text-white">Manage</a></div>}
+              {historyLoading && <p className="mb-4 text-center text-xs text-slate-500">Loading conversation…</p>
               {messages.length === 1 && messages[0]?.id === 'welcome' ? (
                 <div className="flex min-h-[58vh] flex-col justify-center">
                   <div className="mb-8 text-center">
