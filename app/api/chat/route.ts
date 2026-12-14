@@ -606,7 +606,7 @@ export async function POST(req: NextRequest) {
     {
       error: providerConfigured
         ? 'The configured AI provider is temporarily unavailable. Please try again shortly.'
-        : 'Red Planet AI is not configured yet. Add ANTHROPIC_API_KEY or GEMINI_API_KEY in the server environment to enable responses.',
+        : 'Red Planet AI is not configured yet. Add OPENAI_API_KEY to the server environment to enable the primary AI provider; Anthropic and Gemini can be configured as fallbacks.',
       status: providerConfigured ? 'AI_PROVIDER_UNAVAILABLE' : 'AI_NOT_CONFIGURED',
     },
     { status: providerConfigured ? 502 : 503 }
