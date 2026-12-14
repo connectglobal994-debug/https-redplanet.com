@@ -1,3 +1,5 @@
+import { AI_PLAN_PRICING } from '@/lib/aiPlanPricing';
+
 'use client';
 
 const plans = [
@@ -8,13 +10,13 @@ const plans = [
     limits: '3 requests per minute',
   },
   {
-    name: 'Basic', monthly: '$9.99', annual: '$99', popular: false,
+    name: 'Basic', monthly: AI_PLAN_PRICING.basic.monthly.label, annual: AI_PLAN_PRICING.basic.annual.label, popular: false,
     description: 'For regular learning, work and everyday AI assistance.',
     features: ['Up to 100 AI answers per day', 'Core AI model access', 'Offline knowledge and reference access', 'Saved conversations and projects', 'Expanded context and file allowance', 'Supported integrations as they become available'],
     limits: '10 requests per minute',
   },
   {
-    name: 'Pro', monthly: '$20', annual: '$199', popular: true,
+    name: 'Pro', monthly: AI_PLAN_PRICING.pro.monthly.label, annual: AI_PLAN_PRICING.pro.annual.label, popular: true,
     description: 'The full RED PLANET AI experience for intensive work.',
     features: ['Up to 500 AI answers per day', 'Higher AI usage and context limits', 'Web research and source citations', 'Expanded project and file allowances', 'Access to supported advanced tools and integrations', 'Priority access to new AI capabilities'],
     limits: '20 requests per minute',
