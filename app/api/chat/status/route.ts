@@ -37,7 +37,7 @@ export async function GET(request: NextRequest) {
   ];
 
   const configuredProviders = providers.filter((provider) => provider.configured);
-  const openAiAvailable = providers[0].configured;
+  const openAiAvailable = Boolean(process.env.OPENAI_API_KEY);
 
   return NextResponse.json({
     providers,
