@@ -38,38 +38,44 @@ const plansGrid=document.getElementById("plans-grid"),checkoutStatus=document.ge
 const {data:planData,error:planError}=await supabase.functions.invoke("flutterwave-list-plans",{method:"GET"});
 const {data:paypalPlanData,error:paypalPlanError}=await supabase.functions.invoke("paypal-list-plans",{method:"GET"});
 const paypalPlans=new Map((paypalPlanData?.plans||[]).map(p=>[p.code,p]));
+const approvedCatalog={basic_monthly:{amount_minor:999,currency:"USD",period_days:30},basic_annual:{amount_minor:9900,currency:"USD",period_days:365},pro_monthly:{amount_minor:2000,currency:"USD",period_days:30},pro_annual:{amount_minor:19900,currency:"USD",period_days:365}};
 if(planError){plansGrid.textContent="Checkout plans are not available yet. The secure payment catalog still needs configuration.";}
-else if(!(planData?.plans||[]).some(p=>p.currency==="USD")){plansGrid.textContent="No approved USD plans are published yet.";}
 else{
+ const available=(planData?.plans||[]).filter(plan=>approvedCatalog[plan.code]&&plan.amount_minor===approvedCatalog[plan.code].amount_minor&&plan.currency===approvedCatalog[plan.code].currency&&plan.period_days===approvedCatalog[plan.code].period_days);
  plansGrid.replaceChildren();
- (planData.plans||[]).filter(plan=>plan.currency==="USD").forEach(plan=>{
-  const card=document.createElement("article"),heading=document.createElement("h3"),detail=document.createElement("p"),actions=document.createElement("div"),button=document.createElement("button");
-  card.className="billing-card";heading.textContent=plan.code.replace(/[_-]+/g," ");detail.className="billing-muted";
-  const digits=new Intl.NumberFormat("en",{style:"currency",currency:plan.currency}).resolvedOptions().maximumFractionDigits;
-  detail.textContent=new Intl.NumberFormat(undefined,{style:"currency",currency:plan.currency}).format(Number(plan.amount_minor)/Math.pow(10,digits))+" · "+plan.period_days+" days";
-  actions.className="plan-actions";button.type="button";button.className="plan-button";button.textContent=planData.checkout_enabled===true?"Continue to secure checkout":"Checkout pending approval";button.disabled=planData.checkout_enabled!==true;
-  const paypalPlan=paypalPlans.get(plan.code);
-  const paypalMatches=paypalPlan&&paypalPlan.amount_minor===plan.amount_minor&&paypalPlan.currency===plan.currency&&paypalPlan.period_days===plan.period_days;
-  const paypalButton=document.createElement("button");paypalButton.type="button";paypalButton.className="plan-button";paypalButton.textContent="Pay with PayPal";paypalButton.hidden=!(paypalMatches&&paypalPlanData?.checkout_enabled===true);
-  paypalButton.addEventListener("click",async()=>{
-   paypalButton.disabled=true;button.disabled=true;checkoutStatus.textContent="Creating your secure PayPal order…";
-   const {data,error}=await supabase.functions.invoke("paypal-create-order",{body:{plan_code:plan.code}});
-   if(error||!data?.approval_url||!data.approval_url.startsWith("https://")){
-    checkoutStatus.textContent="PayPal checkout could not be started. No payment has been taken.";paypalButton.disabled=false;button.disabled=false;return;
-   }
-   window.location.assign(data.approval_url);
-  });
-  button.addEventListener("click",async()=>{
-   if(planData.checkout_enabled!==true)return;
-   button.disabled=true;checkoutStatus.textContent="Creating your secure hosted checkout…";
-   const {data,error}=await supabase.functions.invoke("flutterwave-create-checkout",{body:{plan_code:plan.code}});
-   if(error||!data?.checkout_url||!data.checkout_url.startsWith("https://checkout.flutterwave.com/")){
-    checkoutStatus.textContent="Checkout could not be started. No payment has been taken.";button.disabled=false;return;
-   }
-   window.location.assign(data.checkout_url);
-  });
-  actions.append(button);if(paypalMatches)actions.append(paypalButton);card.append(heading,detail,actions);plansGrid.append(card);
- });
+ if(!available.length){plansGrid.textContent="The approved AI plan prices are not yet configured with the payment provider. Checkout is unavailable until the secure catalogue matches.";}
+ else{
+  for(const [period,label] of [["monthly","Monthly plans"],["annual","Yearly plans"]]){
+   const section=document.createElement("section"),title=document.createElement("h3"),grid=document.createElement("div");
+   title.textContent=label;title.className="billing-label";grid.className="billing-grid";grid.style.marginTop="12px";
+   available.filter(plan=>plan.code.endsWith("_"+period)).sort((a,b)=>a.code.startsWith("basic")?-1:1).forEach(plan=>{
+    const card=document.createElement("article"),heading=document.createElement("h3"),detail=document.createElement("p"),actions=document.createElement("div"),button=document.createElement("button");
+    const tier=plan.code.startsWith("pro")?"Pro":"Basic";
+    card.className="billing-card";heading.textContent=tier+(period==="monthly"?" · Monthly":" · Yearly");detail.className="billing-muted";
+    const digits=new Intl.NumberFormat("en",{style:"currency",currency:plan.currency}).resolvedOptions().maximumFractionDigits;
+    detail.textContent=new Intl.NumberFormat(undefined,{style:"currency",currency:plan.currency}).format(Number(plan.amount_minor)/Math.pow(10,digits))+" · "+plan.period_days+" days";
+    actions.className="plan-actions";button.type="button";button.className="plan-button";button.textContent=planData.checkout_enabled===true?"Continue to secure checkout":"Checkout pending approval";button.disabled=planData.checkout_enabled!==true;
+    const paypalPlan=paypalPlans.get(plan.code);
+    const paypalMatches=paypalPlan&&paypalPlan.amount_minor===plan.amount_minor&&paypalPlan.currency===plan.currency&&paypalPlan.period_days===plan.period_days;
+    const paypalButton=document.createElement("button");paypalButton.type="button";paypalButton.className="plan-button";paypalButton.textContent="Pay with PayPal";paypalButton.hidden=!(paypalMatches&&paypalPlanData?.checkout_enabled===true);
+    paypalButton.addEventListener("click",async()=>{
+     paypalButton.disabled=true;button.disabled=true;checkoutStatus.textContent="Creating your secure PayPal order…";
+     const {data,error}=await supabase.functions.invoke("paypal-create-order",{body:{plan_code:plan.code}});
+     if(error||!data?.approval_url||!data.approval_url.startsWith("https://")){checkoutStatus.textContent="PayPal checkout could not be started. No payment has been taken.";paypalButton.disabled=false;button.disabled=false;return;}
+     window.location.assign(data.approval_url);
+    });
+    button.addEventListener("click",async()=>{
+     if(planData.checkout_enabled!==true)return;
+     button.disabled=true;checkoutStatus.textContent="Creating your secure hosted checkout…";
+     const {data,error}=await supabase.functions.invoke("flutterwave-create-checkout",{body:{plan_code:plan.code}});
+     if(error||!data?.checkout_url||!data.checkout_url.startsWith("https://checkout.flutterwave.com/")){checkoutStatus.textContent="Checkout could not be started. No payment has been taken.";button.disabled=false;return;}
+     window.location.assign(data.checkout_url);
+    });
+    actions.append(button);if(paypalMatches)actions.append(paypalButton);card.append(heading,detail,actions);grid.append(card);
+   });
+   section.append(title,grid);plansGrid.append(section);
+  }
+ }
 }
 const {data:memberships,error:membershipError}=await supabase.from("memberships").select("plan_code,status,provider,current_period_start,current_period_end,created_at").order("created_at",{ascending:false}).limit(5);if(membershipError)throw membershipError;
 summary.textContent=memberships?.length?memberships.map(m=>m.plan_code+" · "+m.status+" · "+m.provider+(m.current_period_end?" · ends "+new Date(m.current_period_end).toLocaleDateString():"")).join(" | "):"No membership is currently recorded for this account.";
