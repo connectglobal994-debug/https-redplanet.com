@@ -32,7 +32,7 @@ test('AI API applies tier entitlement checks and plan-specific quota gate to all
 
 test('database quota migration applies Free, Basic and Pro limits with service-role-only execution', () => {
   const sql = readFileSync(new URL('../supabase/migrations/202612140001_ai_tiered_usage_quotas.sql', import.meta.url), 'utf8');
-  for (const value of ['v_minute_limit := 3','v_day_limit := 10','v_minute_limit := 10','v_day_limit := 100','v_minute_limit := 20','v_day_limit := 500']) {
+  for (const value of ['v_minute_limit integer := 3','v_day_limit integer := 10','v_minute_limit := 10','v_day_limit := 100','v_minute_limit := 20','v_day_limit := 500']) {
     assert.ok(sql.includes(value), 'missing quota rule: ' + value);
   }
   assert.match(sql, /revoke all on function public\.rp_ai_consume_quota\(uuid, integer\) from public, anon, authenticated/i);
