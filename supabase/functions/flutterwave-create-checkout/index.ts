@@ -4,6 +4,12 @@ const origin=Deno.env.get("ALLOWED_ORIGIN")??"";
 const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:cors});
 type Plan={amount_minor:number;currency:string;period_days:number};
+const APPROVED_PLANS: Record<string, Plan> = {
+  basic_monthly: { amount_minor: 999, currency: "USD", period_days: 30 },
+  basic_annual: { amount_minor: 9900, currency: "USD", period_days: 365 },
+  pro_monthly: { amount_minor: 2000, currency: "USD", period_days: 30 },
+  pro_annual: { amount_minor: 19900, currency: "USD", period_days: 365 },
+};
 function minorToMajor(minor:number,currency:string){
  const digits=new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits;
  const value=BigInt(minor),scale=10n**BigInt(digits),whole=value/scale;
@@ -26,7 +32,8 @@ Deno.serve(async req=>{
  const planCode=typeof body.plan_code==="string"?body.plan_code.trim():"";
  let catalog:Record<string,Plan>;try{catalog=JSON.parse(catalogSecret);}catch{return reply({error:"Plan catalog is invalid"},503);}
  const plan=catalog[planCode];
- if(!plan||!Number.isSafeInteger(plan.amount_minor)||plan.amount_minor<=0||!Number.isInteger(plan.period_days)||plan.period_days<1||plan.period_days>3660||typeof plan.currency!=="string"||!/^[A-Z]{3}$/.test(plan.currency))return reply({error:"Selected plan is unavailable"},400);
+ const approved=APPROVED_PLANS[planCode];
+ if(!approved||!plan||plan.amount_minor!==approved.amount_minor||plan.currency!==approved.currency||plan.period_days!==approved.period_days)return reply({error:"Selected plan is not yet configured at the approved RED PLANET price"},503);
  let amount:string;try{amount=minorToMajor(plan.amount_minor,plan.currency);}catch{return reply({error:"Plan currency is unsupported"},503);}
  const db=createClient(url,service);
  const {data:payment,error:insertError}=await db.from("payment_records").insert({
