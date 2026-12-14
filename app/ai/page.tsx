@@ -43,6 +43,7 @@ export default function RedPlanetAIPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const [modelAvailable, setModelAvailable] = useState(false);
+  const [researchMode, setResearchMode] = useState(false);
   const [mode, setMode] = useState<'model' | 'reference'>('model');
   const [error, setError] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -172,6 +173,7 @@ export default function RedPlanetAIPage() {
         body: JSON.stringify({
           messages: transcript.map(({ role, content }) => ({ role, content })),
           allowExternalLLM: mode === 'model',
+          researchMode,
           conversationId,
           attachmentIds: attachments.map((item) => item.id),
           projectId: activeProject?.id,
@@ -189,6 +191,7 @@ export default function RedPlanetAIPage() {
         sources: Array.isArray(data.sources) ? data.sources : [],
       }]);
       setAttachments([]);
+      setResearchMode(false);
       await loadConversations();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Connection failed. Please try again.');
@@ -339,6 +342,7 @@ export default function RedPlanetAIPage() {
                 <div className="flex items-center justify-between px-2 pb-1">
                   <div className="flex items-center gap-2">
                     <button onClick={() => fileRef.current?.click()} disabled={!authenticated || uploading || loading} className="rounded-lg px-2.5 py-2 text-xs text-slate-400 hover:bg-white/5 hover:text-white disabled:opacity-40">＋ Attach</button>
+                    <button type="button" aria-pressed={researchMode} title="Use live web search and return source links. This uses your AI model allowance." onClick={() => setResearchMode((current) => !current)} disabled={!authenticated || !modelAvailable || mode !== 'model' || loading} className={`rounded-lg border px-2.5 py-2 text-xs transition disabled:opacity-40 ${researchMode ? 'border-cyan-300/40 bg-cyan-300/10 text-cyan-200' : 'border-white/10 text-slate-400 hover:bg-white/5 hover:text-white'}`}>⌕ Web research {researchMode ? 'On' : ''}</button>
                     <input ref={fileRef} type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" className="hidden" onChange={(event) => void uploadFile(event.target.files?.[0])} />
                     <span className="hidden text-[10px] text-slate-600 sm:inline">TXT · MD · CSV · JSON · max 5 MB</span>
                   </div>
