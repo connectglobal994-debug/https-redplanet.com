@@ -361,7 +361,8 @@ export async function POST(req: NextRequest) {
 
   const aiMode: 'reference' | 'model' = requestBody.allowExternalLLM === true ? 'model' : 'reference';
   let conversationId: string;
-  let attachmentContext = '';\n  let projectContext = '';
+  let attachmentContext = '';
+  let projectContext = '';
   let attachmentNames: string[] = [];
   let attachmentIds: string[] = [];
   try {
@@ -369,7 +370,8 @@ export async function POST(req: NextRequest) {
     const attachments = await loadTextAttachments(req, userId, conversationId, requestBody.attachmentIds);
     attachmentContext = attachments.context;
     attachmentNames = attachments.names;
-    attachmentIds = attachments.ids;\n    projectContext = await loadProjectContext(req, userId, requestBody.projectId);
+    attachmentIds = attachments.ids;
+    projectContext = await loadProjectContext(req, userId, requestBody.projectId);
   } catch (error) {
     return NextResponse.json({
       error: error instanceof Error ? error.message : 'Could not load the saved AI conversation or attachments.',
