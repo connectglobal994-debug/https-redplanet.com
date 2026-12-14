@@ -8,7 +8,7 @@ type ChatMessage = {
   content: string;
   provider?: string;
   mode?: string;
-  sources?: Array<{ title: string; course_code: string }>;
+  sources?: Array<{ title: string; course_code?: string; url?: string }>;
 };
 type Conversation = { id: string; title: string; mode?: string; updated_at?: string };
 type Attachment = { id: string; name: string; mimeType: string };
@@ -316,7 +316,7 @@ export default function RedPlanetAIPage() {
                       <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-xs font-bold ${message.role === 'assistant' ? 'bg-gradient-to-br from-rose-500 to-orange-400' : 'bg-slate-700'}`}>{message.role === 'assistant' ? 'R' : 'You'}</div>
                       <div className={`min-w-0 max-w-[88%] rounded-2xl px-4 py-3.5 ${message.role === 'user' ? 'bg-[#202b3b]' : 'bg-white/[0.035]'}`}>
                         <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-200">{message.content}</div>
-                        {message.sources?.length ? <div className="mt-4 border-t border-white/10 pt-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Knowledge sources</p>{message.sources.map((source) => <p key={source.course_code + source.title} className="text-xs text-slate-500">{source.course_code} · {source.title}</p>)}</div> : null}
+                        {message.sources?.length ? <div className="mt-4 border-t border-white/10 pt-3"><p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-cyan-300">Sources</p>{message.sources.map((source) => <p key={(source.url || source.course_code || '') + source.title} className="mb-1 text-xs text-slate-500">{source.url ? <a href={source.url} target="_blank" rel="noopener noreferrer" className="text-cyan-300 underline decoration-cyan-300/30 underline-offset-2 hover:text-white">{source.title} ↗</a> : <span>{source.course_code ? source.course_code + ' · ' : ''}{source.title}</span>}</p>)}</div> : null}
                         {message.role === 'assistant' && <div className="mt-3 flex items-center gap-3 text-[10px] text-slate-600"><span>{message.provider || message.mode || 'Red Planet AI'}</span><button onClick={() => copyMessage(message.content)} className="hover:text-slate-300">Copy response</button></div>}
                       </div>
                     </article>
