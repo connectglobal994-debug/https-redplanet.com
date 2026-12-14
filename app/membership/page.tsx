@@ -1,6 +1,6 @@
-import { AI_PLAN_PRICING } from '@/lib/aiPlanPricing';
-
 'use client';
+
+import { AI_PLAN_PRICING } from '@/lib/aiPlanPricing';
 
 const plans = [
   {
