@@ -383,6 +383,39 @@ export async function POST(req: NextRequest) {
     aiMode === 'model' ? 'model_request' : 'reference_request',
     { attachmentIds, attachmentNames });
 
+  // Every AI answer, including offline reference answers, must pass the server-side plan allowance gate first.
+  // This RPC requires the service role and is intentionally never callable by the browser.
+  try {
+    if (!hasSupabaseAdminConfig()) {
+      throw new Error('AI usage control is not configured.');
+    }
+    const requestChars = Math.min(
+      100000,
+      trimmedMessages.reduce((total, message) => total + message.content.length, 0)
+        + attachmentContext.length,
+    );
+    await supabaseAdmin<Array<{ allowed: boolean; minute_count: number; day_count: number }>>(
+      'rpc/rp_ai_consume_quota',
+      {
+        method: 'POST',
+        body: JSON.stringify({ p_user_id: userId, p_request_chars: requestChars }),
+      },
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'unknown error';
+    const quotaExceeded = /quota exceeded/i.test(detail);
+    console.warn('AI model request blocked by usage control:', quotaExceeded ? 'quota_exceeded' : 'usage_control_unavailable');
+    return NextResponse.json(
+      {
+        error: quotaExceeded
+          ? 'Your AI usage limit has been reached. Please try again after the limit resets.'
+          : 'AI access is temporarily unavailable because usage protection could not be verified. No answer was generated.',
+        status: quotaExceeded ? 'AI_QUOTA_EXCEEDED' : 'AI_USAGE_CONTROL_UNAVAILABLE',
+      },
+      { status: quotaExceeded ? 429 : 503, headers: { 'Cache-Control': 'no-store' } },
+    );
+  }
+
   // Free, authenticated reference mode is the default. It does not call an LLM
   // or transmit the user's question to an external model provider.
   if (requestBody.allowExternalLLM !== true) {
@@ -413,38 +446,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Every external model request must pass the server-side usage gate first.
-  // This RPC requires the service role and is intentionally never callable by the browser.
-  try {
-    if (!hasSupabaseAdminConfig()) {
-      throw new Error('AI usage control is not configured.');
-    }
-    const requestChars = Math.min(
-      100000,
-      trimmedMessages.reduce((total, message) => total + message.content.length, 0)
-        + attachmentContext.length,
-    );
-    await supabaseAdmin<Array<{ allowed: boolean; minute_count: number; day_count: number }>>(
-      'rpc/rp_ai_consume_quota',
-      {
-        method: 'POST',
-        body: JSON.stringify({ p_user_id: userId, p_request_chars: requestChars }),
-      },
-    );
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : 'unknown error';
-    const quotaExceeded = /quota exceeded/i.test(detail);
-    console.warn('AI model request blocked by usage control:', quotaExceeded ? 'quota_exceeded' : 'usage_control_unavailable');
-    return NextResponse.json(
-      {
-        error: quotaExceeded
-          ? 'Your AI usage limit has been reached. Please try again after the limit resets.'
-          : 'AI model access is temporarily unavailable because usage protection could not be verified. No external AI request was sent.',
-        status: quotaExceeded ? 'AI_QUOTA_EXCEEDED' : 'AI_USAGE_CONTROL_UNAVAILABLE',
-      },
-      { status: quotaExceeded ? 429 : 503, headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
+
 
   const knowledgeContext = await retrieveApprovedKnowledge(lastUserMessage);
   const systemPrompt = GLOBAL_INTELLIGENCE_PROMPT + knowledgeContext + projectContext + attachmentContext
