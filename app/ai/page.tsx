@@ -276,7 +276,7 @@ export default function RedPlanetAIPage() {
             <p className="mt-1 text-[11px] leading-5 text-slate-500">Private chat history is tied to your signed-in account. Internal RED PLANET answers use approved knowledge sources when available.</p>
           </div>
           <a href="/ai/projects" className="mt-3 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>Projects</span><span>↗</span></a>
-          <a href="/jobs/search" className="mt-1 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>Explore AI & other jobs</span><span>↗</span></a>
+          <a href="/ai-jobs" className="mt-1 flex items-center justify-between rounded-lg px-3 py-2 text-xs text-slate-400 hover:bg-white/[0.05] hover:text-white"><span>AI work marketplace</span><span>↗</span></a>
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col">
