@@ -286,7 +286,7 @@ export default function RedPlanetAIPage() {
           <div className="flex-1 overflow-y-auto px-4 py-8 sm:px-8">
             <div className="mx-auto max-w-3xl">
               {historyLoading && <p className="mb-4 text-center text-xs text-slate-500">Loading conversation…</p>}
-              {messages.length === 1 && messages[0].id === 'welcome' ? (
+              {messages.length === 1 && messages[0]?.id === 'welcome' ? (
                 <div className="flex min-h-[58vh] flex-col justify-center">
                   <div className="mb-8 text-center">
                     <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-rose-500/20 to-cyan-400/20 text-2xl">✦</div>
