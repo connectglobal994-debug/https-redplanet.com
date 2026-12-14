@@ -9,7 +9,7 @@ const token=(r:NextRequest)=>r.headers.get('authorization')?.match(/^Bearer\s+(.
 async function rest<T>(r:NextRequest,path:string,init:RequestInit={}):Promise<T>{
  const u=url(),k=key(),t=token(r);if(!u||!k||!t)throw new Error('Session unavailable');
  const h=new Headers(init.headers);h.set('apikey',k);h.set('Authorization','Bearer '+t);h.set('Accept','application/json');if(init.body)h.set('Content-Type','application/json');
- const res=await fetch(u+'/rest/v1/'+path,{...init,headers:h,cache:'no-store',signal:AbortSignal.timeout(8000)});const raw=await res.text();if(!res.ok)throw new Error('Application service returned '+res.status);return(raw?JSON.parse(raw):undefined) as T;
+ const res=await fetch(u+'/rest/v1/'+path,{...init,headers:h,cache:'no-store',signal:AbortSignal.timeout(8000)});const raw=await res.text();if(!res.ok)throw new Error('Application service returned '+res.status+': '+raw.slice(0,300));return(raw?JSON.parse(raw):undefined) as T;
 }
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export async function GET(request:NextRequest){
