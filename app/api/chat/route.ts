@@ -361,6 +361,33 @@ export async function POST(req: NextRequest) {
   }
 
   const aiMode: 'reference' | 'model' = requestBody.allowExternalLLM === true ? 'model' : 'reference';
+  let entitlement: Awaited<ReturnType<typeof resolveMembershipEntitlement>>;
+  try {
+    if (!hasSupabaseAdminConfig()) throw new Error('AI plan verification is not configured.');
+    entitlement = await resolveMembershipEntitlement(userId);
+  } catch {
+    return NextResponse.json({
+      error: 'AI plan access could not be verified. Please try again shortly.',
+      status: 'AI_ENTITLEMENT_UNAVAILABLE',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  const requestedAttachments = Array.isArray(requestBody.attachmentIds) && requestBody.attachmentIds.length > 0;
+  const requestedProject = typeof requestBody.projectId === 'string' && requestBody.projectId.trim().length > 0;
+  if (entitlement.tier === 'free' && (requestedAttachments || requestedProject)) {
+    return NextResponse.json({
+      error: 'File analysis and saved AI projects are available on the Basic plan and above.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'basic',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (requestBody.researchMode === true && entitlement.tier !== 'pro') {
+    return NextResponse.json({
+      error: 'Web research and source citations are Pro features.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'pro',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   let conversationId: string;
   let attachmentContext = '';
   let projectContext = '';
@@ -379,35 +406,6 @@ export async function POST(req: NextRequest) {
       status: 'AI_STORAGE_UNAVAILABLE',
     }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
   }
-
-  let entitlement;
-  try {
-    if (!hasSupabaseAdminConfig()) throw new Error('AI plan verification is not configured.');
-    entitlement = await resolveMembershipEntitlement(userId);
-  } catch {
-    return NextResponse.json({
-      error: 'AI plan access could not be verified. Please try again shortly.',
-      status: 'AI_ENTITLEMENT_UNAVAILABLE',
-    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
-  }
-  if (entitlement.tier === 'free' && (attachmentIds.length > 0 || typeof requestBody.projectId === 'string')) {
-    return NextResponse.json({
-      error: 'File analysis and saved AI projects are available on the Basic plan and above.',
-      status: 'AI_PLAN_UPGRADE_REQUIRED',
-      requiredTier: 'basic',
-    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
-  }
-  if (requestBody.researchMode === true && entitlement.tier !== 'pro') {
-    return NextResponse.json({
-      error: 'Web research and source citations are Pro features.',
-      status: 'AI_PLAN_UPGRADE_REQUIRED',
-      requiredTier: 'pro',
-    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
-  }
-
-  await persistChatMessage(req, userId, conversationId, 'user', lastUserMessage,
-    aiMode === 'model' ? 'model_request' : 'reference_request',
-    { attachmentIds, attachmentNames });
 
   // Every AI answer, including offline reference answers, must pass the server-side plan allowance gate first.
   // This RPC requires the service role and is intentionally never callable by the browser.
@@ -441,6 +439,10 @@ export async function POST(req: NextRequest) {
       { status: quotaExceeded ? 429 : 503, headers: { 'Cache-Control': 'no-store' } },
     );
   }
+
+  await persistChatMessage(req, userId, conversationId, 'user', lastUserMessage,
+    aiMode === 'model' ? 'model_request' : 'reference_request',
+    { attachmentIds, attachmentNames });
 
   // Free, authenticated reference mode is the default. It does not call an LLM
   // or transmit the user's question to an external model provider.
