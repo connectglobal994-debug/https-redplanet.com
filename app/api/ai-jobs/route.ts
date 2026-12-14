@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { hasSupabasePublicConfig, supabasePublic } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,8 +30,9 @@ export async function GET(request:NextRequest){
   if(q) params.set('or','(title.ilike.*'+q+'*,description.ilike.*'+q+'*,organization_name.ilike.*'+q+'*)');
   if(category) params.set('category','eq.'+category);
   if(allowedWork.has(work)) params.set('work_type','eq.'+work);
+  if (!hasSupabasePublicConfig()) return NextResponse.json({error:'AI work listings are not configured.'},{status:503});
   try{
-    const rows=await rest<Array<Record<string,unknown>>>(request,'ai_jobs?'+params.toString());
+    const rows=await supabasePublic<Array<Record<string,unknown>>>('ai_jobs?'+params.toString());
     return NextResponse.json({jobs:rows},{headers:{'Cache-Control':'public, max-age=30, stale-while-revalidate=60'}});
   }catch{return NextResponse.json({error:'AI work listings are temporarily unavailable.'},{status:503});}
 }
