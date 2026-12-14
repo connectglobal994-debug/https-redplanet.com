@@ -20,6 +20,7 @@ Deno.serve(async req=>{
  let catalog:Record<string,Plan>;try{catalog=JSON.parse(catalogSecret);}catch{return reply({error:"Plan catalog is invalid"},503);}
  const plans=Object.entries(catalog).filter(([code,p])=>{const a=APPROVED_PLANS[code];return Boolean(a&&p?.amount_minor===a.amount_minor&&p.currency===a.currency&&p.period_days===a.period_days);}).map(([code,p])=>({code,amount_minor:p.amount_minor,currency:p.currency,period_days:p.period_days}));
  const environment=Deno.env.get("PAYMENTS_ENVIRONMENT")??null;
- const checkoutEnabled=Deno.env.get("PAYMENTS_CHECKOUT_ENABLED")==="true"&&(environment==="sandbox"||environment==="live")&&Boolean(Deno.env.get("FLW_SECRET_KEY")&&Deno.env.get("FLW_WEBHOOK_SECRET_HASH")&&Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")&&Deno.env.get("RP_SITE_URL"));
+ const allPlansConfigured=Object.keys(APPROVED_PLANS).every(code=>plans.some(plan=>plan.code===code));
+ const checkoutEnabled=allPlansConfigured&&Deno.env.get("PAYMENTS_CHECKOUT_ENABLED")==="true"&&(environment==="sandbox"||environment==="live")&&Boolean(Deno.env.get("FLW_SECRET_KEY")&&Deno.env.get("FLW_WEBHOOK_SECRET_HASH")&&Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")&&Deno.env.get("RP_SITE_URL"));
  return reply({plans,checkout_enabled:checkoutEnabled,environment});
 });
