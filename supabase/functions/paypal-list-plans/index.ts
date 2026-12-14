@@ -10,6 +10,12 @@ const reply = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: corsHeaders });
 
 type Plan = { amount_minor: number; currency: string; period_days: number };
+const APPROVED_PLANS: Record<string, Plan> = {
+  basic_monthly: { amount_minor: 999, currency: "USD", period_days: 30 },
+  basic_annual: { amount_minor: 9900, currency: "USD", period_days: 365 },
+  pro_monthly: { amount_minor: 2000, currency: "USD", period_days: 30 },
+  pro_annual: { amount_minor: 19900, currency: "USD", period_days: 365 },
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -35,16 +41,18 @@ Deno.serve(async (req) => {
   catch { return reply({ error: "Plan catalog is invalid" }, 503); }
 
   const plans = Object.entries(catalog)
-    .filter(([code, plan]) =>
-      /^[a-z0-9_-]{2,40}$/i.test(code) &&
-      Number.isSafeInteger(plan?.amount_minor) && plan.amount_minor > 0 &&
-      Number.isInteger(plan.period_days) && plan.period_days >= 1 && plan.period_days <= 3660 &&
-      typeof plan.currency === "string" && /^[A-Z]{3}$/.test(plan.currency))
+    .filter(([code, plan]) => {
+      const approved = APPROVED_PLANS[code];
+      return Boolean(approved && plan?.amount_minor === approved.amount_minor
+        && plan.currency === approved.currency && plan.period_days === approved.period_days);
+    })
     .map(([code, plan]) => ({
       code, amount_minor: plan.amount_minor, currency: plan.currency, period_days: plan.period_days,
     }));
   const environment = Deno.env.get("PAYMENTS_ENVIRONMENT") ?? null;
-  const checkoutEnabled = Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
+  const allPlansConfigured = Object.keys(APPROVED_PLANS).every((code) => plans.some((plan) => plan.code === code));
+  const checkoutEnabled = allPlansConfigured
+    && Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
     && (environment === "sandbox" || environment === "live")
     && Deno.env.get("PAYPAL_ENV") === environment
     && Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_CLIENT_SECRET")

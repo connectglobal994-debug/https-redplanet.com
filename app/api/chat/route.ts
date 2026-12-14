@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { RED_PLANET_SYSTEM_PROMPT } from '@/lib/redPlanetKnowledge';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { resolveMembershipEntitlement } from '@/lib/membershipEntitlements';
 
 // Conversational intelligence policy: broad general knowledge, clear reasoning and honest source boundaries.
 const GLOBAL_INTELLIGENCE_PROMPT = `
@@ -360,6 +361,33 @@ export async function POST(req: NextRequest) {
   }
 
   const aiMode: 'reference' | 'model' = requestBody.allowExternalLLM === true ? 'model' : 'reference';
+  let entitlement: Awaited<ReturnType<typeof resolveMembershipEntitlement>>;
+  try {
+    if (!hasSupabaseAdminConfig()) throw new Error('AI plan verification is not configured.');
+    entitlement = await resolveMembershipEntitlement(userId);
+  } catch {
+    return NextResponse.json({
+      error: 'AI plan access could not be verified. Please try again shortly.',
+      status: 'AI_ENTITLEMENT_UNAVAILABLE',
+    }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+  }
+  const requestedAttachments = Array.isArray(requestBody.attachmentIds) && requestBody.attachmentIds.length > 0;
+  const requestedProject = typeof requestBody.projectId === 'string' && requestBody.projectId.trim().length > 0;
+  if (entitlement.tier === 'free' && (requestedAttachments || requestedProject)) {
+    return NextResponse.json({
+      error: 'File analysis and saved AI projects are available on the Basic plan and above.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'basic',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (requestBody.researchMode === true && entitlement.tier !== 'pro') {
+    return NextResponse.json({
+      error: 'Web research and source citations are Pro features.',
+      status: 'AI_PLAN_UPGRADE_REQUIRED',
+      requiredTier: 'pro',
+    }, { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+
   let conversationId: string;
   let attachmentContext = '';
   let projectContext = '';
@@ -377,6 +405,39 @@ export async function POST(req: NextRequest) {
       error: error instanceof Error ? error.message : 'Could not load the saved AI conversation or attachments.',
       status: 'AI_STORAGE_UNAVAILABLE',
     }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+  }
+
+  // Every AI answer, including offline reference answers, must pass the server-side plan allowance gate first.
+  // This RPC requires the service role and is intentionally never callable by the browser.
+  try {
+    if (!hasSupabaseAdminConfig()) {
+      throw new Error('AI usage control is not configured.');
+    }
+    const requestChars = Math.min(
+      100000,
+      trimmedMessages.reduce((total, message) => total + message.content.length, 0)
+        + attachmentContext.length,
+    );
+    await supabaseAdmin<Array<{ allowed: boolean; minute_count: number; day_count: number }>>(
+      'rpc/rp_ai_consume_quota',
+      {
+        method: 'POST',
+        body: JSON.stringify({ p_user_id: userId, p_request_chars: requestChars }),
+      },
+    );
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : 'unknown error';
+    const quotaExceeded = /quota exceeded|request size limit exceeded/i.test(detail);
+    console.warn('AI model request blocked by usage control:', quotaExceeded ? 'quota_exceeded' : 'usage_control_unavailable');
+    return NextResponse.json(
+      {
+        error: quotaExceeded
+          ? 'Your AI usage limit has been reached. Please try again after the limit resets.'
+          : 'AI access is temporarily unavailable because usage protection could not be verified. No answer was generated.',
+        status: quotaExceeded ? 'AI_QUOTA_EXCEEDED' : 'AI_USAGE_CONTROL_UNAVAILABLE',
+      },
+      { status: quotaExceeded ? 429 : 503, headers: { 'Cache-Control': 'no-store' } },
+    );
   }
 
   await persistChatMessage(req, userId, conversationId, 'user', lastUserMessage,
@@ -413,38 +474,7 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Every external model request must pass the server-side usage gate first.
-  // This RPC requires the service role and is intentionally never callable by the browser.
-  try {
-    if (!hasSupabaseAdminConfig()) {
-      throw new Error('AI usage control is not configured.');
-    }
-    const requestChars = Math.min(
-      100000,
-      trimmedMessages.reduce((total, message) => total + message.content.length, 0)
-        + attachmentContext.length,
-    );
-    await supabaseAdmin<Array<{ allowed: boolean; minute_count: number; day_count: number }>>(
-      'rpc/rp_ai_consume_quota',
-      {
-        method: 'POST',
-        body: JSON.stringify({ p_user_id: userId, p_request_chars: requestChars }),
-      },
-    );
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : 'unknown error';
-    const quotaExceeded = /quota exceeded/i.test(detail);
-    console.warn('AI model request blocked by usage control:', quotaExceeded ? 'quota_exceeded' : 'usage_control_unavailable');
-    return NextResponse.json(
-      {
-        error: quotaExceeded
-          ? 'Your AI usage limit has been reached. Please try again after the limit resets.'
-          : 'AI model access is temporarily unavailable because usage protection could not be verified. No external AI request was sent.',
-        status: quotaExceeded ? 'AI_QUOTA_EXCEEDED' : 'AI_USAGE_CONTROL_UNAVAILABLE',
-      },
-      { status: quotaExceeded ? 429 : 503, headers: { 'Cache-Control': 'no-store' } },
-    );
-  }
+
 
   const knowledgeContext = await retrieveApprovedKnowledge(lastUserMessage);
   const systemPrompt = GLOBAL_INTELLIGENCE_PROMPT + knowledgeContext + projectContext + attachmentContext
