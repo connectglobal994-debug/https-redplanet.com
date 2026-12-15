@@ -2,7 +2,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "",
+  "Access-Control-Allow-Origin": Deno.env.get("ALLOWED_ORIGIN") ?? "https://www.xxxredplanet.com",
   "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
   "Access-Control-Allow-Methods": "GET, OPTIONS",
 };
@@ -24,7 +24,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const catalogSecret = Deno.env.get("PAYPAL_PLAN_CATALOG");
-  if (!url || !anonKey || !catalogSecret || !Deno.env.get("ALLOWED_ORIGIN")) {
+  if (!url || !anonKey || !catalogSecret) {
     return reply({ error: "Plans are not configured" }, 503);
   }
 

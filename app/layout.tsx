@@ -14,15 +14,16 @@ import MusicPlayer from '@/components/MusicPlayer';
 import '@/app/globals.css';
 
 export const metadata: Metadata = {
+  metadataBase: new URL('https://www.xxxredplanet.com'),
   title: 'Red Planet — Music, Media & Technology',
   description: 'Red Planet brings together original music, artists, media, creative technology, collaboration and community in one connected platform.',
   keywords: ['Red Planet', 'music', 'media', 'independent artists', 'artist collaboration', 'creative technology', 'Red Planet TV', 'AI Academy'],
-  authors: [{ name: 'Red Planet', url: 'https://www.redplanet.com' }],
+  authors: [{ name: 'Red Planet', url: 'https://www.xxxredplanet.com' }],
   icons: { icon: '/red-planet-mark.svg', shortcut: '/red-planet-mark.svg', apple: '/red-planet-mark.svg' },
   openGraph: {
     title: 'Red Planet — Music, Media & Technology',
     description: 'Original music, artists, media, creative technology and collaboration.',
-    url: 'https://www.redplanet.com',
+    url: 'https://www.xxxredplanet.com',
     siteName: 'Red Planet',
     type: 'website',
   },

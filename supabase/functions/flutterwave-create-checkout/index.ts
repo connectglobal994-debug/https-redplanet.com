@@ -1,6 +1,6 @@
 // Creates a Flutterwave hosted checkout. The server-side plan catalog controls all prices.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-const origin=Deno.env.get("ALLOWED_ORIGIN")??"";
+const origin=Deno.env.get("ALLOWED_ORIGIN")??"https://www.xxxredplanet.com";
 const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
 const reply=(body:unknown,status=200)=>Response.json(body,{status,headers:cors});
 type Plan={amount_minor:number;currency:string;period_days:number};
