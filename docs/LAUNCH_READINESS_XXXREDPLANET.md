@@ -15,7 +15,7 @@ Last updated: 2026-12-15
 ## Work completed for this preparation branch
 
 - Updated the root metadata base, author URL and Open Graph URL to the canonical www.xxxredplanet.com host.
-- Updated the AI Teacher CORS defaults to accept only the apex and www xxxredplanet.com origins. The deployed Edge Function is not changed until this branch is released.
+- Updated AI Teacher, Flutterwave, PayPal and music-generation Edge Function CORS defaults to the apex and www xxxredplanet.com origins. The deployed Edge Functions are not changed until this branch is released.
 - Fixed the server-side Supabase REST helper so successful empty PostgREST responses (including Prefer: return=minimal) do not cause JSON parse errors. Invalid non-empty JSON now produces a bounded diagnostic.
 - Updated the Jobicy ingestion client user-agent to identify the canonical website.
 - Updated Vercel production NEXT_PUBLIC_SITE_URL to https://www.xxxredplanet.com. This affects future deployments only; it does not deploy code or change domain routing.
@@ -28,6 +28,7 @@ Last updated: 2026-12-15
 - [ ] Confirm www.xxxredplanet.com is assigned to the final production deployment, not merely a branch preview.
 - [ ] Confirm apex-to-www redirect and HTTPS after the final deployment.
 - [ ] Confirm production Supabase URL and publishable key point to zvrlblrjrjklypxwjkyf.
+- [ ] **Confirmed blocker:** both Vercel Production variables `SUPABASE_SECRET_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are currently empty. Add one valid production secret/service-role key as a Sensitive Production-only variable before release. Never paste it into chat or expose it to browser code.
 - [ ] Verify the production Supabase secret/service credential is populated and works in a server-side integration test. Never expose it to browser code or source control.
 - [ ] Confirm CRON_SECRET is configured and test the scheduled job route through an authorized, non-destructive invocation.
 
