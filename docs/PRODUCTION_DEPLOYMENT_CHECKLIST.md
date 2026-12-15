@@ -1,3 +1,5 @@
+> **Domain update (2026-12-15):** The canonical public domain is now `https://www.xxxredplanet.com`, with `https://xxxredplanet.com` redirecting to it. This document contains historical `redplanet.com` references; use [LAUNCH_READINESS_XXXREDPLANET.md](./LAUNCH_READINESS_XXXREDPLANET.md) for current launch URLs, Auth redirects, email, payment, and release gates. Do not use the old domain values in production configuration.
+
 # Red Planet Production Deployment Checklist
 
 Last updated: 2026-12-04
