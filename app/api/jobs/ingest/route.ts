@@ -61,7 +61,7 @@ export async function GET(request: NextRequest) {
       url.searchParams.set('count', '100');
       if (cursor) url.searchParams.set('cursor', cursor);
       const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'RedPlanetJobs/1.0 (+https://redplanet.com/jobs)' },
+        headers: { Accept: 'application/json', 'User-Agent': 'RedPlanetJobs/1.0 (+https://www.xxxredplanet.com/jobs)' },
         signal: AbortSignal.timeout(20000),
         cache: 'no-store',
       });
