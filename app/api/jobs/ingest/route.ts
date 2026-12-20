@@ -27,6 +27,41 @@ const textValue = (value: unknown, max: number) => typeof value === 'string'
   ? value.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
   : '';
 
+const sleep = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function fetchJobicy(url: URL): Promise<Response> {
+  const retryableStatuses = new Set([408, 429, 500, 502, 503, 504]);
+  const maxAttempts = 3;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'RedPlanetJobs/1.0 (+https://www.xxxredplanet.com/jobs)' },
+        signal: AbortSignal.timeout(12000),
+        cache: 'no-store',
+      });
+      if (!retryableStatuses.has(response.status) || attempt === maxAttempts) return response;
+
+      const retryAfter = response.headers.get('retry-after');
+      const retryAfterSeconds = retryAfter ? Number(retryAfter) : Number.NaN;
+      const delay = Number.isFinite(retryAfterSeconds)
+        ? Math.min(Math.max(retryAfterSeconds * 1000, 0), 5000)
+        : 500 * (2 ** (attempt - 1));
+      await response.body?.cancel().catch(() => undefined);
+      await sleep(delay);
+    } catch (error) {
+      lastError = error;
+      if (attempt === maxAttempts) break;
+      await sleep(500 * (2 ** (attempt - 1)));
+    }
+  }
+
+  throw lastError instanceof Error
+    ? new Error(`Jobicy request failed after ${maxAttempts} attempts: ${lastError.message}`)
+    : new Error(`Jobicy request failed after ${maxAttempts} attempts.`);
+}
+
 const safeUrl = (value: unknown) => {
   if (typeof value !== 'string') return '';
   try {
@@ -56,15 +91,12 @@ export async function GET(request: NextRequest) {
     const discovered: JobicyJob[] = [];
     let cursor: string | null = null;
     let pages = 0;
+    const seenCursors = new Set<string>();
     do {
       const url = new URL('https://jobicy.com/api/jobs');
       url.searchParams.set('count', '100');
       if (cursor) url.searchParams.set('cursor', cursor);
-      const response = await fetch(url, {
-        headers: { Accept: 'application/json', 'User-Agent': 'RedPlanetJobs/1.0 (+https://www.xxxredplanet.com/jobs)' },
-        signal: AbortSignal.timeout(20000),
-        cache: 'no-store',
-      });
+      const response = await fetchJobicy(url);
       if (!response.ok) throw new Error(`Jobicy returned HTTP ${response.status}`);
       const rawBody = await response.text();
       if (!rawBody.trim()) throw new Error('Jobicy returned an empty response body.');
@@ -78,7 +110,12 @@ export async function GET(request: NextRequest) {
       if (payload.success === false) throw new Error(payload.error || 'Jobicy reported an unsuccessful response.');
       if (!Array.isArray(payload.jobs)) throw new Error('Jobicy response did not contain a jobs array.');
       discovered.push(...payload.jobs);
-      cursor = typeof payload.nextCursor === 'string' ? payload.nextCursor : null;
+      const nextCursor = typeof payload.nextCursor === 'string' ? payload.nextCursor.trim() : '';
+      if (nextCursor && (seenCursors.has(nextCursor) || nextCursor === cursor)) {
+        throw new Error('Jobicy pagination returned a repeated cursor; ingestion stopped to prevent a loop.');
+      }
+      if (nextCursor) seenCursors.add(nextCursor);
+      cursor = nextCursor || null;
       pages += 1;
     } while (cursor && pages < 3);
 
