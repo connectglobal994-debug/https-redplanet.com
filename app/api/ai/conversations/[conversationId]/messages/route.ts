@@ -24,12 +24,16 @@ export async function GET(
   if (!UUID.test(conversationId)) return NextResponse.json({ error: 'Invalid conversation identifier.' }, { status: 400 });
 
   try {
+    const ownership=await fetch(url+'/rest/v1/rp_ai_conversations?id=eq.'+conversationId+'&owner_user_id=eq.'+userId+'&select=id&limit=1',{headers:{apikey:key,Authorization:'Bearer '+token},cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!ownership.ok)return NextResponse.json({error:'Conversation storage unavailable.'},{status:503,headers:{'Cache-Control':'private, no-store'}});
+    const owned=await ownership.json();
+    if(!Array.isArray(owned)||!owned.length)return NextResponse.json({error:'Conversation not found.'},{status:404,headers:{'Cache-Control':'private, no-store'}});
     const response = await fetch(
-      url + '/rest/v1/rp_ai_messages?conversation_id=eq.' + conversationId + '&owner_user_id=eq.' + userId + '&select=id,role,content,provider,metadata,created_at&order=created_at.asc&limit=100',
+      url + '/rest/v1/rp_ai_messages?conversation_id=eq.' + conversationId + '&owner_user_id=eq.' + userId + '&select=id,role,content,provider,metadata,created_at&order=created_at.desc,id.desc&limit=100',
       { headers: { apikey: key, Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
     if (!response.ok) return NextResponse.json({ error: 'Could not load saved chat messages.' }, { status: 503 });
-    return NextResponse.json({ messages: await response.json() }, { headers: { 'Cache-Control': 'private, no-store' } });
+    return NextResponse.json({ messages: (await response.json()).reverse() }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch {
     return NextResponse.json({ error: 'AI message storage is temporarily unavailable.' }, { status: 503 });
   }
