@@ -76,8 +76,8 @@ export async function GET(request: NextRequest) {
     }
     if (!rows[0]) return jsonError('Your profile could not be created.', 503);
     return NextResponse.json({ profile: rows[0] }, { headers: { 'Cache-Control': 'private, no-store' } });
-  } catch (error) {
-    console.error('Account profile read failed:', error instanceof Error ? error.message : 'unknown error');
+  } catch {
+    console.error('Account profile read failed:');
     return jsonError('Could not load your profile. Your sign-in is still active.', 503);
   }
 }
@@ -91,7 +91,11 @@ export async function PATCH(request: NextRequest) {
   if (!url || !key) return jsonError('Profile service is not configured.', 503);
 
   let body: { displayName?: unknown; countryCode?: unknown };
-  try { body = await request.json() as typeof body; }
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected object');
+    body = parsed as typeof body;
+  }
   catch { return jsonError('A valid JSON body is required.', 400); }
 
   const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
@@ -119,8 +123,8 @@ export async function PATCH(request: NextRequest) {
     );
     if (!rows[0]) return jsonError('Your profile was not found. Refresh the page and try again.', 404);
     return NextResponse.json({ ok: true, profile: rows[0] }, { headers: { 'Cache-Control': 'private, no-store' } });
-  } catch (error) {
-    console.error('Account profile update failed:', error instanceof Error ? error.message : 'unknown error');
+  } catch {
+    console.error('Account profile update failed:');
     return jsonError('Could not save your profile. Your sign-in is still active.', 503);
   }
 }

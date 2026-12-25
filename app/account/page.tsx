@@ -52,6 +52,7 @@ export default function AccountPage() {
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [profileName, setProfileName] = useState('');
   const [countryCode, setCountryCode] = useState('');
   const [profileBusy, setProfileBusy] = useState(false);
@@ -139,7 +140,8 @@ export default function AccountPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const submittedEmail = String(data.get('email') || '').trim().toLowerCase();
     const submittedPassword = String(data.get('password') || '');
     const submittedName = String(data.get('fullName') || '').trim();
@@ -170,12 +172,17 @@ export default function AccountPage() {
           roles: result.roles || [],
           isAdministrator: result.isAdministrator === true,
         };
+        if (!nextIdentity.authenticated) throw new Error('Sign-in could not be verified. Please try again.');
         setIdentity(nextIdentity);
-        if (nextIdentity.authenticated) await loadProfile();
-        setStatus('Signed in. Your secure browser and website sessions are active on this website address.');
+        form.reset();
+        setShowPassword(false);
+        await loadProfile();
+        setStatus('Signed in successfully.');
       } else {
         const result = await auth.signUp(submittedEmail, submittedPassword, submittedName);
         if (result.confirmationRequired) {
+          form.reset();
+          setShowPassword(false);
           setStatus(result.message || 'Check your email to confirm your account before signing in.');
         } else {
           const nextIdentity = {
@@ -184,8 +191,11 @@ export default function AccountPage() {
             roles: result.roles || [],
             isAdministrator: result.isAdministrator === true,
           };
+          if (!nextIdentity.authenticated) throw new Error('Your account session could not be verified. Sign in again.');
           setIdentity(nextIdentity);
-          if (nextIdentity.authenticated) await loadProfile();
+          form.reset();
+          setShowPassword(false);
+          await loadProfile();
           setStatus('Your account is ready and signed in.');
         }
       }
@@ -228,7 +238,10 @@ export default function AccountPage() {
     setStatus('');
     try {
       if (auth) await auth.signOut();
-      else await fetch('/api/account/session', { method: 'DELETE', credentials: 'same-origin' });
+      else {
+        const response = await fetch('/api/account/session', { method: 'DELETE', credentials: 'same-origin' });
+        if (!response.ok) throw new Error('Could not clear the website session. Try again.');
+      }
       setIdentity(EMPTY_IDENTITY);
       setProfileName('');
       setCountryCode('');
@@ -242,10 +255,10 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="min-h-screen bg-obsidian px-5 py-16 text-white">
-      <section className="mx-auto max-w-md rounded-2xl border border-white/10 bg-white/[0.03] p-7">
+    <main className="min-h-screen bg-obsidian px-4 py-10 text-white sm:px-6 sm:py-16">
+      <section className="mx-auto max-w-lg rounded-2xl border border-white/15 border-t-marsRed/70 bg-[#111116] p-6 shadow-2xl sm:p-9">
         <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Red Planet Account</p>
-        <h1 className="mt-3 text-3xl font-semibold">
+        <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
           {!authReady ? 'Checking your account' : identity.authenticated ? 'Account connected' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
         </h1>
 
@@ -297,9 +310,14 @@ export default function AccountPage() {
             <label className="block text-xs text-neutral-400">Email
               <input name="email" autoComplete="email" required type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
             </label>
-            <label className="block text-xs text-neutral-400">Password
-              <input name="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required type="password" minLength={8} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
-            </label>
+            <div>
+              <label htmlFor="rp-account-password" className="block text-xs text-neutral-400">Password</label>
+              <div className="mt-2 flex items-center rounded-lg border border-white/15 bg-black/30 focus-within:border-neonCyan">
+                <input id="rp-account-password" name="password" autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required type={showPassword ? 'text' : 'password'} minLength={mode === 'signup' ? 8 : undefined} maxLength={128} className="min-w-0 flex-1 rounded-lg bg-transparent px-3 py-3 text-sm text-white outline-none" />
+                <button type="button" aria-controls="rp-account-password" aria-pressed={showPassword} onClick={() => setShowPassword(value => !value)} className="shrink-0 px-3 py-3 text-xs text-neutral-200 focus-visible:outline focus-visible:outline-neonCyan">{showPassword ? 'Hide' : 'Show'}</button>
+              </div>
+              {mode === 'signup' && <p className="mt-1.5 text-xs text-neutral-400">Use at least eight characters and a unique password.</p>}
+            </div>
             {error && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{error}</p>}
             {status && <p role="status" className="rounded-lg border border-neonCyan/20 bg-neonCyan/5 p-3 text-xs text-neonCyan">{status}</p>}
             <button disabled={busy} className="w-full rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">

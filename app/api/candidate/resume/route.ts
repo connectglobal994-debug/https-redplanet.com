@@ -3,6 +3,13 @@ import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
+
+function privateJson(body: unknown, init: ResponseInit = {}) {
+  const headers = new Headers(init.headers);
+  headers.set('Cache-Control', 'private, no-store, max-age=0');
+  headers.set('Vary', 'Cookie, Authorization');
+  return NextResponse.json(body, { ...init, headers });
+}
 export const dynamic = 'force-dynamic';
 
 type CandidateInput = {
@@ -38,42 +45,46 @@ function validResume(value: unknown): value is Record<string, unknown> {
 
 export async function GET(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
-  if (!userId) return NextResponse.json({ error: 'Sign in to access your CV.' }, { status: 401 });
-  if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Candidate services are not configured.' }, { status: 503 });
+  if (!userId) return privateJson({ error: 'Sign in to access your CV.' }, { status: 401 });
+  if (!hasSupabaseAdminConfig()) return privateJson({ error: 'Candidate services are not configured.' }, { status: 503 });
 
   try {
     const profiles = await supabaseAdmin<Record<string, unknown>[]>(`rp_candidate_profiles?user_id=eq.${userId}&select=*`);
-    if (!profiles[0]) return NextResponse.json({ profile: null, resume: null });
+    if (!profiles[0]) return privateJson({ profile: null, resume: null });
     const resumes = await supabaseAdmin<Record<string, unknown>[]>(`rp_resumes?candidate_profile_id=eq.${profiles[0].id}&is_primary=eq.true&select=*&limit=1`);
-    return NextResponse.json({ profile: profiles[0], resume: resumes[0] ?? null });
-  } catch (error) {
-    console.error('Candidate profile load failed:', error instanceof Error ? error.message : 'unknown error');
-    return NextResponse.json({ error: 'Could not load your CV right now.' }, { status: 503 });
+    return privateJson({ profile: profiles[0], resume: resumes[0] ?? null });
+  } catch {
+    console.error('Candidate profile load failed:');
+    return privateJson({ error: 'Could not load your CV right now.' }, { status: 503 });
   }
 }
 
 export async function PUT(request: NextRequest) {
   const userId = await getAuthenticatedUserId(request);
-  if (!userId) return NextResponse.json({ error: 'Sign in to save your CV.' }, { status: 401 });
-  if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Candidate services are not configured.' }, { status: 503 });
+  if (!userId) return privateJson({ error: 'Sign in to save your CV.' }, { status: 401 });
+  if (!hasSupabaseAdminConfig()) return privateJson({ error: 'Candidate services are not configured.' }, { status: 503 });
 
   let body: CandidateInput;
-  try { body = await request.json() as CandidateInput; }
-  catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
+  try {
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected object');
+    body = parsed as typeof body;
+  }
+  catch { return privateJson({ error: 'A valid JSON body is required.' }, { status: 400 }); }
 
   const fullName = clean(body.fullName, 160);
-  if (fullName.length < 2) return NextResponse.json({ error: 'Enter your full name.' }, { status: 400 });
+  if (fullName.length < 2) return privateJson({ error: 'Enter your full name.' }, { status: 400 });
   const linkedinUrl = safeOptionalUrl(body.linkedinUrl);
   const portfolioUrl = safeOptionalUrl(body.portfolioUrl);
   const websiteUrl = safeOptionalUrl(body.websiteUrl);
   if (linkedinUrl === false || portfolioUrl === false || websiteUrl === false) {
-    return NextResponse.json({ error: 'Profile links must be valid HTTP or HTTPS URLs.' }, { status: 400 });
+    return privateJson({ error: 'Profile links must be valid HTTP or HTTPS URLs.' }, { status: 400 });
   }
   const skills = Array.isArray(body.skills)
     ? body.skills.filter((item): item is string => typeof item === 'string').map((item) => item.trim().slice(0, 60)).filter(Boolean).slice(0, 40)
     : [];
   const resume = body.resume ?? {};
-  if (!validResume(resume)) return NextResponse.json({ error: 'CV information must be a JSON object under 30 KB.' }, { status: 400 });
+  if (!validResume(resume)) return privateJson({ error: 'CV information must be a JSON object under 30 KB.' }, { status: 400 });
 
   const profileRecord = {
     user_id: userId,
@@ -119,9 +130,9 @@ export async function PUT(request: NextRequest) {
           body: JSON.stringify(resumePayload),
         });
 
-    return NextResponse.json({ ok: true, profile, resume: resumeRows[0] ?? null });
-  } catch (error) {
-    console.error('Candidate CV save failed:', error instanceof Error ? error.message : 'unknown error');
-    return NextResponse.json({ error: 'Could not save your CV. Confirm both candidate migrations have been applied.' }, { status: 503 });
+    return privateJson({ ok: true, profile, resume: resumeRows[0] ?? null });
+  } catch {
+    console.error('Candidate CV save failed:');
+    return privateJson({ error: 'Could not save your CV. Confirm both candidate migrations have been applied.' }, { status: 503 });
   }
 }

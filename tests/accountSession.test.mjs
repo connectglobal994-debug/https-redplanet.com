@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { NextRequest } from 'next/server.js';
-import { GET, POST } from '../app/api/account/session/route.ts';
+import { GET, POST, DELETE } from '../app/api/account/session/route.ts';
 
 const originalFetch = globalThis.fetch;
 const originalEnv = {
@@ -23,7 +23,7 @@ function restore() {
   if (originalEnv.nodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = originalEnv.nodeEnv;
 }
 
-test('password sign-in stores HttpOnly access and long-lived refresh cookies', async () => {
+test('password sign-in stores HttpOnly access and bounded refresh cookies', async () => {
   configureAuth();
   globalThis.fetch = async () => Response.json({
     access_token: 'access-one', refresh_token: 'refresh-one', expires_in: 3600,
@@ -43,7 +43,7 @@ test('password sign-in stores HttpOnly access and long-lived refresh cookies', a
     assert.match(cookies, /rp_access_token=access-one/);
     assert.match(cookies, /rp_refresh_token=refresh-one/);
     assert.match(cookies, /HttpOnly/i);
-    assert.match(cookies, /Max-Age=31536000/i);
+    assert.match(cookies, /Max-Age=2592000/i);
     assert.match(cookies, /Secure/i);
   } finally { restore(); }
 });
@@ -97,5 +97,76 @@ test('invalid access token without a refresh token clears the session cookies', 
     assert.match(cookies, /rp_access_token=/);
     assert.match(cookies, /rp_refresh_token=/);
     assert.match(cookies, /Max-Age=0/i);
+  } finally { restore(); }
+});
+
+test('non-object sign-in bodies fail before contacting Supabase', async () => {
+  configureAuth();
+  globalThis.fetch = async () => { throw new Error('Must not call Auth'); };
+  try {
+    for (const body of ['null', '[]', '"password"']) {
+      const response = await POST(new NextRequest('https://redplanet.test/api/account/session', {
+        method: 'POST', body, headers: {'content-type':'application/json'},
+      }));
+      assert.equal(response.status, 400);
+      assert.match(response.headers.get('cache-control') || '', /no-store/);
+    }
+  } finally { restore(); }
+});
+
+test('cross-origin login and logout requests are rejected', async () => {
+  configureAuth();
+  globalThis.fetch = async () => { throw new Error('Must not call Auth'); };
+  try {
+    const login = await POST(new NextRequest('https://redplanet.test/api/account/session', {
+      method:'POST', headers:{origin:'https://untrusted.test','content-type':'application/json'},
+      body:JSON.stringify({email:'member@example.test',password:'test-password-123'}),
+    }));
+    assert.equal(login.status, 403);
+    const logout = await DELETE(new NextRequest('https://redplanet.test/api/account/session', {
+      method:'DELETE', headers:{'sec-fetch-site':'cross-site',cookie:'rp_access_token=access-test'},
+    }));
+    assert.equal(logout.status, 403);
+    assert.equal(logout.headers.getSetCookie().length, 0);
+  } finally { restore(); }
+});
+
+test('Auth errors are not forwarded verbatim, rate limits remain visible', async () => {
+  configureAuth();
+  globalThis.fetch = async () => Response.json({error_description:'internal-provider-diagnostic'}, {status:429});
+  try {
+    const response = await POST(new NextRequest('https://redplanet.test/api/account/session', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body:JSON.stringify({email:'member@example.test',password:'test-password-123'}),
+    }));
+    assert.equal(response.status,429);
+    assert.doesNotMatch(await response.text(),/internal-provider-diagnostic/);
+    assert.equal(response.headers.getSetCookie().length,0);
+  } finally { restore(); }
+});
+
+test('invalid upstream user does not establish an authenticated session', async () => {
+  configureAuth();
+  globalThis.fetch = async () => Response.json({access_token:'test-access',refresh_token:'test-refresh',user:{}});
+  try {
+    const response = await POST(new NextRequest('https://redplanet.test/api/account/session', {
+      method:'POST', headers:{'content-type':'application/json'},
+      body:JSON.stringify({email:'member@example.test',password:'test-password-123'}),
+    }));
+    assert.notEqual(response.status,200);
+    assert.equal(response.headers.getSetCookie().length,0);
+  } finally { restore(); }
+});
+
+test('logout clears both cookies even if upstream is unavailable', async () => {
+  configureAuth();
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  try {
+    const response = await DELETE(new NextRequest('https://redplanet.test/api/account/session',{
+      method:'DELETE', headers:{cookie:'rp_access_token=access-test; rp_refresh_token=refresh-test'},
+    }));
+    assert.equal(response.status,200);
+    assert.match(response.headers.getSetCookie().join(';'),/Max-Age=0/);
+    assert.equal(response.headers.getSetCookie().length,2);
   } finally { restore(); }
 });
