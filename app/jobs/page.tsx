@@ -19,8 +19,8 @@ export default function JobsPage() {
           <Link href="/jobs/search" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold text-white hover:opacity-90">
             Explore jobs
           </Link>
-          <Link href="/members" className="rounded-xl border border-white/15 px-5 py-3 text-sm text-white hover:bg-white/5">
-            Join Red Planet
+          <Link href="/join-team" className="rounded-xl border border-white/15 px-5 py-3 text-sm text-white hover:bg-white/5">
+            Apply to the Red Planet team
           </Link>
         </div>
         <div className="mt-14 grid gap-4 md:grid-cols-3">
