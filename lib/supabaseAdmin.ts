@@ -34,12 +34,18 @@ export async function supabaseAdmin<T>(path: string, init: RequestInit = {}): Pr
     headers,
     cache: 'no-store',
   });
+  const rawBody = await response.text();
   if (!response.ok) {
-    const detail = await response.text();
-    throw new Error('Supabase request failed (' + response.status + '): ' + detail.slice(0, 300));
+    throw new Error('Supabase request failed (' + response.status + '): ' + rawBody.slice(0, 300));
   }
-  if (response.status === 204) return undefined as T;
-  return response.json() as Promise<T>;
+  // PostgREST legitimately returns an empty body for 201/204 responses when
+  // Prefer: return=minimal is used. Do not call response.json() on an empty body.
+  if (!rawBody.trim()) return undefined as T;
+  try {
+    return JSON.parse(rawBody) as T;
+  } catch {
+    throw new Error('Supabase returned invalid JSON (' + response.status + ')');
+  }
 }
 
 export function hasSupabasePublicConfig() {
