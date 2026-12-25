@@ -16,10 +16,11 @@ type Workflow = {
   enabled: boolean;
   status: 'needs_setup' | 'draft' | 'enabled' | 'paused' | 'error';
   last_run_at: string | null;
+  readiness?: { ready: boolean; missing: string[] };
 };
 
 type Identity = { authenticated?: boolean; roles?: string[] };
-type Integration = { configured: boolean; serverDispatchConfigured?: boolean; dispatchReady?: boolean; status: string; requiredServerVariables?: string[] };
+type Integration = { configured: boolean; serverDispatchConfigured?: boolean; dispatchReady?: boolean; releaseEnabled?: boolean; status: string; requiredServerVariables?: string[] };
 type PendingRun = { id: string; workflow_id: string; requested_by: string; trigger_payload: Record<string, unknown>; status: string; created_at: string };
 
 const statusStyles: Record<Workflow['status'], string> = {
@@ -86,7 +87,7 @@ export default function AutomationsPage() {
   useEffect(() => { void refresh(); }, [refresh]);
 
   async function setWorkflowStatus(workflow: Workflow, status: 'enabled' | 'paused') {
-    if (!canManage || busyId) return;
+    if (!canManage || busyId || (status === 'enabled' && (!canApprove || !workflow.readiness?.ready))) return;
     setBusyId(workflow.id);
     setError('');
     setMessage('');
@@ -108,7 +109,7 @@ export default function AutomationsPage() {
   }
 
   async function requestRun(workflow: Workflow) {
-    if (busyId) return;
+    if (busyId || !integration.dispatchReady || !workflow.readiness?.ready) return;
     setBusyId(workflow.id);
     setError('');
     setMessage('');
@@ -130,7 +131,7 @@ export default function AutomationsPage() {
   }
 
   async function approveRun(run: PendingRun) {
-    if (!canApprove || approvalBusyId || !integration.dispatchReady) return;
+    if (!canApprove || approvalBusyId || !integration.dispatchReady || !workflows.find(item => item.id === run.workflow_id)?.readiness?.ready) return;
     setApprovalBusyId(run.id);
     setError('');
     setMessage('');
@@ -175,7 +176,7 @@ export default function AutomationsPage() {
               <h2 className="font-semibold">n8n webhook connection</h2>
               <p className="mt-1 text-xs text-neutral-400">The website sends approved workflow requests to n8n using a timestamped HMAC signature.</p>
             </div>
-            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.dispatchReady ? 'Ready to dispatch' : integration.configured ? 'Webhook set · server key missing' : 'Not connected'}</span>
+            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.dispatchReady ? 'Ready to dispatch' : integration.releaseEnabled === false ? 'Execution paused' : integration.configured ? 'Webhook set · server key missing' : 'Not connected'}</span>
           </div>
           {!integration.dispatchReady && (
             <div className="mt-4 space-y-2 text-xs leading-5 text-neutral-400">
@@ -200,7 +201,7 @@ export default function AutomationsPage() {
             </div>
             {!integration.dispatchReady && (
               <p className="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3 text-xs leading-5 text-amber-200">
-                Approval dispatch is unavailable until the n8n webhook, shared secret and Supabase server key are configured. The approval queue remains visible.
+                Approval dispatch requires the owner release switch, individually tested workflow and secure provider configuration. The approval queue remains visible.
               </p>
             )}
             <div className="mt-4 space-y-3">
@@ -216,7 +217,7 @@ export default function AutomationsPage() {
                       </div>
                       <button
                         type="button"
-                        disabled={!integration.dispatchReady || approvalBusyId !== null}
+                        disabled={!integration.dispatchReady || !workflow?.readiness?.ready || approvalBusyId !== null}
                         onClick={() => void approveRun(run)}
                         className="rounded-xl bg-neonCyan px-4 py-2.5 text-[10px] font-bold uppercase text-deepSpace disabled:cursor-not-allowed disabled:opacity-40"
                       >
@@ -252,15 +253,16 @@ export default function AutomationsPage() {
                       <span className={`rounded-full border px-2.5 py-1 text-[9px] font-bold uppercase ${statusStyles[workflow.status]}`}>{workflow.status.replace('_',' ')}</span>
                     </div>
                     <p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-400">{workflow.description}</p>
+                    {workflow.readiness?.ready === false && <p className="mt-2 text-xs text-amber-300">{canApprove && workflow.readiness.missing.length ? workflow.readiness.missing.join(' · ') : 'Waiting for integration approval'}</p>}
                     <p className="mt-2 text-[10px] uppercase tracking-wider text-neutral-500">{triggerText(workflow)} · {workflow.integration_key} · {workflow.requires_approval ? 'Approval required' : 'No approval'}</p>
                   </div>
                   <div className="flex flex-shrink-0 flex-wrap gap-2">
                     {canManage && (workflow.status === 'enabled' ? (
                       <button type="button" disabled={busyId !== null} onClick={() => void setWorkflowStatus(workflow,'paused')} className="rounded-xl border border-white/15 px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Pause'}</button>
                     ) : (
-                      <button type="button" disabled={busyId !== null || !integration.dispatchReady} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
+                      <button type="button" disabled={busyId !== null || !canApprove || !integration.dispatchReady || !workflow.readiness?.ready} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
                     ))}
-                    <button type="button" disabled={busyId !== null || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
+                    <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
                   </div>
                 </div>
               </article>

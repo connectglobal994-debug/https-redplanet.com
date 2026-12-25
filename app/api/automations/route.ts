@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { isN8nConfigured } from '@/lib/n8n';
+import { automationReleaseEnabled, workflowReadiness } from '@/lib/automationReleasePolicy';
 import { hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 
@@ -36,8 +37,12 @@ export async function GET(request: NextRequest) {
       console.error('Automation catalogue read failed:', response.status);
       return NextResponse.json({ error: 'Could not load automation workflows.' }, { status: 503 });
     }
-    const workflows = await response.json();
+    const workflowRows = await response.json() as Array<Record<string, unknown>>;
     const canReviewRuns = Boolean(identity?.roles.some((role) => ['administrator', 'platform_owner'].includes(role)));
+    const workflows = workflowRows.map(workflow => {
+      const ready = workflowReadiness(String(workflow.workflow_key ?? ''), String(workflow.integration_key ?? ''), process.env, isN8nConfigured(), hasSupabaseAdminConfig());
+      return { ...workflow, readiness: canReviewRuns ? ready : { ready: ready.ready, missing: [] } };
+    });
     let pendingRuns: Array<{
       id: string;
       workflow_id: string;
@@ -65,7 +70,8 @@ export async function GET(request: NextRequest) {
 
     const providerConfigured = isN8nConfigured();
     const serverDispatchConfigured = hasSupabaseAdminConfig();
-    const dispatchReady = providerConfigured && serverDispatchConfigured;
+    const releaseEnabled = automationReleaseEnabled(process.env);
+    const dispatchReady = providerConfigured && serverDispatchConfigured && releaseEnabled;
     return NextResponse.json({
       workflows,
       pendingRuns,
@@ -75,15 +81,17 @@ export async function GET(request: NextRequest) {
         configured: providerConfigured,
         serverDispatchConfigured,
         dispatchReady,
+        releaseEnabled,
         status: dispatchReady ? 'ready' : 'needs_setup',
         requiredServerVariables: [
           ...(!providerConfigured ? ['N8N_WEBHOOK_URL', 'N8N_SHARED_SECRET'] : []),
           ...(!serverDispatchConfigured ? ['SUPABASE_SECRET_KEY'] : []),
+          ...(!releaseEnabled ? ['Owner release switch is paused'] : []),
         ],
       },
     }, { headers: { 'Cache-Control': 'private, no-store' } });
-  } catch (error) {
-    console.error('Automation catalogue request failed:', error instanceof Error ? error.message : 'unknown error');
+  } catch {
+    console.error('Automation catalogue request failed');
     return NextResponse.json({ error: 'Automation service is temporarily unavailable.' }, { status: 503 });
   }
 }

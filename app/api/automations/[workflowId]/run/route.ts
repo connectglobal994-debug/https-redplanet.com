@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { safeAutomationPayload, automationReleaseEnabled } from '@/lib/automationReleasePolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,11 +28,12 @@ export async function POST(
   if (!UUID.test(workflowId)) return NextResponse.json({ error: 'Invalid workflow identifier.' }, { status: 400 });
 
   let body: { payload?: unknown };
-  try { body = await request.json() as { payload?: unknown }; }
+  try { const parsed: unknown = await request.json(); if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected object'); body = parsed as typeof body; }
   catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
 
-  const payload = typeof body.payload === 'object' && body.payload !== null && !Array.isArray(body.payload)
-    ? body.payload as Record<string, unknown> : {};
+  const payload = body.payload === undefined ? {} : body.payload;
+  if (!safeAutomationPayload(payload)) return NextResponse.json({ error: 'Invalid or sensitive workflow payload.' }, { status: 400 });
+  if (!automationReleaseEnabled(process.env)) return NextResponse.json({ error: 'Workflow execution is paused.' }, { status: 409 });
   try {
     const workflowResponse = await fetch(
       url + '/rest/v1/rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,name,enabled,status,requires_approval&limit=1',
@@ -54,7 +56,8 @@ export async function POST(
       url + '/rest/v1/rp_automation_runs?requested_by=eq.' + userId + '&created_at=gte.' + encodeURIComponent(new Date(Date.now() - 60 * 60 * 1000).toISOString()) + '&select=id&limit=10',
       { headers: { apikey: key, Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
-    if (recentResponse.ok) {
+    if (!recentResponse.ok) return NextResponse.json({ error: 'Workflow limits could not be verified.' }, { status: 503 });
+    {
       const recent = await recentResponse.json() as Array<{ id: string }>;
       if (recent.length >= 10) return NextResponse.json({ error: 'Workflow request limit reached. Try again later.' }, { status: 429 });
     }
@@ -86,8 +89,8 @@ export async function POST(
       run: runs[0],
       message: 'Run request saved. It is waiting for an authorized reviewer before n8n receives it.',
     }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
-  } catch (error) {
-    console.error('Automation run request failed:', error instanceof Error ? error.message : 'unknown error');
+  } catch {
+    console.error('Automation run request failed');
     return NextResponse.json({ error: 'Could not request this workflow run.' }, { status: 503 });
   }
 }
