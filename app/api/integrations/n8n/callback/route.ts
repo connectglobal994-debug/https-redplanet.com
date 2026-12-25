@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { verifyN8nCallback } from '@/lib/n8n';
+import { applyN8nCallback, type CallbackStatus } from '@/lib/automationRunState';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,8 +18,11 @@ export async function POST(request: NextRequest) {
   }
 
   let body: { runId?: unknown; status?: unknown; result?: unknown; errorSummary?: unknown; externalExecutionId?: unknown };
-  try { body = JSON.parse(rawBody) as typeof body; }
-  catch { return NextResponse.json({ error: 'Invalid callback JSON.' }, { status: 400 }); }
+  try {
+    const parsed: unknown = JSON.parse(rawBody);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Expected object');
+    body = parsed as typeof body;
+  } catch { return NextResponse.json({ error: 'Invalid callback JSON.' }, { status: 400 }); }
 
   const runId = typeof body.runId === 'string' ? body.runId : '';
   const status = typeof body.status === 'string' ? body.status : '';
@@ -32,22 +36,16 @@ export async function POST(request: NextRequest) {
     ? body.externalExecutionId.slice(0, 200) : null;
 
   try {
-    const rows = await supabaseAdmin<Array<{ id: string }>>(
-      'rp_automation_runs?id=eq.' + runId + '&select=id&limit=1',
-    );
-    if (!rows[0]) return NextResponse.json({ error: 'Workflow run not found.' }, { status: 404 });
-    await supabaseAdmin('rp_automation_runs?id=eq.' + runId, {
-      method: 'PATCH',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({
-        status,
-        result,
-        error_summary: errorSummary,
-        external_execution_id: externalExecutionId,
-        ...(status === 'running' ? { started_at: new Date().toISOString() } : { finished_at: new Date().toISOString() }),
-      }),
-    });
-    return NextResponse.json({ ok: true, runId, status });
+    const outcome = await applyN8nCallback(supabaseAdmin, {
+      runId,
+      status: status as CallbackStatus,
+      result: result as Record<string, unknown>,
+      errorSummary,
+      externalExecutionId,
+    }, new Date().toISOString());
+    if (outcome === 'not_found') return NextResponse.json({ error: 'Workflow run not found.' }, { status: 404 });
+    if (outcome === 'conflict') return NextResponse.json({ error: 'Callback conflicts with the current run state.' }, { status: 409 });
+    return NextResponse.json({ ok: true, runId, status, duplicate: outcome === 'duplicate' });
   } catch (error) {
     console.error('n8n callback update failed:', error instanceof Error ? error.message : 'unknown error');
     return NextResponse.json({ error: 'Could not record the n8n workflow result.' }, { status: 503 });
