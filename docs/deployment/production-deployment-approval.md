@@ -12,6 +12,7 @@ The repository owner has saved the environment named `Production` with:
 - Administrator bypass: off.
 - Allowed deployment branch: `nextjs-portal-migration`.
 - Environment secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, and `VERCEL_PROJECT_ID`.
+- Required environment or repository variable: `VERCEL_CLI_VERSION`, set to an explicitly reviewed exact stable CLI version (for example, `major.minor.patch`, not `latest`). Until configured, the protected job fails closed.
 
 The approval is the release authorization point. The verification job deliberately has no Vercel secrets. Only after tests, lint, TypeScript and the build succeed does the deploy job enter the protected `Production` environment. GitHub waits for the configured reviewer and timer before the deploy job can start and read environment secrets.
 
@@ -31,8 +32,8 @@ Other application feature branches remain eligible for Preview deployments. Rest
 
 It has two jobs:
 
-1. `verify` checks out the Production branch and runs `npm ci`, `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. It has no Vercel credentials.
-2. `deploy` depends on verification and references the protected `Production` environment. Only after approval and the wait timer does it receive the three Vercel environment secrets. It links the runner using a temporary `.vercel/project.json` and runs `vercel pull --yes --environment=production` to validate the token and project access.
+1. `verify` checks out the immutable dispatch commit (`github.sha`) and runs `npm ci`, `npm test`, `npm run lint`, `npm run typecheck` and `npm run build`. It has no Vercel credentials.
+2. `deploy` depends on verification and references the protected `Production` environment. Only after approval and the wait timer can it access the three Vercel environment secrets. It checks out the same immutable dispatch commit as `verify`, even if the branch has advanced. Checkout and setup-node actions are pinned to verified upstream commit SHAs; the Vercel CLI version must be explicitly reviewed and pinned. The Vercel token is scoped to the configuration check, authenticated pull and deployment steps, rather than the entire job. It links the runner using a temporary `.vercel/project.json` and runs `vercel pull --yes --environment=production` to validate the token and project access.
 
 ### Safe first-run mode
 
@@ -50,7 +51,7 @@ The release note and run mode are recorded in the GitHub Actions summary. Secret
 - **PR #52** targets `nextjs-portal-migration` and adds the guarded workflow, Production auto-deploy hold and this guide to the actual Production branch.
 - **PR #53** targets default branch `main` and adds the identical workflow, matching `vercel.json` and guide so GitHub can expose `workflow_dispatch`.
 - Both PRs must be reviewed and merged.
-- After both are merged, open GitHub Actions, select `RED PLANET Production Deployment Approval`, choose ref `nextjs-portal-migration`, enter a release reason and keep `dry_run` set to `true`.
+- After both are merged and `VERCEL_CLI_VERSION` is configured, open GitHub Actions, select `RED PLANET Production Deployment Approval`, choose ref `nextjs-portal-migration`, enter a release reason and keep `dry_run` set to `true`.
 - The verification job runs first without deployment secrets. The protected deploy job should then pause until the required reviewer and 15-minute wait have passed. Approving the dry run must validate Vercel access without creating a deployment.
 
 Do not treat the gate as fully active until a successful dry run confirms the approval pause, secret access and Vercel project access. Only then consider a separate explicitly authorized run with `dry_run = false`.
