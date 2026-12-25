@@ -51,7 +51,7 @@ export function fitModelContext(messages:ChatMessage[],base:string,attachment:st
   const history:ChatMessage[]=[last];
   for(let i=messages.length-2;i>=0;i--){
     const msg=messages[i];
-    if(msg.content.length+32>remaining)break;
+    if(!msg || msg.content.length+32>remaining)break;
     history.unshift(msg);remaining-=msg.content.length+32;
   }
   const prompt=base+fileContext+references;
