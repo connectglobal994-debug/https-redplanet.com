@@ -5,7 +5,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const BUCKET = 'rp-tv-media';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TYPES: Record<string,string[]> = {
   'video/mp4':['mp4'], 'video/webm':['webm'], 'video/quicktime':['mov'],
   'image/jpeg':['jpg','jpeg'], 'image/png':['png'], 'image/webp':['webp'],
