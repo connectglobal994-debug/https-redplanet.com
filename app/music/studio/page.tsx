@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import MusicStudioCommand from '@/components/MusicStudioCommand';
+import styles from '@/components/MusicStudioCommand.module.css';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type MusicAccount = {
@@ -40,9 +42,9 @@ type Project = {
   tracks: MusicTrack[];
 };
 
-const panel = 'rounded-2xl border border-white/10 bg-white/[0.03] p-5';
-const input = 'mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
-const label = 'block text-xs text-neutral-400';
+const panel = styles.panel;
+const input = styles.field;
+const label = styles.label;
 
 async function readJson(response: Response) {
   const data = await response.json().catch(() => ({}));
@@ -343,20 +345,21 @@ export default function MusicStudioPage() {
   }
 
   return (
-    <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-xs uppercase tracking-[0.24em] text-neonCyan">Red Planet Music · Artist workspace</p>
-            <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Music Studio</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Your dedicated music identity, release projects, private masters and video submissions. Listener libraries and artist projects are kept separate from the general website workspace.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/music/videos" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Videos</Link>
-            <Link href="/music/ai-studio" className="rounded-xl border border-neonCyan/40 px-4 py-2.5 text-sm">AI Music Studio</Link>
-            <Link href="/music" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Back to Music</Link>
-          </div>
-        </header>
+    <main className={styles.workspace}>
+      <div className={styles.container}>
+        <MusicStudioCommand
+          mode="artist"
+          accountLabel={loading ? 'Checking Music ID…' : account ? account.artist_name + ' · @' + account.handle : 'Music ID required'}
+          primaryHref={loading ? '/account' : account ? '#new-release' : '#create-music-id'}
+          primaryLabel={loading ? 'Account' : account ? 'New release' : 'Create Music ID'}
+          secondaryHref={account ? '#release-projects' : '/account'}
+          secondaryLabel={account ? 'View projects' : 'Sign in'}
+          metrics={[
+            { label: 'Release projects', value: !loading && account ? projects.length : '—' },
+            { label: 'Master tracks', value: !loading && account ? projects.reduce((sum, project) => sum + project.tracks.length, 0) : '—' },
+            { label: 'Rights confirmed', value: !loading && account ? projects.filter((project) => project.rights_confirmed).length : '—' },
+          ]}
+        />
 
         <section className={panel}>
           <p className="text-xs uppercase tracking-widest text-neonCyan">Music submission pricing</p>
@@ -403,7 +406,7 @@ export default function MusicStudioPage() {
         {loading && <section className={panel + ' text-sm text-neutral-400'}>Loading your Music workspace…</section>}
 
         {!loading && !account && (
-          <section className={panel + ' max-w-2xl'}>
+          <section id="create-music-id" className={panel + ' max-w-2xl'}>
             <p className="text-xs uppercase tracking-widest text-marsRed">Create your Music ID</p>
             <h2 className="mt-2 text-2xl font-bold">One artist identity. Your own catalogue.</h2>
             <p className="mt-2 text-sm text-neutral-400">Create a Music ID for your artist or label workspace. It uses your verified RED PLANET sign-in but has its own music profile, releases and permissions. It does not grant access to other departments.</p>
@@ -436,7 +439,7 @@ export default function MusicStudioPage() {
               </form>
             </section>
 
-            <section className={panel}>
+            <section id="new-release" className={panel}>
               <p className="text-xs uppercase tracking-widest text-marsRed">Release builder</p>
               <h2 className="mt-2 text-2xl font-bold">Create a Single, EP or Album</h2>
               <p className="mt-2 text-sm text-neutral-400">Start a private draft, then upload each track in order. Multi-track EPs and albums are built as one release project.</p>
@@ -456,7 +459,7 @@ export default function MusicStudioPage() {
               </form>
             </section>
 
-            <section className="space-y-4">
+            <section id="release-projects" className="space-y-4 scroll-mt-6">
               <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-neonCyan">My catalogue</p><h2 className="mt-1 text-2xl font-bold">Release projects</h2></div><span className="text-xs text-neutral-500">{projects.length} project(s)</span></div>
               {projects.length === 0 ? <div className={panel + ' text-sm text-neutral-400'}>You have no release projects yet. Create a Single, EP or Album above.</div> : projects.map((project) => (
                 <article key={project.id} className={panel + ' space-y-4'}>

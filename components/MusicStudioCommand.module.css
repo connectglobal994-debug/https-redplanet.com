@@ -1,0 +1,217 @@
+.workspace {
+  min-height: 100vh;
+  padding: 28px clamp(16px, 3vw, 44px) 100px;
+  color: #f5f5f7;
+  background:
+    radial-gradient(ellipse at 14% 8%, rgba(160, 17, 28, 0.18), transparent 32rem),
+    radial-gradient(ellipse at 92% 36%, rgba(0, 183, 199, 0.06), transparent 36rem),
+    #08080c;
+}
+.container {
+  width: 100%;
+  max-width: 1340px;
+  margin: 0 auto;
+  display: grid;
+  gap: 24px;
+}
+.command { display: grid; gap: 14px; min-width: 0; }
+.nav {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid rgba(240, 70, 79, 0.2);
+  background: #101015;
+  border-radius: 12px;
+}
+.navLink, .navActive {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 42px;
+  padding: 10px 15px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #b6b7c1;
+  text-decoration: none;
+  transition: background .18s ease, color .18s ease, box-shadow .18s ease;
+}
+.navLink:hover { color: #fff; background: #1e1b22; }
+.navActive {
+  color: #fff;
+  background: linear-gradient(135deg, #8d1524, #cc302c);
+  box-shadow: inset 0 0 0 1px rgba(255, 103, 105, .32), 0 4px 20px rgba(204, 43, 47, .18);
+}
+.hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 334px;
+  overflow: hidden;
+  border: 1px solid rgba(255,76,81,.48);
+  border-radius: 18px;
+  background:
+    linear-gradient(90deg, rgba(8,8,13,.97) 0%, rgba(8,8,13,.87) 37%, rgba(8,8,13,.46) 61%, rgba(8,8,13,.05) 100%),
+    linear-gradient(0deg, rgba(5,5,10,.72), transparent 38%),
+    url('/studio/red-planet-studio-hero.webp') center 54% / cover no-repeat, #160a0d;
+  box-shadow: 0 12px 42px rgba(0,0,0,.38), inset 0 0 28px rgba(240,36,53,.10);
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: min(48%, 430px);
+  height: 2px;
+  background: linear-gradient(90deg,#ff4a47,rgba(255,74,71,0));
+  box-shadow: 0 0 16px #ff373f;
+}
+.hero::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 28%;
+  height: 1px;
+  background: linear-gradient(90deg,transparent,#38dce7);
+  pointer-events: none;
+}
+.heroInner {
+  position: relative;
+  z-index: 1;
+  padding: clamp(24px, 5vw, 55px);
+  width: min(100%, 710px);
+}
+.brandLine {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ff8b86;
+  letter-spacing: .22em;
+  font-size: 11px;
+  font-weight: 800;
+}
+.signal {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #ff5555;
+  box-shadow: 0 0 11px rgba(255,70,70,.85);
+}
+.hero h1 {
+  margin: 12px 0 0;
+  color: #f6f5f7;
+  font-size: clamp(2.2rem, 5.2vw, 4.25rem);
+  font-weight: 900;
+  letter-spacing: -.045em;
+  line-height: 1.02;
+  text-shadow: 0 3px 20px rgba(0,0,0,.65);
+}
+.heroDescription {
+  margin: 15px 0 0;
+  color: #d0cdd5;
+  font-size: 15px;
+  line-height: 1.65;
+  max-width: 470px;
+}
+.accountLine {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a4e6e8;
+  font-size: 12px;
+  margin-top: 15px;
+  overflow-wrap: anywhere;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 24px;
+}
+.primary, .secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 12px 18px;
+  min-height: 45px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 750;
+  text-decoration: none;
+  transition: background .18s ease, border-color .18s ease;
+}
+.primary {
+  color: #fff;
+  background: linear-gradient(135deg, #b82433, #e83c33);
+  box-shadow: 0 5px 24px rgba(230,50,49,.23);
+  border: 1px solid #f36a64;
+}
+.primary:hover { background: #be2634; }
+.secondary {
+  color: #e2f4f5;
+  background: rgba(12, 15, 19, .85);
+  border: 1px solid rgba(98, 219, 226, .44);
+}
+.secondary:hover { background: rgba(30, 82, 88, .72); border-color:#52d7e2; }
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 12px;
+  margin: 0;
+}
+.metric, .panel {
+  min-width: 0;
+  background: linear-gradient(145deg, rgba(30,17,22,.75), rgba(15,16,22,.94) 70%);
+  border: 1px solid rgba(224,77,83,.27);
+  border-top-color: rgba(245,99,99,.46);
+  border-radius: 12px;
+  box-shadow: 0 5px 22px rgba(0,0,0,.22);
+}
+.metric { padding: 15px 18px; }
+.metric dt { color: #a5a8b4; font-size: 12px; font-weight: 600; line-height: 1.4; }
+.metric dd { margin: 6px 0 0; color: #fff; font-size: clamp(1.1rem, 2vw, 1.7rem); line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.panel { padding: clamp(18px,2.4vw,30px); scroll-margin-top: 24px; }
+.panel h2 { text-wrap: balance; }
+.field {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 13px;
+  min-height: 44px;
+  border: 1px solid rgba(181,188,205,.22);
+  border-radius: 8px;
+  background: rgba(5,7,11,.75);
+  color: #f4f5f8;
+  font-size: .875rem;
+}
+.field:focus { border-color: #66d5e1; outline: 2px solid rgba(102,213,225,.25); outline-offset: 1px; }
+.label { display: block; color: #b8bac5; font-size: .8rem; font-weight: 500; }
+.navLink:focus-visible, .navActive:focus-visible, .primary:focus-visible, .secondary:focus-visible {
+  outline: 2px solid #83f1f4;
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .workspace { padding-top: 16px; }
+  .container { gap: 18px; }
+  .nav { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .navLink, .navActive { padding: 8px 6px; font-size: 11px; }
+  .hero { min-height: 335px; background:
+    linear-gradient(90deg, rgba(8,8,13,.93),rgba(8,8,13,.64) 70%,rgba(8,8,13,.36)),
+    url('/studio/red-planet-studio-hero.webp') 65% center / cover no-repeat, #160a0d; }
+  .heroInner { padding: 23px; }
+  .heroDescription { font-size: 14px; }
+  .metrics { gap: 8px; }
+  .metric { padding: 11px 10px; }
+  .metric dt { font-size: 10px; }
+  .metric dd { font-size: 18px; }
+  .actions > a { flex: 1 1 auto; }
+}
+@media (max-width: 355px) {
+  .metrics { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .navLink, .navActive, .primary, .secondary { transition: none; }
+}

@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import MusicStudioCommand from '@/components/MusicStudioCommand';
+import styles from '@/components/MusicStudioCommand.module.css';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 
 type Asset={
@@ -13,9 +15,9 @@ type SharedAsset={
   usage_scope:string;status:string;provider_sync_status:string;created_at:string;
 };
 
-const input='mt-2 w-full rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-white focus:border-neonCyan/60 focus:outline-none';
-const label='block text-xs text-neutral-400';
-const panel='rounded-2xl border border-white/10 bg-white/[0.03] p-5';
+const input=styles.field;
+const label=styles.label;
+const panel=styles.panel;
 
 async function readJson(response:Response){
   const data=await response.json().catch(()=>({}));
@@ -97,21 +99,27 @@ export default function MusicAiStudioPage(){
     }catch(cause){setError(cause instanceof Error?cause.message:'Reference could not be removed.');}
   }
 
-  return <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
-    <div className="mx-auto max-w-6xl space-y-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Red Planet Music · AI Studio</p>
-          <h1 className="mt-2 text-3xl font-black uppercase sm:text-5xl">Reference & training library</h1>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">Store beats, stems, reference audio, lyrics and style guides for your Music workspace. Private references remain yours. Team training candidates require rights confirmation, explicit consent and staff review.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link href="/admin/music-ai-training" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Training review desk</Link>
-          <Link href="/music/studio" className="rounded-xl border border-white/15 px-4 py-2.5 text-sm">Music Studio</Link>
-        </div>
-      </header>
+  return <main className={styles.workspace}>
+    <div className={styles.container}>
+      <MusicStudioCommand
+        mode="ai"
+        accountLabel={loading ? 'Checking reference library…' : error ? 'Library access not verified' : 'Reference library'}
+        primaryHref="#add-reference"
+        primaryLabel="Add reference"
+        secondaryHref="#private-references"
+        secondaryLabel="Open library"
+        metrics={[
+          { label: 'Your references', value: loading || error ? '—' : assets.length },
+          { label: 'Training candidates', value: loading || error ? '—' : assets.filter((asset) => asset.usage_scope === 'team_training_candidate').length },
+          { label: 'Approved team files', value: loading || error ? '—' : shared.length },
+        ]}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-neonCyan/20 bg-neonCyan/[0.04] px-4 py-3 text-xs text-neutral-300">
+        <span>Private reference storage and consented review. Model training and generation are not connected.</span>
+        <Link href="/admin/music-ai-training" className="text-neonCyan underline">Staff training review</Link>
+      </div>
 
-      <section className={panel}>
+      <section id="add-reference" className={panel}>
         <h2 className="text-xl font-bold">Add AI Music reference material</h2>
         <form onSubmit={(event)=>void uploadAsset(event)} className="mt-5 grid gap-4 md:grid-cols-2">
           <label className={label}>Asset title<input required minLength={2} maxLength={180} value={title} onChange={(e)=>setTitle(e.target.value)} className={input} placeholder="e.g. Afro-fusion drum palette" /></label>
@@ -134,7 +142,7 @@ export default function MusicAiStudioPage(){
       {error&&<p role="alert" className="rounded-xl border border-red-500/25 bg-red-500/5 p-3 text-sm text-red-300">{error}</p>}
       {message&&<p role="status" className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3 text-sm text-emerald-200">{message}</p>}
 
-      <section className={panel}>
+      <section id="private-references" className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-widest text-marsRed">Your library</p><h2 className="mt-1 text-xl font-bold">Private references & review status</h2></div><button onClick={()=>void refresh()} disabled={loading} className="rounded-lg border border-white/15 px-3 py-2 text-xs">Refresh</button></div>
         {loading?<p className="mt-4 text-sm text-neutral-400">Loading references…</p>:assets.length===0?<p className="mt-4 text-sm text-neutral-400">No reference files saved yet.</p>:<div className="mt-4 space-y-3">{assets.map((asset)=><article key={asset.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
           <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-semibold">{asset.title}</h3><p className="mt-1 text-xs text-neutral-400">{asset.asset_type.replaceAll('_',' ')} · {asset.file_name} · {(asset.file_size_bytes/1024/1024).toFixed(1)} MB</p><p className="mt-1 text-[10px] uppercase tracking-wide text-neonCyan">{asset.status.replaceAll('_',' ')} · provider {asset.provider_sync_status.replaceAll('_',' ')}</p></div>{['private_reference','needs_changes','rejected','archived'].includes(asset.status)&&<button onClick={()=>void removeAsset(asset)} className="rounded-lg border border-white/15 px-3 py-2 text-[10px] uppercase">Delete</button>}</div>
