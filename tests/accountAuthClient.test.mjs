@@ -23,3 +23,13 @@ test('failed or missing browser storage falls back to the independent server ses
   assert.match(authClient, /return await restoreServerSession\(\)/);
   assert.match(authClient, /browser session sync failed; trying server session/i);
 });
+
+test('confirmation uses a same-origin Account page rather than a caller-provided URL', () => {
+  assert.match(authClient, /emailRedirectTo:\s*new URL\('\/account', window\.location\.origin\)\.href/);
+});
+
+test('website sign-out is attempted even when the browser SDK fails', () => {
+  const signOut = authClient.slice(authClient.indexOf('async function signOut()'), authClient.indexOf('client.auth.onAuthStateChange('));
+  assert.match(signOut,/catch \(error\) \{ browserError = error; \}/);
+  assert.match(signOut,/method: "DELETE"/);
+});

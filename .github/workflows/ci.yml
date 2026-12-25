@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
-      - name: Automated membership and payment tests
+      - name: Automated account, payment, automation and telemetry tests
         run: npm test
       - name: Lint
         run: npm run lint
