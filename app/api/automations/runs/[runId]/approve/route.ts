@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { dispatchN8nAutomation, isN8nConfigured } from '@/lib/n8n';
+import { workflowReadiness, safeAutomationPayload } from '@/lib/automationReleasePolicy';
 import { claimApprovedRun, readRun, recordDispatchAcknowledgement, recordUnconfirmedDispatch } from '@/lib/automationRunState';
 
 export const runtime = 'nodejs';
@@ -34,13 +35,18 @@ export async function POST(
 
     const workflows = await supabaseAdmin<Array<{
       id: string; workflow_key: string; name: string; enabled: boolean; status: string;
-      requires_approval: boolean; action_config: Record<string, unknown>;
-    }>>('rp_automation_workflows?id=eq.' + run.workflow_id + '&select=id,workflow_key,name,enabled,status,requires_approval,action_config&limit=1');
+      requires_approval: boolean; integration_key: string; action_config: Record<string, unknown>;
+    }>>('rp_automation_workflows?id=eq.' + run.workflow_id + '&select=id,workflow_key,name,enabled,status,requires_approval,integration_key,action_config&limit=1');
     const workflow = workflows[0];
     if (!workflow || !workflow.enabled || workflow.status !== 'enabled' || !workflow.requires_approval) {
       return NextResponse.json({ error: 'The workflow is not enabled or its approval gate has changed.' }, { status: 409 });
     }
 
+    const readiness = workflowReadiness(workflow.workflow_key, workflow.integration_key, process.env, isN8nConfigured(), hasSupabaseAdminConfig());
+    if (!readiness.ready) return NextResponse.json({ error: 'Workflow release is paused or its integration is not approved.', missingRequirements: readiness.missing }, { status: 409 });
+    if (!safeAutomationPayload(run.trigger_payload || {}) || !safeAutomationPayload(workflow.action_config || {})) {
+      return NextResponse.json({ error: 'Run contains unsupported or sensitive payload fields. No request was sent.' }, { status: 400 });
+    }
     const sentAt = new Date().toISOString();
     const claimed = await claimApprovedRun(supabaseAdmin, runId, sentAt);
     if (!claimed) return NextResponse.json({ error: 'This run has already been claimed or is no longer awaiting approval.' }, { status: 409 });
@@ -60,11 +66,11 @@ export async function POST(
         callbackPath: '/api/integrations/n8n/callback',
         sentAt,
       });
-    } catch (error) {
+    } catch {
       // A timeout may occur after n8n accepted the run. Leave it claimed, never
       // resend automatically and allow a later authenticated callback to resolve it.
       await recordUnconfirmedDispatch(supabaseAdmin, runId).catch(() => undefined);
-      console.error('Approved automation delivery unconfirmed:', error instanceof Error ? error.message : 'unknown error');
+      console.error('Approved automation delivery unconfirmed');
       return NextResponse.json({ error: 'Delivery not confirmed. Reconcile the run ID in n8n before retrying.', runId }, { status: 502 });
     }
 
@@ -75,8 +81,8 @@ export async function POST(
     // The provider callback may have completed before the HTTP response returned.
     const latest = await readRun(supabaseAdmin, runId).catch(() => null);
     return NextResponse.json({ ok: true, run: latest ?? claimed, message: 'Approved run dispatched to n8n.' });
-  } catch (error) {
-    console.error('Approved automation dispatch failed:', error instanceof Error ? error.message : 'unknown error');
+  } catch {
+    console.error('Approved automation dispatch failed');
     return NextResponse.json({ error: 'The approved workflow could not be dispatched to n8n.' }, { status: 502 });
   }
 }
