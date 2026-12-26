@@ -1,3 +1,4 @@
+import StripeTestButton from '@/components/billing/StripeTestButton';
 import {PLAN_LIMITS} from '@/lib/aiModelAccess';
 import {MEMBERSHIP_PLANS} from '@/supabase/functions/_shared/membership-catalog';
 
@@ -18,12 +19,12 @@ export default function MembershipPage() {
           <li>Up to {PLAN_LIMITS[p.tier].outputTokens.toLocaleString()} response tokens</li>
           <li>Private saved chats and eligible creator tools</li>
         </ul>
-        {p.tier==='free'?<a href="/account" className="rounded-xl bg-marsRed px-4 py-3 text-center font-bold">Get started</a>:<span className="rounded-xl border border-white/15 px-4 py-3 text-center text-sm text-neutral-300">Checkout pending</span>}
+        {p.tier==='free'?<a href="/account" className="rounded-xl bg-marsRed px-4 py-3 text-center font-bold">Get started</a>:<StripeTestButton plan={p.code}/>}
       </article>)}
     </section>
     <section className="mt-8 rounded-2xl border border-white/10 p-6 text-sm leading-6 text-neutral-300">
       <h2 className="text-lg font-bold text-white">Billing</h2>
-      <p className="mt-2">These are the approved USD monthly prices. Paid plans provide 30-day access; automatic renewal and local payment conversion are not active. Live AI availability depends on provider and platform usage limits.</p>
+      <p className="mt-2">Stripe is the selected provider for new monthly subscriptions. Sandbox checkout is restricted to approved test accounts; no live payment or membership activation occurs. Commercial billing, automatic renewal and settlement require release approval. Live AI availability depends on provider and platform usage limits.</p>
       <a href="/payments.html" className="mt-4 inline-block text-neonCyan underline">Payment history</a>
     </section>
   </main>;
