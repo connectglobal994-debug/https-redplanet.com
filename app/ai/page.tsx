@@ -8,6 +8,9 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import VoiceRecorder from '@/components/ai/VoiceRecorder';
+import { normalizedMime, isMediaMime, attachmentValid } from '@/lib/aiAttachments';
+import { MEMBERSHIP_PLANS } from '@/supabase/functions/_shared/membership-catalog';
 import { PLAN_LIMITS, type AnswerDepth, type ModelAccess } from '@/lib/aiModelAccess';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: Array<{ title: string; course_code: string }> };
@@ -97,6 +100,8 @@ export default function RedPlanetAIPage() {
   const [authenticated, setAuthenticated] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<AttachedFile[]>([]);
+  const [mediaAvailable,setMediaAvailable]=useState(false);
+  const [mediaConsent,setMediaConsent]=useState(false);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [attachmentMessage, setAttachmentMessage] = useState('');
   const [aiMode, setAiMode] = useState<'reference' | 'model'>('reference');
@@ -147,9 +152,10 @@ export default function RedPlanetAIPage() {
         if (!active) return;
         if (identityResponse.ok) setIdentity(await identityResponse.json() as AccountIdentity);
         if (providerResponse.ok) {
-          const providerData=await providerResponse.json() as {providers?:AIProvider[];modelModeAvailable?:boolean;activeProvider?:string;usage?:ModelAccess};
+          const providerData=await providerResponse.json() as {providers?:AIProvider[];modelModeAvailable?:boolean;mediaModeAvailable?:boolean;activeProvider?:string;usage?:ModelAccess};
           setProviders(Array.isArray(providerData.providers)?providerData.providers:[]);
           setModelAvailable(providerData.modelModeAvailable===true);
+          setMediaAvailable(providerData.mediaModeAvailable===true);
           setActiveProvider(providerData.activeProvider??null);
           setUsage(providerData.usage??null);
         }
@@ -191,9 +197,11 @@ export default function RedPlanetAIPage() {
     return () => { active = false; };
   }, []);
 
+  const hasMedia=attachments.some(a=>isMediaMime(a.mimeType));
+  const mediaBlocked=hasMedia&&aiMode==='model'&&(!mediaAvailable||!mediaConsent);
   async function sendMessage() {
-    const trimmed = input.trim();
-    if (!trimmed || loading || historyBusy || attachmentBusy || !sessionReady || !authenticated || (aiMode==='model'&&!modelAvailable)) return;
+    const trimmed = input.trim() || (attachments.length ? (aiMode==='model'&&hasMedia ? 'Transcribe or describe the attached media and answer any question in it.' : 'Review the attached file.') : '');
+    if (!trimmed || mediaBlocked || loading || historyBusy || attachmentBusy || !sessionReady || !authenticated || (aiMode==='model'&&!modelAvailable)) return;
 
     const userMsg: Message = { id: crypto.randomUUID(), role: 'user', content: trimmed };
     const nextMessages = [...messages, userMsg];
@@ -207,7 +215,7 @@ export default function RedPlanetAIPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({messages:nextMessages.filter(m=>m.id!=='m1').slice(-20).map(m=>({role:m.role,content:m.role==='user'?m.content.slice(0,8000):m.content.slice(0,20000)})),allowExternalLLM:aiMode==='model',answerDepth:depth,conversationId,attachmentIds:attachments.map(item=>item.id)}),
+        body: JSON.stringify({messages:nextMessages.filter(m=>m.id!=='m1').slice(-20).map(m=>({role:m.role,content:m.role==='user'?m.content.slice(0,8000):m.content.slice(0,20000)})),allowExternalLLM:aiMode==='model',allowMediaProcessing:mediaConsent&&aiMode==='model',answerDepth:depth,conversationId,attachmentIds:attachments.map(item=>item.id)}),
       });
 
       const data = await res.json();
@@ -219,7 +227,7 @@ export default function RedPlanetAIPage() {
       setNotice([data.saved===false?'This answer could not be completely saved; copy it if needed.':'',data.contextLimited?'Some earlier context or excerpts were shortened to fit your plan.':'',data.outputLimited?'The answer reached the output allowance. Ask a follow-up to continue.':''].filter(Boolean).join(' '));
       void refreshConversations();
       setMessages((prev) => [...prev, { id: crypto.randomUUID(), role: 'assistant', content: data.reply, mode: data.mode, provider: data.source, sources: Array.isArray(data.sources) ? data.sources : [] }]);
-      setAttachments([]);
+      setAttachments([]);setMediaConsent(false);
       setAttachmentMessage('');
     } catch {
       setError('Could not reach the Red Planet neural cluster. Check connection and try again.');
@@ -245,7 +253,7 @@ export default function RedPlanetAIPage() {
       const r=await fetch('/api/ai/conversations/'+encodeURIComponent(id)+'/messages',{cache:'no-store'});
       const d=await r.json() as {messages?:SavedMessage[];error?:string};
       if(!r.ok||!Array.isArray(d.messages))throw new Error(d.error||'Could not load conversation.');
-      setConversationId(id);setMessages([...INITIAL_MESSAGES,...d.messages.map(m=>({...m,sources:m.metadata?.sources||[]}))]);setAiMode('reference');setAttachments([]);setAttachmentMessage('');setInput('');
+      setConversationId(id);setMessages([...INITIAL_MESSAGES,...d.messages.map(m=>({...m,sources:m.metadata?.sources||[]}))]);setAiMode('reference');setAttachments([]);setMediaConsent(false);setAttachmentMessage('');setInput('');
     }catch(cause){setError(cause instanceof Error?cause.message:'Could not load conversation.');}finally{setHistoryBusy(false);}
   }
   function exportConversation(){
@@ -266,7 +274,7 @@ export default function RedPlanetAIPage() {
       if (!response.ok) throw new Error(data.error || 'Could not start a new conversation.');
       setConversationId(data.conversation.id);
       setMessages(INITIAL_MESSAGES);
-      setAttachments([]);
+      setAttachments([]);setMediaConsent(false);
       setError(null);
       setAiMode('reference');setInput('');
       setAttachmentMessage('New private conversation started.');void refreshConversations();
@@ -283,10 +291,12 @@ export default function RedPlanetAIPage() {
     try {
       const extension = file.name.split('.').pop()?.toLowerCase() || '';
       const inferredMime: Record<string, string> = {
-        txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', json: 'application/json',
+        txt: 'text/plain', md: 'text/markdown', markdown: 'text/markdown', csv: 'text/csv', json: 'application/json', mp3:'audio/mpeg',wav:'audio/wav',m4a:'audio/mp4',mp4:'video/mp4',webm:'video/webm',
       };
-      const contentType = file.type || inferredMime[extension] || '';
-      if (!contentType) throw new Error('Choose a TXT, Markdown, CSV or JSON file.');
+      const contentType = normalizedMime(file.type || inferredMime[extension] || '');
+      if (!attachmentValid(file.name,contentType,file.size)) throw new Error('Choose supported text, audio up to 2 MB or video up to 6 MB.');
+      if(isMediaMime(contentType)&&hasMedia)throw new Error('Attach one audio or video clip per message.');
+      setMediaConsent(false);
       let activeConversationId = conversationId;
       if (!activeConversationId) {
         const created = await fetch('/api/ai/conversations', {
@@ -332,7 +342,7 @@ export default function RedPlanetAIPage() {
       if (!finalizeResponse.ok) throw new Error(finalized.error || 'Could not save attachment metadata.');
       const attachment = finalized.attachment as { id: string; original_filename: string; mime_type: string };
       setAttachments((current) => [...current, { id: attachment.id, name: attachment.original_filename, mimeType: attachment.mime_type }].slice(-3));
-      setAttachmentMessage('Saved privately: ' + attachment.original_filename + '. Add a question and transmit to analyse it in AI model mode.');
+      setAttachmentMessage('Saved privately: ' + attachment.original_filename + '. Add a question or send the attachment. Media analysis requires an enabled provider and your consent.');
     } catch (cause) {
       setAttachmentMessage('');
       setError(cause instanceof Error ? cause.message : 'Could not upload this file.');
@@ -476,12 +486,12 @@ export default function RedPlanetAIPage() {
           <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Three allowance levels. Live answers require a configured model, an owner-approved release and remaining platform capacity.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          {([{code:'free',label:'Free',price:'$0',note:'Limited access to get started.'},{code:'basic',label:'Recommended',price:'Pricing to be confirmed',note:'Expanded model allowance (Basic entitlement).'} ,{code:'pro',label:'Pro',price:'$9.99 monthly / $99.00 annual · proposed',note:'Highest currently supported allowance.'}] as const).map(plan=><article key={plan.code} className={'rounded-2xl border p-6 '+(plan.code==='basic'?'border-neonCyan/35 bg-neonCyan/[0.045]':'border-white/10 bg-white/[0.03]')}>
+          {MEMBERSHIP_PLANS.map(plan=><article key={plan.code} className={'rounded-2xl border p-6 '+(plan.tier==='basic'?'border-neonCyan/35 bg-neonCyan/[0.045]':'border-white/10 bg-white/[0.03]')}>
             <p className="text-xs font-bold uppercase tracking-wider text-neonCyan">{plan.label}</p>
-            <p className="mt-3 text-3xl font-black text-white">{PLAN_LIMITS[plan.code].dayLimit}<span className="ml-2 text-xs font-normal text-neutral-400">requests/day</span></p>
+            <p className="mt-3 text-3xl font-black text-white">{PLAN_LIMITS[plan.tier].dayLimit}<span className="ml-2 text-xs font-normal text-neutral-400">requests/day</span></p>
             <p className="mt-2 text-sm text-neutral-300">{plan.note}</p>
-            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300"><li>{PLAN_LIMITS[plan.code].minuteLimit} requests per minute</li><li>Up to {PLAN_LIMITS[plan.code].outputTokens.toLocaleString()} response tokens</li><li>Up to {PLAN_LIMITS[plan.code].requestChars.toLocaleString()} context characters per request</li></ul>
-            <p className="mt-4 text-xs text-neutral-400">{plan.price}</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300"><li>{PLAN_LIMITS[plan.tier].minuteLimit} requests per minute</li><li>Up to {PLAN_LIMITS[plan.tier].outputTokens.toLocaleString()} response tokens</li><li>Up to {PLAN_LIMITS[plan.tier].requestChars.toLocaleString()} context characters per request</li></ul>
+            <p className="mt-4 text-xs text-neutral-400">${plan.amount_minor/100} USD / month</p>
           </article>)}
         </div>
         <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-xs leading-6 text-neutral-300">
@@ -576,18 +586,20 @@ export default function RedPlanetAIPage() {
           <div className="border-t border-white/10 px-4 pt-3 bg-obsidian/90">
             <div className="flex flex-wrap items-center gap-2">
               <label className="cursor-pointer rounded-lg border border-white/15 px-3 py-2 text-[10px] font-bold uppercase text-neutral-300 hover:border-neonCyan">
-                {attachmentBusy ? 'Saving file…' : 'Attach TXT / MD / CSV / JSON'}
-                <input type="file" accept=".txt,.md,.markdown,.csv,.json,text/plain,text/markdown,text/csv,application/json" disabled={!authenticated || attachmentBusy || loading || historyBusy} className="hidden" onChange={(event) => {
+                {attachmentBusy ? 'Saving file…' : 'Attach file or video'}
+                <input type="file" accept=".txt,.md,.markdown,.csv,.json,.mp3,.wav,.m4a,.mp4,.webm,text/plain,text/markdown,text/csv,application/json,audio/mpeg,audio/wav,audio/mp4,audio/webm,video/mp4,video/webm" disabled={!authenticated || attachmentBusy || loading || historyBusy} className="hidden" onChange={(event) => {
                   const file = event.target.files?.[0];
                   if (file) void uploadAttachment(file);
                   event.currentTarget.value = '';
                 }} />
               </label>
+              <VoiceRecorder disabled={!authenticated||attachmentBusy||loading||historyBusy||hasMedia} onAttach={uploadAttachment}/>
               {attachments.map((item) => (
-                <button type="button" key={item.id} disabled={loading||historyBusy} aria-label={'Remove '+item.name+' from next question'} onClick={()=>setAttachments(a=>a.filter(v=>v.id!==item.id))} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">{item.name} ×</button>
+                <button type="button" key={item.id} disabled={loading||historyBusy} aria-label={'Remove '+item.name+' from next question'} onClick={()=>{setAttachments(a=>a.filter(v=>v.id!==item.id));setMediaConsent(false);}} className="rounded-lg bg-white/5 px-2 py-1 text-[10px] text-neutral-300">{item.name} ×</button>
               ))}
               {attachmentMessage && <span role="status" className="text-[10px] text-neonCyan">{attachmentMessage}</span>}
             </div>
+            {hasMedia&&<div className="my-3 text-xs text-neutral-300">{aiMode==='reference'?'Media stays in private storage; no external analysis in reference mode.':mediaAvailable?<label className="flex items-start gap-2"><input type="checkbox" checked={mediaConsent} onChange={e=>setMediaConsent(e.target.checked)}/> I consent to sending the attached audio/video to the configured Gemini model. Media may contain personal information and cannot be automatically redacted.</label>:'Live audio/video analysis is not enabled. Switch to Reference to save the message privately.'}</div>}
           </div>
           {/* Input Terminal */}
           <div className="border-t border-white/10 p-4 bg-obsidian/90 backdrop-blur flex gap-3 items-end">
@@ -604,7 +616,7 @@ export default function RedPlanetAIPage() {
             <button
               type="button"
               onClick={sendMessage}
-              disabled={loading || historyBusy || attachmentBusy || !input.trim() || !sessionReady || !authenticated || (aiMode==='model'&&!modelAvailable)}
+              disabled={loading || historyBusy || attachmentBusy || (!input.trim()&&!attachments.length) || mediaBlocked || !sessionReady || !authenticated || (aiMode==='model'&&!modelAvailable)}
               className="bg-neonCyan hover:bg-neonCyan/80 disabled:opacity-40 disabled:cursor-not-allowed text-deepSpace font-bold px-6 py-4 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-cyan"
             >
               Transmit

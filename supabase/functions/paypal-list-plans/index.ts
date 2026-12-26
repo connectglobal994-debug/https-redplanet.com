@@ -1,4 +1,5 @@
 // Exposes only approved public plan fields from the private PayPal catalog.
+import { PAID_PLANS, catalogReady } from "../_shared/membership-catalog.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -34,17 +35,9 @@ Deno.serve(async (req) => {
   try { catalog = JSON.parse(catalogSecret); }
   catch { return reply({ error: "Plan catalog is invalid" }, 503); }
 
-  const plans = Object.entries(catalog)
-    .filter(([code, plan]) =>
-      /^[a-z0-9_-]{2,40}$/i.test(code) &&
-      Number.isSafeInteger(plan?.amount_minor) && plan.amount_minor > 0 &&
-      Number.isInteger(plan.period_days) && plan.period_days >= 1 && plan.period_days <= 3660 &&
-      typeof plan.currency === "string" && /^[A-Z]{3}$/.test(plan.currency))
-    .map(([code, plan]) => ({
-      code, amount_minor: plan.amount_minor, currency: plan.currency, period_days: plan.period_days,
-    }));
-  const environment = Deno.env.get("PAYMENTS_ENVIRONMENT") ?? null;
-  const checkoutEnabled = Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
+  const plans = PAID_PLANS;
+ const environment = Deno.env.get("PAYMENTS_ENVIRONMENT") ?? null;
+  const checkoutEnabled = catalogReady(catalog) && Deno.env.get("PAYMENTS_CHECKOUT_ENABLED") === "true"
     && (environment === "sandbox" || environment === "live")
     && Deno.env.get("PAYPAL_ENV") === environment
     && Boolean(Deno.env.get("PAYPAL_CLIENT_ID") && Deno.env.get("PAYPAL_CLIENT_SECRET")

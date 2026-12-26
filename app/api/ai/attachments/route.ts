@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { isPublicSupabaseKey } from '@/lib/publicSupabaseKey';
+import { AI_UUID as UUID, attachmentValid, normalizedMime, ownedAttachmentPath, metadataMatches } from '@/lib/aiAttachments';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,17 +13,17 @@ const tokenOf = (request: NextRequest) =>
   request.headers.get('authorization')?.match(/^Bearer\s+(.+)$/i)?.[1]
   ?? request.cookies.get('rp_access_token')?.value
   ?? null;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function encodedPath(path: string) {
   return path.split('/').map(encodeURIComponent).join('/');
 }
 
 export async function POST(request: NextRequest) {
+  if(request.headers.get('sec-fetch-site')==='cross-site'||(request.headers.has('origin')&&request.headers.get('origin')!==new URL(request.url).origin))return NextResponse.json({error:'Cross-origin request rejected.'},{status:403});
   const userId = await getAuthenticatedUserId(request);
   const url = baseUrl(), key = publicKey(), token = tokenOf(request);
-  if (!userId || !token) return NextResponse.json({ error: 'Sign in before saving an AI attachment.' }, { status: 401 });
-  if (!url || !key) return NextResponse.json({ error: 'AI file storage is not configured.' }, { status: 503 });
+  if (!userId || !UUID.test(userId) || !token) return NextResponse.json({ error: 'Sign in before saving an AI attachment.' }, { status: 401 });
+  if (!url || !key || !isPublicSupabaseKey(key)) return NextResponse.json({ error: 'AI file storage is not configured.' }, { status: 503 });
 
   let body: { conversationId?: unknown; objectPath?: unknown; fileName?: unknown; contentType?: unknown; size?: unknown };
   try { body = await request.json() as typeof body; }
@@ -29,13 +31,13 @@ export async function POST(request: NextRequest) {
   const conversationId = typeof body.conversationId === 'string' ? body.conversationId : '';
   const objectPath = typeof body.objectPath === 'string' ? body.objectPath : '';
   const fileName = typeof body.fileName === 'string' ? body.fileName.trim().slice(0, 180) : '';
-  const contentType = typeof body.contentType === 'string' ? body.contentType : '';
+  const contentType = normalizedMime(body.contentType);
   const size = typeof body.size === 'number' ? body.size : Number.NaN;
 
-  if (!UUID.test(conversationId) || !fileName || !Number.isFinite(size) || size <= 0 || size > 10 * 1024 * 1024) {
+  if (!UUID.test(conversationId) || !attachmentValid(fileName,contentType,size)) {
     return NextResponse.json({ error: 'Invalid attachment metadata.' }, { status: 400 });
   }
-  if (!objectPath.startsWith(userId + '/' + conversationId + '/')) {
+  if (!ownedAttachmentPath(objectPath,userId,conversationId)) {
     return NextResponse.json({ error: 'Attachment path is outside your private conversation folder.' }, { status: 403 });
   }
 
@@ -45,8 +47,8 @@ export async function POST(request: NextRequest) {
       { headers: { apikey: key, Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
     if (!infoResponse.ok) return NextResponse.json({ error: 'The uploaded file was not found in private storage.' }, { status: 400 });
-    const info = await infoResponse.json().catch(() => ({})) as { size?: number; mimetype?: string };
-    if (Number(info.size || 0) !== size || (info.mimetype && info.mimetype !== contentType)) {
+    const info:unknown = await infoResponse.json().catch(() => ({}));
+    if (!metadataMatches(info,contentType,size)) {
       return NextResponse.json({ error: 'Uploaded file details do not match the stored object.' }, { status: 400 });
     }
 
