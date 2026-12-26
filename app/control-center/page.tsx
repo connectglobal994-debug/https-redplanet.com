@@ -124,7 +124,7 @@ export default function ControlCenterPage() {
   }
 
   if (!identity?.authenticated) {
-    return <main className="min-h-screen bg-obsidian px-5 py-16 text-white"><section className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-white/[0.03] p-8"><p className="text-xs uppercase tracking-[0.25em] text-neonCyan">RED PLANET / CONTROL CENTER</p><h1 className="mt-3 text-3xl font-semibold">Sign in to continue</h1><p className="mt-3 text-sm leading-6 text-neutral-400">The Control Center requires a verified RED PLANET account.</p><Link href="/account" className="mt-6 inline-flex rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Sign in or create account</Link></section></main>;
+    return <main className="min-h-screen bg-obsidian px-5 py-16 text-white"><section className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-white/[0.03] p-8"><p className="text-xs uppercase tracking-[0.25em] text-neonCyan">RED PLANET / CONTROL CENTER</p><h1 className="mt-3 text-3xl font-semibold">Sign in to continue</h1><p className="mt-3 text-sm leading-6 text-neutral-400">The Control Center requires a verified RED PLANET account.</p><Link href="/account" className="mt-6 inline-flex rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Sign in or create account</Link><Link href="/admin" className="mt-3 block text-sm font-semibold text-neonCyan">Administrator sign-in →</Link></section></main>;
   }
 
   return <main className="min-h-screen bg-[#0d1017] px-5 py-10 text-white md:px-8">

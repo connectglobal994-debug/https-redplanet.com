@@ -51,6 +51,7 @@ function workspaceHref(identity: Identity) {
 }
 
 export default function AccountPage() {
+  const [adminEntry, setAdminEntry] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -107,6 +108,8 @@ export default function AccountPage() {
     let active = true;
     const accountWindow = window as AccountWindow;
     const url = new URL(window.location.href);
+    const requestedAdmin = url.searchParams.get('admin') === '1';
+    setAdminEntry(requestedAdmin);
     const linkError = url.searchParams.get('error_code') || new URLSearchParams(url.hash.slice(1)).get('error_code');
     if (linkError === 'otp_expired' || linkError === 'access_denied') {
       setError('This confirmation link is expired or unavailable. Enter your email and request a new link below.');
@@ -130,6 +133,10 @@ export default function AccountPage() {
           isAdministrator: result.isAdministrator === true,
         };
         setIdentity(nextIdentity);
+        if (requestedAdmin && nextIdentity.authenticated && nextIdentity.isAdministrator) {
+          window.location.replace('/control-center');
+          return;
+        }
         if (nextIdentity.authenticated) await loadProfile();
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not verify your account session.');
@@ -203,6 +210,10 @@ export default function AccountPage() {
         setIdentity(nextIdentity);
         form.reset();
         setShowPassword(false);
+        if (nextIdentity.isAdministrator) {
+          window.location.replace('/control-center');
+          return;
+        }
         await loadProfile();
         setStatus('Signed in successfully.');
       } else {
@@ -329,15 +340,16 @@ export default function AccountPage() {
   return (
     <main className="min-h-screen bg-obsidian px-4 py-10 text-white sm:px-6 sm:py-16">
       <section className="mx-auto max-w-lg rounded-2xl border border-white/15 border-t-marsRed/70 bg-[#111116] p-6 shadow-2xl sm:p-9">
-        <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Red Planet Account</p>
+        <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">{adminEntry ? "Red Planet Administration" : "Red Planet Account"}</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {!authReady ? 'Checking your account' : identity.authenticated ? 'Account connected' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
+          {!authReady ? 'Checking your account' : identity.authenticated ? 'Account connected' : adminEntry ? 'Administrator sign in' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
         </h1>
 
         {!authReady ? (
           <p className="mt-6 text-sm text-neutral-400">Restoring your saved sign-in session…</p>
         ) : identity.authenticated ? (
           <div className="mt-6 space-y-4">
+            {adminEntry && !identity.isAdministrator && <div role="alert" className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">This account does not have administrator permissions. Sign out and use your authorized administrator account, or ask the platform owner to review your role.</div>}
             <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4">
               <p className="text-sm font-semibold text-emerald-300">You are signed in</p>
               <p className="mt-1 break-all text-xs text-neutral-300">{identity.user?.email || 'Red Planet account'}</p>
@@ -376,6 +388,7 @@ export default function AccountPage() {
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
+            {adminEntry && <p className="text-sm text-neutral-400">Use your authorized administrator account. The server verifies your role before opening the Control Center.</p>}
             {mode === 'signup' && (
               <label className="block text-xs text-neutral-400">Full name
                 <input name="fullName" autoComplete="name" required minLength={2} value={fullName} onChange={(event) => setFullName(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
@@ -404,9 +417,9 @@ export default function AccountPage() {
               </button>
               <p className="mt-2 text-[11px] leading-5 text-neutral-400">Already confirmed? Sign in with your password. Verification links are only needed for unconfirmed accounts.</p>
             </div>
-            <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setStatus(''); setError(''); }} className="w-full text-sm text-neonCyan">
+            {adminEntry ? <a href="/account" className="block text-center text-sm text-neonCyan">Return to member sign-in</a> : <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setStatus(''); setError(''); }} className="w-full text-sm text-neonCyan">
               {mode === 'signin' ? 'New to Red Planet? Create an account' : 'Already registered? Sign in'}
-            </button>
+            </button>}
             <p className="text-[11px] leading-5 text-neutral-500">Use your own verified account. Administrator and editor permissions are assigned separately by an authorized platform owner; creating an account does not grant staff access.</p>
           </form>
         )}
