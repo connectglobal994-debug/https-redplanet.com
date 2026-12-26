@@ -1,4 +1,5 @@
 // Creates PayPal orders from a server-controlled plan catalog. The browser never supplies a price.
+import { approvedPaidPlan, catalogReady } from "../_shared/membership-catalog.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -75,12 +76,8 @@ Deno.serve(async (req) => {
   const planCode = typeof requestBody.plan_code === "string" ? requestBody.plan_code.trim() : "";
   let catalog: Record<string, Plan>;
   try { catalog = JSON.parse(catalogSecret); } catch { return reply({ error: "Plan catalog is invalid" }, 503); }
-  const plan = catalog[planCode];
-  if (!plan || !Number.isSafeInteger(plan.amount_minor) || plan.amount_minor <= 0 ||
-      !Number.isInteger(plan.period_days) || plan.period_days < 1 || plan.period_days > 3660 ||
-      typeof plan.currency !== "string" || !/^[A-Z]{3}$/.test(plan.currency)) {
-    return reply({ error: "Selected plan is unavailable" }, 400);
-  }
+  const plan = approvedPaidPlan(planCode,catalog);
+  if (!catalogReady(catalog) || !plan) return reply({error:"Approved USD catalog is not configured"},503);
   let amount: string;
   try { amount = minorToMajor(plan.amount_minor, plan.currency); }
   catch { return reply({ error: "Plan currency is not supported" }, 503); }

@@ -1,4 +1,5 @@
 // Creates a Flutterwave hosted checkout. The server-side plan catalog controls all prices.
+import { approvedPaidPlan, catalogReady } from "../_shared/membership-catalog.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const origin=Deno.env.get("ALLOWED_ORIGIN")??"";
 const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, apikey, x-client-info, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -25,9 +26,9 @@ Deno.serve(async req=>{
  let body:Record<string,unknown>;try{body=await req.json();}catch{return reply({error:"Invalid JSON"},400);}
  const planCode=typeof body.plan_code==="string"?body.plan_code.trim():"";
  let catalog:Record<string,Plan>;try{catalog=JSON.parse(catalogSecret);}catch{return reply({error:"Plan catalog is invalid"},503);}
- const plan=catalog[planCode];
- if(!plan||!Number.isSafeInteger(plan.amount_minor)||plan.amount_minor<=0||!Number.isInteger(plan.period_days)||plan.period_days<1||plan.period_days>3660||typeof plan.currency!=="string"||!/^[A-Z]{3}$/.test(plan.currency))return reply({error:"Selected plan is unavailable"},400);
- let amount:string;try{amount=minorToMajor(plan.amount_minor,plan.currency);}catch{return reply({error:"Plan currency is unsupported"},503);}
+ const plan = approvedPaidPlan(planCode,catalog);
+  if (!catalogReady(catalog) || !plan) return reply({error:"Approved USD catalog is not configured"},503);
+  let amount:string;try{amount=minorToMajor(plan.amount_minor,plan.currency);}catch{return reply({error:"Plan currency is unsupported"},503);}
  const db=createClient(url,service);
  const {data:payment,error:insertError}=await db.from("payment_records").insert({
   user_id:user.id,provider:"flutterwave",currency:plan.currency,amount_minor:plan.amount_minor,

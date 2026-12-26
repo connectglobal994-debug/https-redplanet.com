@@ -1,7 +1,7 @@
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
-import { isActiveProMembership } from '@/lib/membershipPaymentRules';
 
-export type MembershipTier = 'free' | 'pro';
+
+export type MembershipTier = 'free' | 'basic' | 'pro';
 type MembershipRow = {
   id: string; plan_code: string;
   status: 'pending' | 'active' | 'past_due' | 'cancelled' | 'expired';
@@ -20,12 +20,14 @@ export async function resolveMembershipEntitlement(userId: string): Promise<Memb
     'memberships?select=id,plan_code,status,provider,current_period_start,current_period_end'
       + '&user_id=eq.' + encodeURIComponent(userId)
       + '&status=eq.active'
-      + '&plan_code=ilike.pro*'
+      + '&plan_code=in.(basic_monthly,basic_annual,pro_monthly,pro_annual)'
+      + '&current_period_start=lte.' + encodeURIComponent(now.toISOString())
       + '&current_period_end=gt.' + encodeURIComponent(now.toISOString())
       + '&order=current_period_end.desc'
       + '&limit=20',
   );
-  const membership = rows.find((row) => isActiveProMembership(row, now)) ?? null;
-  const isPro = membership !== null;
-  return { tier: isPro ? 'pro' : 'free', isPro, membership, source: isPro ? 'verified_membership' : 'default_free' };
+  const eligible=rows.filter(row=>row.status==='active'&&row.current_period_start!==null&&row.current_period_end!==null&&Date.parse(row.current_period_start)<=now.getTime()&&Date.parse(row.current_period_end)>now.getTime());
+  const membership=eligible.find(row=>['pro_monthly','pro_annual'].includes(row.plan_code))??eligible.find(row=>['basic_monthly','basic_annual'].includes(row.plan_code))??null;
+  const tier:MembershipTier=membership?.plan_code.startsWith('pro_')?'pro':membership?'basic':'free';
+  return {tier,isPro:tier==='pro',membership,source:membership?'verified_membership':'default_free'};
 }
