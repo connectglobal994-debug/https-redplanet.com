@@ -1,3 +1,5 @@
+import {verifiedWhatsAppRun} from '@/lib/whatsappInbound';
+import {verifyComposioWhatsAppNumber} from '@/lib/composioConnection';
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
@@ -45,8 +47,14 @@ export async function POST(
 
     const readiness = workflowReadiness(workflow.workflow_key, workflow.integration_key, process.env, isN8nConfigured(), hasSupabaseAdminConfig());
     if (!readiness.ready) return NextResponse.json({ error: 'Workflow release is paused or its integration is not approved.', missingRequirements: readiness.missing }, { status: 409 });
-    if (!safeAutomationRunRequest(run.trigger_payload || {}) || !safeAutomationPayload(workflow.action_config || {})) {
+    const isInquiry=workflow.workflow_key==='whatsapp_inquiry_triage' && workflow.integration_key==='whatsapp_cloud_api';
+    const supported=safeAutomationRunRequest(run.trigger_payload) ||
+      (isInquiry && safeAutomationPayload(run.trigger_payload) && await verifiedWhatsAppRun(supabaseAdmin,run));
+    if (!supported || !safeAutomationPayload(workflow.action_config || {})) {
       return NextResponse.json({ error: 'Run contains unsupported or sensitive payload fields. No request was sent.' }, { status: 400 });
+    }
+    if(isInquiry && !(await verifyComposioWhatsAppNumber().catch(()=>({verified:false}))).verified){
+      return NextResponse.json({error:'The WhatsApp number could not be verified. No dispatch was made.'},{status:409});
     }
     const sentAt = new Date().toISOString();
     const claimed = await claimApprovedRun(supabaseAdmin, runId, sentAt);

@@ -43,7 +43,11 @@ export function workflowReadiness(key: string, integration: string, env: Environ
       require('RP_TRADING_API_URL','RP_TRADING_API_SECRET');
       if (env.RP_TRADING_MONITOR_MODE !== 'demo_read_only') missing.push('Explicit demo read-only trading monitor');
       break;
-    case 'whatsapp_cloud_api': require('WHATSAPP_ACCESS_TOKEN','WHATSAPP_PHONE_NUMBER_ID','WHATSAPP_VERIFY_TOKEN','WHATSAPP_APP_SECRET'); break;
+    case 'whatsapp_cloud_api':
+      require('WHATSAPP_PHONE_NUMBER_ID','WHATSAPP_VERIFY_TOKEN','WHATSAPP_APP_SECRET','WHATSAPP_REVIEWER_USER_ID',
+        'COMPOSIO_API_KEY','COMPOSIO_WORKSPACE_USER_ID','COMPOSIO_WHATSAPP_AUTH_CONFIG_ID');
+      if(env.RP_WHATSAPP_INBOUND_ENABLED!=='true')missing.push('WhatsApp inbox is paused');
+      break;
     default: missing.push('No integration readiness policy'); break;
   }
   return { ready: missing.length === 0, missing };

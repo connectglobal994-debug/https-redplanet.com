@@ -101,3 +101,13 @@ test('concurrent running and terminal callbacks finish without regressing', asyn
   ]);
   assert.equal(state.snapshot().status, 'succeeded');
 });
+test('a decline blocks later dispatch and never cancels a previously claimed run',async()=>{
+  const {declinePendingRun}=await import('../lib/automationRunState.ts');
+  const first=fixture();
+  assert.equal((await declinePendingRun(first.admin,runId,now,'reviewer')).status,'cancelled');
+  assert.equal(await claimApprovedRun(first.admin,runId,now),null);
+  assert.equal(first.snapshot().result.decision,'declined');
+  const second=fixture('queued');
+  assert.equal(await declinePendingRun(second.admin,runId,now,'reviewer'),null);
+  assert.equal(second.snapshot().status,'queued');
+});

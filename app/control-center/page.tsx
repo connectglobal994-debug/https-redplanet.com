@@ -169,7 +169,7 @@ export default function ControlCenterPage() {
         <section className="mt-10">
           <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Editorial administration</p>
           <h2 className="mt-2 text-xl font-semibold">Protected management tools</h2>
-          {identity.isAdministrator&&<div className="mt-4 flex flex-wrap gap-3">{([["Hiring administration","/admin/jobs"],["People & KPIs","/operations/kpis"],["Trading connections","/admin-trading.html"],["TV live streams","/admin/tv/live"],["Payments status","/admin/payments"]] as const).map(([label,href])=><Link key={href} href={href} className="rounded-xl border border-white/15 px-4 py-3 text-sm hover:border-neonCyan">{label} →</Link>)}</div>}
+          {identity.isAdministrator&&<div className="mt-4 flex flex-wrap gap-3">{([["Connected services","/automations#connections"],["Hiring administration","/admin/jobs"],["People & KPIs","/operations/kpis"],["Trading connections","/admin-trading.html"],["TV live streams","/admin/tv/live"],["Payments status","/admin/payments"]] as const).map(([label,href])=><Link key={href} href={href} className="rounded-xl border border-white/15 px-4 py-3 text-sm hover:border-neonCyan">{label} →</Link>)}</div>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
               <Link href="/admin/news" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">
