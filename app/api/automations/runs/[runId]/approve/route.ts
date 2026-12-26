@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { dispatchN8nAutomation, isN8nConfigured } from '@/lib/n8n';
-import { workflowReadiness, safeAutomationPayload } from '@/lib/automationReleasePolicy';
+import { workflowReadiness, safeAutomationPayload, safeAutomationRunRequest, automationSameOrigin } from '@/lib/automationReleasePolicy';
 import { claimApprovedRun, readRun, recordDispatchAcknowledgement, recordUnconfirmedDispatch } from '@/lib/automationRunState';
 
 export const runtime = 'nodejs';
@@ -14,6 +14,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ runId: string }> },
 ) {
+  if(!automationSameOrigin(request))return NextResponse.json({error:"Cross-origin request rejected."},{status:403});
   const identity = await getVerifiedRedPlanetRoles(request);
   if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
   if (!identity.roles.some((role) => ['administrator', 'platform_owner'].includes(role))) {
@@ -44,7 +45,7 @@ export async function POST(
 
     const readiness = workflowReadiness(workflow.workflow_key, workflow.integration_key, process.env, isN8nConfigured(), hasSupabaseAdminConfig());
     if (!readiness.ready) return NextResponse.json({ error: 'Workflow release is paused or its integration is not approved.', missingRequirements: readiness.missing }, { status: 409 });
-    if (!safeAutomationPayload(run.trigger_payload || {}) || !safeAutomationPayload(workflow.action_config || {})) {
+    if (!safeAutomationRunRequest(run.trigger_payload || {}) || !safeAutomationPayload(workflow.action_config || {})) {
       return NextResponse.json({ error: 'Run contains unsupported or sensitive payload fields. No request was sent.' }, { status: 400 });
     }
     const sentAt = new Date().toISOString();

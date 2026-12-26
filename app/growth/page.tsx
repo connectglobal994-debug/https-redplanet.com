@@ -56,8 +56,8 @@ export default function GrowthPage() {
             { name: 'Artist Plus', price: '$15 / month', detail: 'Expanded artist workspace, release planning and defined support allowance.' },
             { name: 'Label / Studio', price: 'From $49 / month', detail: 'Multi-member workspace and catalogue administration, scoped by agreement.' },
             { name: 'Music submission review', price: '$10 one-time', detail: 'One defined review and written feedback; no guarantee of acceptance or promotion.' },
-            { name: 'AI usage', price: 'Usage-based', detail: 'Small included allowance with disclosed top-ups and usage limits.' },
-          ].map((plan) => <article key={plan.name} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><h3 className="font-bold">{plan.name}</h3><p className="mt-3 text-2xl font-black text-white">{plan.price}</p><p className="mt-2 text-xs leading-5 text-neutral-400">{plan.detail}</p></article>)}
+            { name: 'AI membership', price: 'Free / $20 / $42', detail: 'Monthly USD membership plans with stated AI allowances.' },
+          ].map((plan) => <article key={plan.name} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><h3 className="font-bold">{plan.name}</h3><p className="mt-3 text-2xl font-black text-white">{plan.price}</p><p className="mt-2 text-xs leading-5 text-neutral-400">{plan.detail}</p><Link href={plan.name==='AI membership'?'/membership':plan.name==='Community'?'/account':'#connection-planner'} className="mt-5 inline-flex text-sm font-semibold text-neonCyan">{plan.name==='AI membership'?'Compare AI plans':plan.name==='Community'?'Create an account':'Discuss this offer'} →</Link></article>)}
         </div>
       </section>
       <section className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">

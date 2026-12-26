@@ -68,3 +68,14 @@ export function safeAutomationPayload(value: unknown): value is Record<string, u
   }
   return inspect(value, 0);
 }
+
+// Reject cross-site browser mutations. Server-to-server callbacks have a separate HMAC endpoint.
+export function automationSameOrigin(request: {headers:Headers;url:string}):boolean {
+  return request.headers.get('sec-fetch-site')!=='cross-site' && request.headers.get('origin')===new URL(request.url).origin;
+}
+// Live run requests accept only the fixed dashboard envelope. Workflow-specific
+// values must be reviewed and supplied by authorized configuration, not clients.
+export function safeAutomationRunRequest(value: unknown): boolean {
+  if(!safeAutomationPayload(value))return false;
+  return Object.keys(value).length===1 && Object.hasOwn(value,'source') && value.source==='red-planet-automations-dashboard';
+}

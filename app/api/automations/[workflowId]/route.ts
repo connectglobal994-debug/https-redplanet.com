@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { isN8nConfigured } from '@/lib/n8n';
-import { workflowReadiness } from '@/lib/automationReleasePolicy';
+import { workflowReadiness, automationSameOrigin } from '@/lib/automationReleasePolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +13,7 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ workflowId: string }> },
 ) {
+  if(!automationSameOrigin(request))return NextResponse.json({error:"Cross-origin request rejected."},{status:403});
   const identity = await getVerifiedRedPlanetRoles(request);
   if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
   if (!identity.roles.some((role) => ['administrator', 'platform_owner', 'department_manager'].includes(role))) {

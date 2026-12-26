@@ -17,10 +17,10 @@ export type RedPlanetN8nPayload = {
 function getN8nConfig() {
   const webhookUrl = process.env.N8N_WEBHOOK_URL?.trim();
   const secret = process.env.N8N_SHARED_SECRET;
-  if (!webhookUrl || !secret) return null;
+  if (!webhookUrl || !secret || secret.length < 32 || secret.trim() !== secret) return null;
   try {
     const parsed = new URL(webhookUrl);
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.hash) return null;
   } catch {
     return null;
   }

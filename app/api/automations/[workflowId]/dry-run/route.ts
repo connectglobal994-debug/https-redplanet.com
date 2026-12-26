@@ -1,12 +1,13 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {getVerifiedRedPlanetRoles} from '@/lib/roleAuthorization';
 import {hasSupabaseAdminConfig,supabaseAdmin} from '@/lib/supabaseAdmin';
-import {workflowReadiness,safeAutomationPayload} from '@/lib/automationReleasePolicy';
+import {workflowReadiness,safeAutomationPayload,automationSameOrigin} from '@/lib/automationReleasePolicy';
 import {isN8nConfigured} from '@/lib/n8n';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 export async function POST(request:NextRequest,context:{params:Promise<{workflowId:string}>}){
  const reply=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{'Cache-Control':'private,no-store'}});
+ if(!automationSameOrigin(request))return reply({error:"Cross-origin request rejected."},403);
  const identity=await getVerifiedRedPlanetRoles(request);
  if(!identity)return reply({error:'Sign in to access activation diagnostics.'},401);
  if(!identity.roles.some(r=>r==='administrator'||r==='platform_owner'))return reply({error:'Administrator access required.'},403);

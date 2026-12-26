@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import AutomationRehearsal from '@/components/AutomationRehearsal';
 import { useCallback, useEffect, useState } from 'react';
 
 type Workflow = {
@@ -173,11 +174,12 @@ export default function AutomationsPage() {
         </div>
 
         <section className="mt-7 grid gap-3 md:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Saved workflows</p><p className="mt-2 text-3xl font-semibold">{workflows.length}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Enabled</p><p className="mt-2 text-3xl font-semibold">{workflows.filter((workflow) => workflow.enabled && workflow.status === 'enabled').length}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">n8n connection</p><p className="mt-2 text-lg font-semibold">{integration.configured ? 'Configured' : 'Needs setup'}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Saved workflows</p><p className="mt-2 text-3xl font-semibold">{identity?.authenticated&&!loading?workflows.length:"—"}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Enabled</p><p className="mt-2 text-3xl font-semibold">{identity?.authenticated&&!loading?workflows.filter((workflow) => workflow.enabled && workflow.status === 'enabled').length:'—'}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">n8n connection</p><p className="mt-2 text-lg font-semibold">{identity?.authenticated&&!loading?(integration.configured ? 'Configured' : 'Needs setup'):'Sign in to check'}</p></div>
         </section>
 
+        {!loading&&!identity?.authenticated&&<p className="mt-4 text-sm text-neutral-400"><Link href="/account" className="font-semibold text-neonCyan">Sign in</Link> to view real workflow settings and approvals. Rehearsal is available below.</p>}
         <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -196,6 +198,8 @@ export default function AutomationsPage() {
           )}
           {identity?.authenticated && <p className="mt-3 text-[10px] text-neutral-500">Signed in roles: {(identity.roles || ['member']).join(', ')}</p>}
         </section>
+
+        <AutomationRehearsal/>
 
         {canApprove && (
           <section className="mt-8 rounded-2xl border border-neonCyan/20 bg-neonCyan/[0.025] p-5">
