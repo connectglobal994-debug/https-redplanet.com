@@ -1,0 +1,31 @@
+'use client';
+
+import {useState} from 'react';
+import {paperScenario,type PaperScenario} from '@/lib/paperScenario';
+const field='mt-1.5 w-full rounded-xl border border-white/15 bg-black/25 px-3 py-3 text-white focus:border-neonCyan focus:outline-none';
+const money=(n:number)=>n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
+type Recorded={id:string;symbol:string;side:string;loss:number;gain:number;entry:number;stop:number;target:number;units:number};
+export default function PaperScenarioDesk({cashBudget}:{cashBudget:number|null}){
+  const [symbol,setSymbol]=useState('Example asset');
+  const [side,setSide]=useState<PaperScenario['side']>('long');
+  const [entry,setEntry]=useState('100');const [stop,setStop]=useState('98');const [target,setTarget]=useState('104');const [units,setUnits]=useState('10');const [costs,setCosts]=useState('0');
+  const [rows,setRows]=useState<Recorded[]>([]);
+  const [notice,setNotice]=useState('');
+  const numeric={side,entry:Number(entry),stop:Number(stop),target:Number(target),units:Number(units),costs:Number(costs)};
+  const result=[entry,stop,target,units,costs].every(v=>v.trim()!=='')?paperScenario(numeric):null;
+  function record(){if(!result||!symbol.trim())return;setRows(r=>[{id:crypto.randomUUID(),symbol:symbol.trim(),side,loss:result.loss,gain:result.gain,entry:numeric.entry,stop:numeric.stop,target:numeric.target,units:numeric.units},...r].slice(0,20));setNotice('Scenario recorded in this session. No broker order was sent.');}
+  return <section id="paper-scenario" className="rounded-3xl border border-white/10 bg-[#11131c] p-5 sm:p-8 space-y-5">
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-2xl font-bold">Paper trade lab</h2><p className="mt-2 max-w-2xl text-sm text-neutral-400">Enter your own hypothetical USD-quoted prices and unit count. Compare the potential stop and target outcomes before recording a practice scenario.</p></div><span className="rounded-full border border-emerald-400/25 px-3 py-1.5 text-xs text-emerald-200">Simulation only</span></header>
+    <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+      <form onSubmit={e=>{e.preventDefault();record();}} className="grid gap-4 sm:grid-cols-2">
+        <label className="text-sm text-neutral-300">Instrument label<input className={field} value={symbol} maxLength={50} onChange={e=>setSymbol(e.target.value)} required/></label>
+        <label className="text-sm text-neutral-300">Direction<select className={field} value={side} onChange={e=>setSide(e.target.value as PaperScenario['side'])}><option value="long">Long / buy scenario</option><option value="short">Short / sell scenario</option></select></label>
+        {([['Entry price',entry,setEntry],['Stop price',stop,setStop],['Target price',target,setTarget],['Units (not broker lots)',units,setUnits],['Estimated total costs (USD)',costs,setCosts]] as const).map(([label,value,change])=><label className="text-sm text-neutral-300" key={label}>{label}<input className={field} type="number" min={label.includes('costs')?'0':'0.00000001'} max="1000000000" step="any" value={value} onChange={e=>change(e.target.value)} required/></label>)}
+        <button disabled={!result||!symbol.trim()} className="self-end rounded-xl bg-marsRed px-4 py-3 text-sm font-bold disabled:opacity-40">Record practice scenario</button>
+      </form>
+      <div className="rounded-2xl border border-white/10 bg-black/20 p-5"><h3 className="font-semibold">Scenario outcome</h3>{result?<><div className="mt-5 grid grid-cols-2 gap-3"><div className="rounded-xl bg-red-400/5 p-3"><p className="text-xs text-neutral-400">At stop, estimated loss</p><p className="mt-2 text-xl text-red-300 font-semibold tabular-nums">{money(result.loss)}</p></div><div className="rounded-xl bg-emerald-400/5 p-3"><p className="text-xs text-neutral-400">At target, net outcome</p><p className={'mt-2 text-xl font-semibold tabular-nums '+(result.gain<0?'text-red-300':'text-emerald-200')}>{money(result.gain)}</p></div><div className="rounded-xl bg-white/5 p-3"><p className="text-xs text-neutral-400">Notional exposure</p><p className="mt-2 text-lg font-semibold tabular-nums">{money(result.exposure)}</p></div><div className="rounded-xl bg-white/5 p-3"><p className="text-xs text-neutral-400">Net reward / risk</p><p className="mt-2 text-lg font-semibold tabular-nums">{result.ratio.toFixed(2)} : 1</p></div></div>{cashBudget!==null&&<p className={'mt-4 text-sm '+(result.loss>cashBudget?'text-amber-300':'text-neutral-300')}>Your entered scenario loss {result.loss>cashBudget?'exceeds':'is within'} the hypothetical per-trade budget of {money(cashBudget)}.</p>}</>:<p role="status" className="mt-4 text-sm text-amber-200">Enter valid prices and units. For long scenarios the stop must be below entry and target above; reverse those levels for short scenarios.</p>}<p className="mt-4 text-xs leading-5 text-neutral-500">No live quotes, actual fills, margin, leverage, contract multipliers or broker execution. Real losses can differ from this hypothetical calculation.</p></div>
+    </div>
+    {notice&&<p role="status" className="text-sm text-neonCyan">{notice}</p>}
+    <div className="border-t border-white/10 pt-5"><h3 className="font-semibold">Practice journal</h3><p className="mt-1 text-xs text-neutral-400">Session-only scenarios; refreshing clears the journal.</p>{rows.length?<div className="mt-3 overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm"><thead className="text-xs text-neutral-400"><tr>{['Instrument','Direction','Entry / stop / target','Units','Stop loss','Target net'].map(t=><th className="p-2" key={t}>{t}</th>)}</tr></thead><tbody>{rows.map(row=><tr key={row.id} className="border-t border-white/10"><td className="p-2">{row.symbol}</td><td className="p-2">{row.side}</td><td className="p-2 tabular-nums">{row.entry} / {row.stop} / {row.target}</td><td className="p-2">{row.units}</td><td className="p-2 text-red-300">{money(row.loss)}</td><td className="p-2">{money(row.gain)}</td></tr>)}</tbody></table></div>:<p className="mt-4 text-sm text-neutral-400">Record your first scenario using the ticket above.</p>}</div>
+  </section>;
+}

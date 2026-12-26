@@ -6,6 +6,7 @@
 // strict direct-answer formatting, zero question repetition, timeout resilience, and universal intelligence.
 
 import { NextRequest, NextResponse } from 'next/server';
+import { solveMathQuestion } from '@/lib/aiMath';
 import { RED_PLANET_SYSTEM_PROMPT } from '@/lib/redPlanetKnowledge';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
@@ -239,7 +240,7 @@ async function retrieveOfflineTraining(
   }));
   if (!ranked.length) {
     return {
-      answer: 'I couldn’t find a matching approved resource in the Red Planet knowledge library. Try a more specific question, browse the Academy, or use intelligent chat when a model is available.',
+      answer: 'I don’t have a verified answer to that question in Quick answers. Try a calculation or a Red Planet Academy topic, or switch to Model answers when available.',
       sources: [],
     };
   }
@@ -248,7 +249,7 @@ async function retrieveOfflineTraining(
     '## ' + resource.title + ' (' + resource.course_code + ')\n' + resource.body.trim().slice(0, 3200)
   );
   return {
-    answer: 'Here are the relevant passages from the approved Red Planet knowledge library.\n\n'
+    answer: 'Relevant material from the Red Planet Academy:\n\n'
       + excerpts.join('\n\n---\n\n')
       + '\n\nFor decisions, approvals or exceptions, confirm with your manager.',
     sources,
@@ -298,7 +299,7 @@ export async function POST(req: NextRequest) {
   const messages=incoming.map(m=>({...m,content:safeExternalText(m.content)}));
   const last=messages.at(-1)!.content;
   const config=mode==='model'?modelConfig(process.env):null;
-  if(mode==='model'&&(!config||!hasSupabaseAdminConfig()))return json({error:'Live model answers are paused or the provider and usage guard have not been approved. Reference mode is available.',status:'AI_NOT_READY'},503);
+  if(mode==='model'&&(!config||!hasSupabaseAdminConfig()))return json({error:'Live model answers are paused or the provider and usage guard have not been approved. Quick answers are available.',status:'AI_NOT_READY'},503);
   let conversationId:string, attachmentContext='',attachmentNames:string[]=[],attachmentIds:string[]=[],media:{mimeType:string;data:string}|null=null,hasMedia=false;
   const mediaAllowed=mediaProcessingAllowed(config?.provider,process.env.RP_AI_MULTIMODAL_ENABLED,body.allowMediaProcessing);
   try {
@@ -308,7 +309,13 @@ export async function POST(req: NextRequest) {
   }catch{return json({error:'Could not load an owned conversation or its private attachments.',status:'AI_STORAGE_UNAVAILABLE'},400);}
   if(mode==='reference'){
     try{
-      const userSaved=await persistChatMessage(req,userId,conversationId,'user',last,'reference_request',{attachmentIds});
+      // The deterministic calculator is independent of the training-table and external-provider availability.
+      const math=attachmentIds.length===0?solveMathQuestion(incoming.at(-1)!.content):null;
+      const userSaved=await persistChatMessage(req,userId,conversationId,'user',math?incoming.at(-1)!.content:last,'reference_request',{attachmentIds});
+      if(math){
+        const saved=await persistChatMessage(req,userId,conversationId,'assistant',math.reply,'deterministic_math');
+        return json({reply:math.reply,conversationId,source:'deterministic_math',mode:'math',sources:[],saved:userSaved&&saved});
+      }
       const offline=await retrieveOfflineTraining(req,last);
       const reply=offline.answer+(attachmentNames.length?'\n\nFiles remain stored privately. Live model mode and appropriate provider approval are required to analyse their contents.':'');
       const answerSaved=await persistChatMessage(req,userId,conversationId,'assistant',reply,'reference',{sources:offline.sources,attachmentIds});

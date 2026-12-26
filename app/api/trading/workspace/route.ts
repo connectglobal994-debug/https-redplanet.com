@@ -39,11 +39,12 @@ export async function GET(request: NextRequest) {
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Trading workspace read failed:', error instanceof Error ? error.message : 'unknown error');
-    return jsonError('Could not load the trading workspace. Confirm that the development database migrations are applied.', 503);
+    return jsonError('Could not load the trading workspace. Check the database configuration and migrations for this environment.', 503);
   }
 }
 
 export async function PUT(request: NextRequest) {
+  if (request.headers.get('sec-fetch-site')==='cross-site' || (request.headers.has('origin') && request.headers.get('origin')!==new URL(request.url).origin)) return jsonError('Cross-origin request rejected.',403);
   const userId = await getAuthenticatedUserId(request);
   if (!userId || !UUID.test(userId)) return jsonError('Sign in before changing trading preferences.', 401);
   if (!hasSupabaseAdminConfig()) return jsonError('Trading workspace storage is not configured.', 503);
@@ -94,6 +95,6 @@ export async function PUT(request: NextRequest) {
     }, { status: 200, headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Trading workspace update failed:', error instanceof Error ? error.message : 'unknown error');
-    return jsonError('Could not save trading preferences. Confirm that the development database migrations are applied.', 503);
+    return jsonError('Could not save trading preferences. Check the database configuration and migrations for this environment.', 503);
   }
 }

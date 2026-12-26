@@ -27,7 +27,16 @@ test('growth and trading have usable inputs without triggering external actions'
 test('chat navigation, user bubble alignment and explicit model choice survive redesign',()=>{
  const ai=file('app/ai/page.tsx');
  assert.match(ai,/lg:grid-cols-\[260px_minmax\(0,1fr\)\]/);
- assert.match(ai,/m.role === 'user' \? 'justify-start' : 'justify-end'/);
+ assert.match(ai,/m.role === 'user' \? 'justify-end' : 'justify-start'/);
  assert.match(ai,/allowExternalLLM:aiMode==='model'/);assert.match(ai,/Pins are kept on this device/);
  assert.match(ai,/Projects & research/);assert.match(ai,/VoiceRecorder/);
+});
+test('assistant and paper trade routes expose actionable controls and preserve consent',()=>{
+ const ai=file('app/ai/page.tsx'),chat=file('app/api/chat/route.ts'),paper=file('components/PaperScenarioDesk.tsx'),trading=file('app/trading/page.tsx');
+ assert.match(ai,/aria-controls="ai-chat-navigation"/);assert.match(ai,/data-message-role=\{m.role\}/);
+ assert.match(ai,/href="\/research"/);assert.match(ai,/href="\/account"/);assert.match(ai,/Quick answers/);
+ assert.match(chat,/solveMathQuestion\(incoming.at\(-1\)!\.content\)/);assert.match(chat,/source:'deterministic_math'/);
+ assert.match(chat,/usage protection could not be verified/);assert.match(chat,/allowExternalLLM===true/);
+ assert.match(paper,/Record practice scenario/);assert.match(paper,/No broker order was sent/);assert.match(trading,/href="#paper-scenario"/);
+ assert.doesNotMatch(paper,/fetch\(/);
 });

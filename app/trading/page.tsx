@@ -25,8 +25,8 @@ export default function TradingPage() {
     <section className="grid gap-4 lg:grid-cols-3">
       <article className={card}>
         <p className="text-xs uppercase tracking-widest text-neonCyan">01 / OUR TRADING BOT</p>
-        <h2 className="text-xl font-bold text-white">Python Mission Control V49</h2>
-        <p className={muted}>The supplied Streamlit application is a read-only operations dashboard for the RED PLANET Python engine: pipeline, risk guardian, account telemetry, positions, market scanner, charts, journal and system health.</p>
+        <h2 className="text-xl font-bold text-white">Python Mission Control</h2>
+        <p className={muted}>The Python Mission Control application is intended to be a read-only operations dashboard for the RED PLANET Python engine: pipeline, risk guardian, account telemetry, positions, market scanner, charts, journal and system health.</p>
         <div className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-3 text-sm text-amber-200">{missionUrl ? 'Mission Control endpoint configured. Verify private access before connecting users.' : 'Bot telemetry is not connected. No simulated balance or invented bot status is displayed.'}</div>
         {missionUrl ? <a href={missionUrl} target="_blank" rel="noreferrer" className="inline-flex rounded-lg bg-marsRed px-4 py-2.5 text-sm font-semibold text-white">Open Mission Control</a> : <p className="text-xs text-neutral-500">Set RED_PLANET_MISSION_CONTROL_URL only after deploying the service behind private authentication.</p>}
       </article>
@@ -34,7 +34,7 @@ export default function TradingPage() {
         <p className="text-xs uppercase tracking-widest text-neonCyan">02 / MANUAL TRADING</p>
         <h2 className="text-xl font-bold text-white">RED PLANET Markets</h2>
         <p className={muted}>Build the RED PLANET market terminal with instruments, charts, quotes, watchlists, order tickets, contract details and position monitoring. The exact broker and product adapters are configured independently.</p>
-        <a href="#demo-workbench" className="inline-flex rounded-lg border border-white/20 px-4 py-2.5 text-sm text-white">Open demo risk desk →</a><p className="text-xs text-neutral-500">Live market adapter pending.</p>
+        <a href="#demo-workbench" className="inline-flex rounded-lg border border-white/20 px-4 py-2.5 text-sm text-white">Open demo risk desk →</a> <a href="#paper-scenario" className="inline-flex mt-2 rounded-lg border border-white/20 px-4 py-2.5 text-sm text-white">Paper trade lab →</a><p className="text-xs text-neutral-500">Live market adapter pending.</p>
       </article>
       <article className={card}>
         <p className="text-xs uppercase tracking-widest text-neonCyan">03 / BOT ACCESS</p>

@@ -18,7 +18,7 @@ type SavedMessage = {id:string;role:'user'|'assistant';content:string;provider?:
 const CAREER_PROMPT = 'Act as a career preparation coach. Ask me what kind of work I want and what skills I actually have. Suggest a realistic learning plan and interview practice. Do not invent qualifications, guarantee a job, or submit any application.';
 const SUGGESTIONS=[{label:'Career coach',prompt:CAREER_PROMPT},{label:'Research',prompt:'Help me plan research on a topic, with clear questions and sources to verify.'},{label:'Creative',prompt:'Help me draft an original creative campaign brief for Red Planet.'},{label:'Engineering',prompt:'Help me create a deployment acceptance checklist for a web application.'},{label:'Learning',prompt:'Explain the next steps in learning automation and AI engineering.'}];
 
-const INITIAL_MESSAGES: Message[] = [{id:'m1',role:'assistant',content:"What would you like to explore today?"}];
+const INITIAL_MESSAGES: Message[] = [{id:'m1',role:'assistant',content:"What would you like to work on?"}];
 
 export default function RedPlanetAIPage() {
   const [messages, setMessages] = useState<Message[]>(INITIAL_MESSAGES);
@@ -46,10 +46,13 @@ export default function RedPlanetAIPage() {
   const [pinned,setPinned]=useState<string[]>([]);
   const [chatSearch,setChatSearch]=useState('');
   const [libraryOpen,setLibraryOpen]=useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [navigationOpen,setNavigationOpen]=useState(false);
+  const inputRef=useRef<HTMLTextAreaElement>(null);
+  const feedRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const feed=feedRef.current;
+    if(feed)feed.scrollTo({top:feed.scrollHeight,behavior:'smooth'});
   }, [messages, loading]);
 
   useEffect(() => {
@@ -64,7 +67,7 @@ export default function RedPlanetAIPage() {
         setAuthenticated(signedIn);
         setSessionReady(true);
         if (window.location.hash === '#career-coach') setInput(previous => previous || CAREER_PROMPT);
-        if (window.location.hash === '#math') setInput('Help me solve a math problem step by step, checking units and explaining the reasoning. My question is: ');
+        if (window.location.hash === '#math') setInput('Solve 2x + 3 = 11');
         if (window.location.hash === '#academy') setInput('Help me study the Red Planet operating standards. Explain one concept, then ask me a practice question.');
         if (!signedIn) {
           return;
@@ -181,7 +184,7 @@ export default function RedPlanetAIPage() {
       const r=await fetch('/api/ai/conversations/'+encodeURIComponent(id)+'/messages',{cache:'no-store'});
       const d=await r.json() as {messages?:SavedMessage[];error?:string};
       if(!r.ok||!Array.isArray(d.messages))throw new Error(d.error||'Could not load conversation.');
-      setConversationId(id);setMessages([...INITIAL_MESSAGES,...d.messages.map(m=>({...m,sources:m.metadata?.sources||[]}))]);setAiMode('reference');setAttachments([]);setMediaConsent(false);setAttachmentMessage('');setInput('');
+      setNavigationOpen(false);setConversationId(id);setMessages([...INITIAL_MESSAGES,...d.messages.map(m=>({...m,sources:m.metadata?.sources||[]}))]);setAiMode('reference');setAttachments([]);setMediaConsent(false);setAttachmentMessage('');setInput('');
     }catch(cause){setError(cause instanceof Error?cause.message:'Could not load conversation.');}finally{setHistoryBusy(false);}
   }
   function exportConversation(){
@@ -191,8 +194,8 @@ export default function RedPlanetAIPage() {
   async function copyAnswer(content:string){try{await navigator.clipboard.writeText(content);setNotice('Answer copied.');}catch{setNotice('Clipboard is unavailable; select the answer text to copy.');}}
   function startNewConversation() {
     if(!authenticated||loading||historyBusy||attachmentBusy)return;
-    setConversationId(null);setMessages(INITIAL_MESSAGES);setAttachments([]);setMediaConsent(false);
-    setError(null);setInput('');setAttachmentMessage('');setNotice('');setAiMode('reference');
+    setNavigationOpen(false);setConversationId(null);setMessages(INITIAL_MESSAGES);setAttachments([]);setMediaConsent(false);
+    setError(null);setInput('');setAttachmentMessage('');setNotice('');setAiMode('reference');inputRef.current?.focus();
   }
   function togglePin(id:string){
     if(!accountId)return;
@@ -268,9 +271,10 @@ export default function RedPlanetAIPage() {
   }
 
   const visibleChats=conversations.filter(c=>c.title.toLowerCase().includes(chatSearch.trim().toLowerCase())).sort((a,b)=>Number(pinned.includes(b.id))-Number(pinned.includes(a.id)));
-  return <main className="mx-auto w-full max-w-[1500px] px-3 py-5 sm:px-6">
+  return <main className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-6 pb-28">
+    <div className="mb-3 flex items-center justify-between gap-3 lg:hidden"><button type="button" aria-expanded={navigationOpen} aria-controls="ai-chat-navigation" onClick={()=>setNavigationOpen(v=>!v)} className="rounded-lg border border-white/15 px-3 py-2 text-sm">{navigationOpen?'Close chats':'☰ Chats & projects'}</button><button type="button" disabled={!authenticated||loading||historyBusy||attachmentBusy} onClick={startNewConversation} className="rounded-lg border border-white/15 px-3 py-2 text-sm font-semibold disabled:opacity-40">+ New chat</button></div>
     <div className="grid gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
-      <aside aria-label="Chat navigation" className="rounded-2xl border border-white/10 bg-[#11131b] p-4 lg:self-start lg:sticky lg:top-4">
+      <aside id="ai-chat-navigation" aria-label="Chat navigation" className={(navigationOpen?'block':'hidden')+' lg:block rounded-2xl border border-white/10 bg-[#11131b] p-4 lg:self-start lg:sticky lg:top-4'}>
         <a href="/ai" className="text-lg font-bold">Red Planet <span className="text-marsRed">AI</span></a>
         <button type="button" disabled={!authenticated||loading||historyBusy||attachmentBusy} onClick={startNewConversation} className="mt-5 w-full rounded-xl bg-marsRed px-4 py-3 text-left font-semibold disabled:opacity-40">+ New chat</button>
         <nav className="mt-5 space-y-1 text-sm">
@@ -285,37 +289,38 @@ export default function RedPlanetAIPage() {
         <div className="mt-5 border-t border-white/10 pt-4"><a href="/account" className="block rounded-lg px-3 py-2 text-sm hover:bg-white/10">{authenticated?'Account settings':'Sign in / Create account'}</a><a href="/membership" className="block rounded-lg px-3 py-2 text-sm font-semibold text-neonCyan hover:bg-white/10">Plans & billing →</a></div>
       </aside>
       <section id="assistant" className="min-w-0 space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Your thinking space</h1><p className="mt-1 text-sm text-neutral-400">{modelAvailable?'Model available · select to use external answers':'Knowledge library available after sign-in · live model not released'}</p></div>
-          <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" disabled={loading||historyBusy} onClick={()=>{setAiMode('reference');setMediaConsent(false);}} className={'rounded-lg border border-white/10 px-3 py-2 '+(aiMode==='reference'?'bg-white/10':'')}>Knowledge library</button><button type="button" disabled={!modelAvailable||loading||historyBusy} onClick={()=>setAiMode('model')} className={'rounded-lg border border-white/10 px-3 py-2 disabled:opacity-40 '+(aiMode==='model'?'bg-neonCyan/15 text-neonCyan':'')}>Intelligent chat</button></div>
+        <header className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold">Red Planet Assistant</h1><p className="mt-1 text-sm text-neutral-400">{!sessionReady?'Checking access…':!authenticated?'Sign in to start a conversation':modelAvailable?'Quick answers or a connected model':'Calculations and Academy references · model connection pending'}</p></div>
+          <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" aria-pressed={aiMode==='reference'} disabled={loading||historyBusy} onClick={()=>{setAiMode('reference');setMediaConsent(false);}} className={'rounded-lg border border-white/10 px-3 py-2 '+(aiMode==='reference'?'bg-white/10':'')}>Quick answers</button><button type="button" aria-pressed={aiMode==='model'} disabled={!modelAvailable||loading||historyBusy} onClick={()=>setAiMode('model')} className={'rounded-lg border border-white/10 px-3 py-2 disabled:opacity-40 '+(aiMode==='model'?'bg-neonCyan/15 text-neonCyan':'')}>Model answers</button></div>
         </header>
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-white/10 p-3 text-xs text-neutral-400">
           <span>{usage?(usage.tier==='basic'?'Recommended':usage.tier==='pro'?'Pro':'Free')+' · '+Math.max(0,usage.dayLimit-usage.dayUsed)+' / '+usage.dayLimit+' requests left today':'Usage not verified'}</span>
           {modelAvailable&&<span>{providers.find(p=>p.id===activeProvider)?.name||'Model configured'}</span>}
-          <label className="ml-auto">Answer style <select value={depth} disabled={loading||aiMode!=='model'} onChange={e=>setDepth(e.target.value as AnswerDepth)} className="rounded-lg border border-white/10 bg-obsidian p-2 text-white"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></label>
+          <label className="sm:ml-auto">Answer style <select value={depth} disabled={loading||aiMode!=='model'} onChange={e=>setDepth(e.target.value as AnswerDepth)} className="rounded-lg border border-white/10 bg-obsidian p-2 text-white"><option value="concise">Concise</option><option value="balanced">Balanced</option><option value="detailed">Detailed</option></select></label>
           <button type="button" disabled={messages.length<2||loading||historyBusy} onClick={exportConversation} className="rounded-lg border border-white/10 px-3 py-2 disabled:opacity-40">Export</button>
         </div>
         {notice&&<p role="status" className="text-xs text-neonCyan">{notice}</p>}
-        {messages.length<2&&<div className="flex flex-wrap gap-2">{[...SUGGESTIONS,{label:'Math tutor',prompt:'Teach me how to solve this math question step by step: '}].map(s=><button key={s.label} disabled={!authenticated||loading||historyBusy} onClick={()=>setInput(s.prompt)} className="rounded-full border border-white/10 px-3 py-2 text-xs hover:border-neonCyan disabled:opacity-40">{s.label}</button>)}</div>}
-        <div className="rounded-3xl border border-white/10 overflow-hidden flex flex-col bg-[#10121b] h-[min(680px,72vh)] min-h-[480px]">
+        <div className="rounded-3xl border border-white/10 overflow-hidden flex flex-col bg-[#10121b] h-[min(770px,76vh)] min-h-[490px]">
           
           {/* Chat Feed */}
-          <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6">
-            {messages.map((m) => (
-              <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-start' : 'justify-end'}`}>
+          <div ref={feedRef} role="log" aria-live="polite" aria-label="Conversation" className="flex-1 overflow-y-auto px-4 py-5 sm:px-8 space-y-6">
+            {messages.length===1&&<div className="mx-auto flex h-full min-h-48 max-w-xl flex-col items-center justify-center gap-5 text-center"><div className="grid h-12 w-12 place-items-center rounded-2xl border border-marsRed/30 bg-marsRed/10 text-xl text-marsRed">✦</div><h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">{INITIAL_MESSAGES[0]?.content}</h2><p className="text-sm text-neutral-400">Start with a question or choose a workspace.</p>{sessionReady&&!authenticated&&<a href="/account" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Sign in to start</a>}<div className="flex flex-wrap justify-center gap-2">{[{label:'Math tutor',prompt:'Solve 2x + 3 = 11'},{label:'Calculate',prompt:'What is 17% of 250?'},...SUGGESTIONS].map(s=><button key={s.label} disabled={!authenticated||loading||historyBusy} onClick={()=>{setInput(s.prompt);inputRef.current?.focus();}} className="rounded-full border border-white/15 px-3 py-2 text-xs hover:border-marsRed disabled:opacity-40">{s.label}</button>)}</div></div>}
+            {messages.filter(m=>m.id!=='m1').map((m) => (
+              <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                 <div
-                  className={`max-w-[85%] rounded-2xl px-5 py-4 text-sm leading-relaxed ${
+                  data-message-role={m.role} className={`max-w-[92%] sm:max-w-[85%] rounded-2xl px-4 py-3 text-sm sm:text-base leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-white/10 text-white'
+                      ? 'bg-marsRed/15 border border-marsRed/30 text-white'
                       : 'bg-[#171b26] border border-white/10 text-neutral-200'
                   }`}
                 >
                   {m.role === 'assistant' && (
                     <div className="text-[10px] text-neonCyan mb-1 uppercase tracking-widest font-bold">
-                      Red Planet
+                      Red Planet Assistant
                     </div>
                   )}
                   <div className="whitespace-pre-wrap break-words">{m.content}</div>
                   {m.role==='assistant'&&m.id!=='m1'&&<button type="button" onClick={()=>void copyAnswer(m.content)} className="mt-3 rounded-md border border-white/10 px-2 py-1 text-[10px] text-neutral-300 hover:text-white">Copy answer</button>}
+                  {(m.mode==='math'||m.provider==='deterministic_math')&&<p className="mt-2 text-xs text-emerald-300">Calculated directly</p>}
                   {m.sources && m.sources.length > 0 && (
                     <div className="mt-4 border-t border-white/10 pt-3">
                       <p className="mb-2 text-[10px] uppercase tracking-wider text-neonCyan">Retrieved training references</p>
@@ -328,8 +333,8 @@ export default function RedPlanetAIPage() {
                       </ul>
                     </div>
                   )}
-                  {m.mode === 'offline_reference' && (
-                    <p className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300">Knowledge library · retrieved source</p>
+                  {(m.mode === 'offline_reference'||m.provider==='reference') && (
+                    <p className="mt-3 text-[10px] uppercase tracking-wider text-emerald-300">Academy reference</p>
                   )}
                 </div>
               </div>
@@ -354,7 +359,7 @@ export default function RedPlanetAIPage() {
               </div>
             )}
 
-            <div ref={bottomRef} />
+
           </div>
 
           {/* Private text file attachments */}
@@ -374,25 +379,27 @@ export default function RedPlanetAIPage() {
               ))}
               {attachmentMessage && <span role="status" className="text-[10px] text-neonCyan">{attachmentMessage}</span>}
             </div>
-            {hasMedia&&<div className="my-3 text-xs text-neutral-300">{aiMode==='reference'?'Media stays in private storage; no external analysis in reference mode.':mediaAvailable?<label className="flex items-start gap-2"><input type="checkbox" checked={mediaConsent} onChange={e=>setMediaConsent(e.target.checked)}/> I consent to sending the attached audio/video to the configured Gemini model. Media may contain personal information and cannot be automatically redacted.</label>:'Live audio/video analysis is not enabled. Use Knowledge library to save the message privately.'}</div>}
+            {hasMedia&&<div className="my-3 text-xs text-neutral-300">{aiMode==='reference'?'Media stays in private storage; no external analysis in reference mode.':mediaAvailable?<label className="flex items-start gap-2"><input type="checkbox" checked={mediaConsent} onChange={e=>setMediaConsent(e.target.checked)}/> I consent to sending the attached audio/video to the configured Gemini model. Media may contain personal information and cannot be automatically redacted.</label>:'Live audio/video analysis is not enabled. Use Quick answers to save the message privately.'}</div>}
           </div>
           {/* Input Terminal */}
           <div className="border-t border-white/10 p-4 bg-obsidian/90 backdrop-blur flex gap-3 items-end">
             <textarea
+              ref={inputRef}
+              aria-label="Your question"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               maxLength={8000}
               disabled={!sessionReady || !authenticated || loading || historyBusy}
-              placeholder={aiMode==='model'?'Ask a question, draft a plan or analyse a document…':'Search the knowledge library…'}
+              placeholder={aiMode==='model'?'Ask a question, draft a plan or analyse a document…':'Ask a question or enter a calculation…'}
               rows={2}
-              className="flex-1 resize-none bg-deepSpace border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-neonCyan/50"
+              className="min-w-0 flex-1 resize-none bg-deepSpace border border-white/10 rounded-2xl px-4 py-3 text-sm text-white placeholder:text-neutral-500 focus:outline-none focus:border-neonCyan/50"
             />
             <button
               type="button"
               onClick={sendMessage}
               disabled={loading || historyBusy || attachmentBusy || (!input.trim()&&!attachments.length) || mediaBlocked || !sessionReady || !authenticated || (aiMode==='model'&&!modelAvailable)}
-              className="bg-neonCyan hover:bg-neonCyan/80 disabled:opacity-40 disabled:cursor-not-allowed text-deepSpace font-bold px-6 py-4 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-cyan"
+              className="bg-neonCyan hover:bg-neonCyan/80 disabled:opacity-40 disabled:cursor-not-allowed text-deepSpace font-bold px-4 sm:px-6 py-4 rounded-2xl text-xs uppercase tracking-wider transition-all shadow-cyan"
             >
               Send
             </button>
@@ -406,11 +413,11 @@ export default function RedPlanetAIPage() {
           </p>
         ) : (
           <p className="text-[11px] text-neutral-500 text-center">
-            {aiMode === 'reference' ? 'Knowledge library returns approved source excerpts, not generated answers.' : 'This mode sends the question, selected file excerpts, recent context and relevant approved references to the configured provider. Do not include confidential data, passwords or private keys.'}
+            {aiMode === 'reference' ? 'Quick answers calculates supported maths and retrieves approved Academy references. General model answers require a connected provider.' : 'This mode sends the question, selected file excerpts, recent context and relevant approved references to the configured provider. Do not include confidential data, passwords or private keys.'}
           </p>
         )}
 
-        <div className="rounded-xl border border-white/10 p-4"><button type="button" className="text-sm font-semibold" aria-expanded={libraryOpen} onClick={()=>setLibraryOpen(v=>!v)}>Research tools & voice capabilities {libraryOpen?'−':'+'}</button>{libraryOpen&&<div className="mt-3 space-y-2 text-sm text-neutral-400"><p><a href="/research" className="text-neonCyan underline">Open research projects</a> or <a href="/news" className="text-neonCyan underline">browse published news</a>. Live web and people search are not connected to chat.</p><p>Voice notes can be attached using the recorder; connected audio analysis requires your consent and an approved provider. Real-time phone calls are not enabled.</p><p><a href="/membership" className="text-neonCyan underline">Compare account limits and billing</a>.</p></div>}</div>
+        <div className="rounded-xl border border-white/10 p-4"><button type="button" className="text-sm font-semibold" aria-expanded={libraryOpen} onClick={()=>setLibraryOpen(v=>!v)}>Research & voice {libraryOpen?'−':'+'}</button>{libraryOpen&&<div className="mt-3 space-y-2 text-sm text-neutral-400"><p><a href="/research" className="text-neonCyan underline">Open research projects</a> or <a href="/news" className="text-neonCyan underline">browse published news</a>. Live web and people search are not connected to chat.</p><p>Voice notes can be attached using the recorder; connected audio analysis requires your consent and an approved provider. Real-time phone calls are not enabled.</p><p><a href="/membership" className="text-neonCyan underline">Compare account limits and billing</a>.</p></div>}</div>
       </section>
     </div>
   </main>;
