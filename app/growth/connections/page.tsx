@@ -81,6 +81,7 @@ export default function SocialConnectionsPage() {
     <h1 className="mt-3 text-4xl font-semibold md:text-5xl">Social command desk.</h1>
     <p className="mt-3 max-w-3xl text-sm leading-6 text-neutral-400">See which official integrations are ready, review connected accounts and submit content into an approval queue. Provider publishing and inbox sync remain disabled until credentials, permissions and verified workers are configured.</p>
 
+    <div className="mt-5 flex flex-wrap gap-3"><a href="/growth#connection-planner" className="rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Plan more accounts</a><a href="/membership" className="rounded-xl border border-white/15 px-5 py-3 text-sm">Plans & billing</a></div>
     <section className="mt-8 grid gap-4 sm:grid-cols-3">
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-2xl font-semibold">{platforms.length}</p><p className="mt-1 text-xs text-neutral-500">Listed providers</p></div>
       <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-2xl font-semibold">{connectedAccounts.length}</p><p className="mt-1 text-xs text-neutral-500">Connected accounts</p></div>
@@ -90,7 +91,7 @@ export default function SocialConnectionsPage() {
     <section className="mt-8">
       <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-[10px] uppercase tracking-widest text-neonCyan">Provider registry</p><h2 className="mt-1 text-2xl font-semibold">Connection availability</h2></div><span className="text-xs text-neutral-500">Official APIs only · no password collection</span></div>
       <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {platforms.map((platform) => <article key={platform.platform} className="rounded-2xl border border-white/10 bg-white/[0.03] p-5">
+        {platforms.map((platform) => <article id={platform.platform} key={platform.platform} className="scroll-mt-24 rounded-2xl border border-white/10 bg-white/[0.03] p-5">
           <div className="flex flex-wrap items-start justify-between gap-2"><h3 className="font-semibold">{platform.display_name}</h3><span className="rounded-full border border-amber-400/30 px-2.5 py-1 text-[10px] uppercase tracking-wider text-amber-200">{statusLabel(platform.integration_status)}</span></div>
           <p className="mt-3 text-sm leading-6 text-neutral-400">{platform.notes}</p>
           <div className="mt-4 flex gap-2 text-[10px] text-neutral-500"><span className={platform.supports_publishing ? 'text-emerald-300' : ''}>Publishing {platform.supports_publishing ? 'available' : 'not enabled'}</span><span>·</span><span className={platform.supports_inbox ? 'text-emerald-300' : ''}>Inbox {platform.supports_inbox ? 'available' : 'not enabled'}</span></div>

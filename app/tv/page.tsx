@@ -52,7 +52,7 @@ interface TVArticle {
 const DEFAULT_CHANNEL: BroadcastChannel = {
   id: 'no-channel',
   title: 'No published channel available',
-  subtitle: 'The TV catalogue is connected. A producer must publish a channel to start broadcasting.',
+  subtitle: 'A producer must publish a channel to start broadcasting.',
   description: null,
   category: 'general',
   channelType: 'on_demand',
@@ -73,7 +73,8 @@ export default function RedPlanetTVPage() {
   const [activeChannel, setActiveChannel] = useState<BroadcastChannel>(DEFAULT_CHANNEL);
   const [playback,setPlayback]=useState<'waiting'|'playing'|'paused'|'error'>('waiting');
   const [showLyricsModal, setShowLyricsModal] = useState(false);
-  const chatMessages: { user: string; text: string }[] = [];
+  const [channelQuery,setChannelQuery]=useState("");
+  const filteredChannels=channels.filter(c=>(c.title+" "+c.category+" "+(c.currentProgram?.title||"")).toLowerCase().includes(channelQuery.trim().toLowerCase()));
   const scheduledPrograms = channels
     .flatMap((channel) => channel.programs.map((program) => ({ ...program, channelTitle: channel.title })))
     .filter((program) => Boolean(program.scheduledAt))
@@ -164,6 +165,7 @@ export default function RedPlanetTVPage() {
               </div>
 
             {/* Channel Selector Tray */}
+            <div className="flex flex-wrap items-center gap-3"><h2 className="font-semibold">Browse channels</h2><input aria-label="Search TV channels" value={channelQuery} onChange={e=>setChannelQuery(e.target.value)} placeholder="Search channel or programme" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-sm"/></div>
             <div id="channels" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {channels.length === 0 ? (
                 <div className="sm:col-span-2 lg:col-span-4 rounded-2xl border border-dashed border-white/15 p-6 text-center text-xs text-neutral-400">
@@ -173,7 +175,7 @@ export default function RedPlanetTVPage() {
                       ? 'TV catalogue unavailable. The server connection needs attention.'
                       : 'No published TV channels yet. A TV producer must publish a channel and programme.'}
                 </div>
-              ) : channels.map((channel) => {
+              ) : filteredChannels.length===0 ? <p className="col-span-full text-sm text-neutral-400">No matching channels.</p> : filteredChannels.map((channel) => {
                 const isActive = activeChannel.id === channel.id;
                 return (
                   <button
@@ -200,39 +202,11 @@ export default function RedPlanetTVPage() {
             </div>
           </div>
 
-          {/* Right Column: Live Syndicate Chat & Neural Feed */}
-          <div className="glass-panel rounded-3xl border border-white/15 p-5 flex flex-col justify-between h-[500px] lg:h-auto bg-obsidian/80">
-            <div className="space-y-3 pb-3 border-b border-white/10">
-              <div className="flex justify-between items-center">
-                <span className="text-xs uppercase font-bold text-marsRed">💬 Syndicate Broadcast Chat</span>
-                <span className="text-[10px] text-amber-300 flex items-center gap-1">
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-300" />
-                  Chat not connected
-                </span>
-              </div>
-              <p className="text-[10px] text-neutral-400">Encrypted transmission channel for syndicate members, founders, and visitors.</p>
-            </div>
-
-            {/* Chat Messages Log */}
-            <div className="flex-1 overflow-y-auto py-4 space-y-3 pr-1">
-              {chatMessages.length === 0 ? (
-                <p className="text-xs text-neutral-400 leading-relaxed">
-                  Audience chat has no live backend connection yet. Messages are not being sent or stored here.
-                </p>
-              ) : chatMessages.map((msg, i) => (
-                <div key={i} className="text-xs space-y-0.5">
-                  <div className="flex justify-between items-center">
-                    <span className="font-bold text-neonCyan">{msg.user}</span>
-                  </div>
-                  <p className="text-neutral-300 text-[11px] leading-relaxed">{msg.text}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="pt-3 border-t border-white/10 text-[10px] text-neutral-500">
-              Moderated community chat will appear here when its backend and moderation controls are deployed.
-            </div>
-          </div>
+          <aside className="rounded-3xl border border-white/10 bg-[#10131c] p-5 space-y-5">
+            <div><h2 className="text-xl font-semibold">Now showing</h2><p className="mt-2 text-sm text-neutral-300">{activeChannel.currentProgram?.title||'No published programme selected'}</p><p className="mt-2 text-sm text-neutral-400">{activeChannel.currentProgram?.description||activeChannel.description||'Explore the published channel catalogue.'}</p></div>
+            <div className="border-t border-white/10 pt-4"><h3 className="text-sm font-semibold">Explore RNN</h3><nav className="mt-3 space-y-2 text-sm"><a href="#channels" className="block rounded-xl border border-white/10 p-3 hover:border-neonCyan">Browse channels →</a><a href="#schedule" className="block rounded-xl border border-white/10 p-3 hover:border-neonCyan">Broadcast schedule →</a><Link href="/news" className="block rounded-xl border border-white/10 p-3 hover:border-neonCyan">Newsroom →</Link><Link href="/ai#math" className="block rounded-xl border border-white/10 p-3 hover:border-neonCyan">Study & math assistant →</Link><Link href="/listen" className="block rounded-xl border border-white/10 p-3 hover:border-neonCyan">Listen to music →</Link></nav></div>
+            <p className="text-xs text-neutral-500">Community chat requires a moderated messaging service and is not enabled.</p>
+          </aside>
 
         </div>
 

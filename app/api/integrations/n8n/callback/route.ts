@@ -1,3 +1,6 @@
+import {after} from 'next/server';
+import {readWorkflowSummary} from '@/lib/workflowSummary';
+import {syncNotionSnapshot} from '@/lib/composioConnection';
 import { NextRequest, NextResponse } from 'next/server';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import {safeAutomationPayload} from '@/lib/automationReleasePolicy';
@@ -49,6 +52,15 @@ export async function POST(request: NextRequest) {
     }, new Date().toISOString());
     if (outcome === 'not_found') return NextResponse.json({ error: 'Workflow run not found.' }, { status: 404 });
     if (outcome === 'conflict') return NextResponse.json({ error: 'Callback conflicts with the current run state.' }, { status: 409 });
+    if(outcome==='updated' && status!=='running' && process.env.RP_NOTION_SYNC_ON_COMPLETION==='true'){
+      // A failed projection never replays an approved workflow. The desk can refresh it manually.
+      after(async()=>{
+        try {
+          const {snapshot}=await readWorkflowSummary(supabaseAdmin,process.env.VERCEL_ENV);
+          if(!(await syncNotionSnapshot(snapshot)).synced)console.warn('Notion status sync was not confirmed.');
+        } catch { console.warn('Notion status sync failed. Refresh it from the automation desk.'); }
+      });
+    }
     return NextResponse.json({ ok: true, runId, status, duplicate: outcome === 'duplicate' });
   } catch (error) {
     console.error('n8n callback update failed');

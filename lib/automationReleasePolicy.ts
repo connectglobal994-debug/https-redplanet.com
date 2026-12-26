@@ -43,7 +43,11 @@ export function workflowReadiness(key: string, integration: string, env: Environ
       require('RP_TRADING_API_URL','RP_TRADING_API_SECRET');
       if (env.RP_TRADING_MONITOR_MODE !== 'demo_read_only') missing.push('Explicit demo read-only trading monitor');
       break;
-    case 'whatsapp_cloud_api': require('WHATSAPP_ACCESS_TOKEN','WHATSAPP_PHONE_NUMBER_ID','WHATSAPP_VERIFY_TOKEN','WHATSAPP_APP_SECRET'); break;
+    case 'whatsapp_cloud_api':
+      require('WHATSAPP_PHONE_NUMBER_ID','WHATSAPP_VERIFY_TOKEN','WHATSAPP_APP_SECRET','WHATSAPP_REVIEWER_USER_ID',
+        'COMPOSIO_API_KEY','COMPOSIO_WORKSPACE_USER_ID','COMPOSIO_WHATSAPP_AUTH_CONFIG_ID');
+      if(env.RP_WHATSAPP_INBOUND_ENABLED!=='true')missing.push('WhatsApp inbox is paused');
+      break;
     default: missing.push('No integration readiness policy'); break;
   }
   return { ready: missing.length === 0, missing };
@@ -67,4 +71,15 @@ export function safeAutomationPayload(value: unknown): value is Record<string, u
     });
   }
   return inspect(value, 0);
+}
+
+// Reject cross-site browser mutations. Server-to-server callbacks have a separate HMAC endpoint.
+export function automationSameOrigin(request: {headers:Headers;url:string}):boolean {
+  return request.headers.get('sec-fetch-site')!=='cross-site' && request.headers.get('origin')===new URL(request.url).origin;
+}
+// Live run requests accept only the fixed dashboard envelope. Workflow-specific
+// values must be reviewed and supplied by authorized configuration, not clients.
+export function safeAutomationRunRequest(value: unknown): boolean {
+  if(!safeAutomationPayload(value))return false;
+  return Object.keys(value).length===1 && Object.hasOwn(value,'source') && value.source==='red-planet-automations-dashboard';
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
-import { safeAutomationPayload, automationReleaseEnabled, workflowReadiness } from '@/lib/automationReleasePolicy';
+import { safeAutomationRunRequest, automationReleaseEnabled, workflowReadiness, automationSameOrigin } from '@/lib/automationReleasePolicy';
 
 import {isN8nConfigured} from '@/lib/n8n';
 import {hasSupabaseAdminConfig} from '@/lib/supabaseAdmin';
@@ -20,6 +20,7 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ workflowId: string }> },
 ) {
+  if(!automationSameOrigin(request))return NextResponse.json({error:"Cross-origin request rejected."},{status:403});
   const userId = await getAuthenticatedUserId(request);
   const url = baseUrl();
   const key = publicKey();
@@ -35,7 +36,7 @@ export async function POST(
   catch { return NextResponse.json({ error: 'A valid JSON body is required.' }, { status: 400 }); }
 
   const payload = body.payload === undefined ? {} : body.payload;
-  if (!safeAutomationPayload(payload)) return NextResponse.json({ error: 'Invalid or sensitive workflow payload.' }, { status: 400 });
+  if (!safeAutomationRunRequest(payload)) return NextResponse.json({ error: 'Invalid or sensitive workflow payload.' }, { status: 400 });
   if (!automationReleaseEnabled(process.env)) return NextResponse.json({ error: 'Workflow execution is paused.' }, { status: 409 });
   try {
     const workflowResponse = await fetch(

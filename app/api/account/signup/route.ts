@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server.js';
+import { databaseTargetAllowed } from '../../../../lib/deploymentDatabase.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ function confirmationUrl(): string | null {
 }
 
 export async function POST(request: NextRequest) {
+  if (!databaseTargetAllowed(process.env, new URL(request.url).hostname)) return privateJson({ error: 'Production account configuration is not ready.' }, { status: 503 });
   const origin = request.headers.get('origin');
   if (request.headers.get('sec-fetch-site') === 'cross-site' || (origin && origin !== new URL(request.url).origin)) return privateJson({ error: 'Cross-origin account request rejected.' }, { status: 403 });
   const url = process.env.SUPABASE_URL?.replace(/\/$/, '');

@@ -1,5 +1,7 @@
 # Red Planet — Implementation Roadmap
 
+> **2026-12-26 engineering update:** This document preserves the original roadmap and historical draft provider/pricing assumptions. The current product direction is Stripe-only new checkout, Free USD 0 / Recommended USD 20 monthly / Pro USD 42 monthly, with sandbox verification and production readiness still gated. The repository has been renamed to `connectglobal994-debug/www.xxxredplanet.com`. See [Experience, account and careers candidate](engineering/EXPERIENCE_AUTH_CAREERS_20261226.md) and [Stripe sandbox acceptance](engineering/STRIPE_BILLING_SANDBOX.md) for current implementation, tests and open release gates.
+
 **Status:** Approved product direction; implementation plan, not a claim that integrations are live.  
 **Primary repository:** `connectglobal994-debug/https-redplanet.com`  
 **Primary branch:** `main`

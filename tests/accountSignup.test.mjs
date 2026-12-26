@@ -7,12 +7,12 @@ test('signup confirmation points to the canonical domain and does not trust requ
   const originalFetch = globalThis.fetch;
   const keys = ['SUPABASE_URL','SUPABASE_PUBLISHABLE_KEY','NODE_ENV','VERCEL_ENV','NEXT_PUBLIC_SITE_URL'];
   const env = Object.fromEntries(keys.map(k => [k,process.env[k]]));
-  Object.assign(process.env,{SUPABASE_URL:'https://auth-test.invalid',SUPABASE_PUBLISHABLE_KEY:'test-public',NODE_ENV:'production',VERCEL_ENV:'production',NEXT_PUBLIC_SITE_URL:'https://old-domain.invalid'});
+  Object.assign(process.env,{SUPABASE_URL:'https://zvrlblrjrjklypxwjkyf.supabase.co',SUPABASE_PUBLISHABLE_KEY:'test-public',NODE_ENV:'production',VERCEL_ENV:'production',NEXT_PUBLIC_SITE_URL:'https://old-domain.invalid'});
   try {
     globalThis.fetch = async (url, init) => {
       const endpoint = new URL(url);
       assert.equal(endpoint.searchParams.get('redirect_to'),'https://www.xxxredplanet.com/account');
-      assert.equal(endpoint.origin,'https://auth-test.invalid');
+      assert.equal(endpoint.origin,'https://zvrlblrjrjklypxwjkyf.supabase.co');
       assert.equal(JSON.parse(init.body).data.full_name,'Test Member');
       return Response.json({id:'test-id'});
     };

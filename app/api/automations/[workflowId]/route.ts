@@ -1,8 +1,10 @@
+import {verifyComposioWhatsAppNumber} from '@/lib/composioConnection';
+import {whatsAppInboundConfigured} from '@/lib/whatsappInbound';
 import { NextRequest, NextResponse } from 'next/server';
 import { getVerifiedRedPlanetRoles } from '@/lib/roleAuthorization';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
 import { isN8nConfigured } from '@/lib/n8n';
-import { workflowReadiness } from '@/lib/automationReleasePolicy';
+import { workflowReadiness, automationSameOrigin } from '@/lib/automationReleasePolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +15,7 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ workflowId: string }> },
 ) {
+  if(!automationSameOrigin(request))return NextResponse.json({error:"Cross-origin request rejected."},{status:403});
   const identity = await getVerifiedRedPlanetRoles(request);
   if (!identity) return NextResponse.json({ error: 'Account roles could not be verified.' }, { status: 503 });
   if (!identity.roles.some((role) => ['administrator', 'platform_owner', 'department_manager'].includes(role))) {
@@ -41,6 +44,10 @@ export async function PATCH(
     if (status === 'enabled') {
       const readiness = workflowReadiness(rows[0].workflow_key, rows[0].integration_key, process.env, isN8nConfigured(), hasSupabaseAdminConfig());
       if (!rows[0].requires_approval || !readiness.ready) return NextResponse.json({ error: 'This workflow is not released for approval-first execution.', missingRequirements: readiness.missing }, { status: 409 });
+      if(rows[0].workflow_key==='whatsapp_inquiry_triage' && (!whatsAppInboundConfigured() ||
+        !(await verifyComposioWhatsAppNumber().catch(()=>({verified:false}))).verified)){
+        return NextResponse.json({error:'Confirm the configured WhatsApp Business number through Composio first.'},{status:409});
+      }
     }
     const updated = await supabaseAdmin<Array<{ id: string; workflow_key: string; status: string; enabled: boolean }>>(
       'rp_automation_workflows?id=eq.' + workflowId,

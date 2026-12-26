@@ -1,3 +1,4 @@
+import { databaseTargetAllowed } from './deploymentDatabase.mjs';
 const SUPABASE_URL = process.env.SUPABASE_URL?.replace(/\/$/, '');
 
 // Prefer modern opaque secret keys. Keep the legacy service-role fallback during migration.
@@ -20,11 +21,11 @@ function setApiKeyHeaders(headers: Headers, key: string) {
 }
 
 export function hasSupabaseAdminConfig() {
-  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY);
+  return Boolean(SUPABASE_URL && SUPABASE_SERVICE_ROLE_KEY && databaseTargetAllowed(process.env));
 }
 
 export async function supabaseAdmin<T>(path: string, init: RequestInit = {}): Promise<T> {
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !databaseTargetAllowed(process.env)) {
     throw new Error('Supabase server configuration is missing');
   }
   const headers = new Headers(init.headers);
@@ -49,7 +50,7 @@ export async function supabaseAdmin<T>(path: string, init: RequestInit = {}): Pr
 }
 
 export function hasSupabasePublicConfig() {
-  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
+  return Boolean(SUPABASE_URL && SUPABASE_ANON_KEY && databaseTargetAllowed(process.env));
 }
 
 /**
@@ -58,7 +59,7 @@ export function hasSupabasePublicConfig() {
  * for inserts, updates, deletes, administrator workflows, or private user data.
  */
 export async function supabasePublic<T>(path: string): Promise<T> {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !databaseTargetAllowed(process.env)) {
     throw new Error('Supabase public configuration is missing');
   }
 

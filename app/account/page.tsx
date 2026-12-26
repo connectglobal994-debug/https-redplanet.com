@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { RESEND_COOLDOWN_KEY, retryDeadline, restoredRetryDeadline, emailErrorKind } from '@/lib/accountEmailRetry';
 
 type Identity = {
   authenticated: boolean;
@@ -18,6 +19,7 @@ type BrowserAuth = {
   getSession: () => Promise<Identity>;
   signIn: (email: string, password: string) => Promise<Identity>;
   signUp: (email: string, password: string, fullName: string) => Promise<Identity & { confirmationRequired?: boolean; message?: string }>;
+  resendConfirmation: (email: string) => Promise<{ ok: boolean }>;
   signOut: () => Promise<{ ok: boolean }>;
 };
 
@@ -42,13 +44,15 @@ function roleLabel(roles: string[]) {
 }
 
 function workspaceHref(identity: Identity) {
-  if (identity.roles.some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role))) {
+  if (identity.isAdministrator) return '/control-center';
+  if (identity.roles.some((role) => ['editor', 'moderator'].includes(role))) {
     return '/team-portal.html';
   }
-  return '/workspace.html';
+  return '/workspace';
 }
 
 export default function AccountPage() {
+  const [adminEntry, setAdminEntry] = useState(false);
   const [mode, setMode] = useState<'signin' | 'signup'>('signin');
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -61,6 +65,33 @@ export default function AccountPage() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendUntil, setResendUntil] = useState(0);
+  const [now, setNow] = useState(0);
+  const resendSeconds = Math.max(0, Math.ceil((resendUntil - now) / 1000));
+
+  useEffect(() => {
+    if (!resendUntil) return;
+    const timer = window.setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= resendUntil) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendUntil]);
+
+  useEffect(() => {
+    const time = Date.now();
+    setNow(time);
+    try { setResendUntil(restoredRetryDeadline(window.sessionStorage.getItem(RESEND_COOLDOWN_KEY), time)); } catch { /* storage unavailable */ }
+  }, []);
+  const startResendCooldown = (retryAfter?: unknown) => {
+    const time = Date.now();
+    const deadline=retryDeadline(time,retryAfter);
+    setNow(time);
+    setResendUntil(deadline);
+    try { window.sessionStorage.setItem(RESEND_COOLDOWN_KEY,String(deadline)); } catch { /* optional browser storage */ }
+  };
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
 
@@ -84,6 +115,13 @@ export default function AccountPage() {
   useEffect(() => {
     let active = true;
     const accountWindow = window as AccountWindow;
+    const url = new URL(window.location.href);
+    const requestedAdmin = url.searchParams.get('admin') === '1';
+    setAdminEntry(requestedAdmin);
+    const linkError = url.searchParams.get('error_code') || new URLSearchParams(url.hash.slice(1)).get('error_code');
+    if (linkError === 'otp_expired' || linkError === 'access_denied') {
+      setError('This confirmation link is expired or unavailable. Enter your email and request a new link below.');
+    }
 
     const loadSession = async () => {
       if (!active) return;
@@ -103,6 +141,10 @@ export default function AccountPage() {
           isAdministrator: result.isAdministrator === true,
         };
         setIdentity(nextIdentity);
+        if (requestedAdmin && nextIdentity.authenticated && nextIdentity.isAdministrator) {
+          window.location.replace('/control-center');
+          return;
+        }
         if (nextIdentity.authenticated) await loadProfile();
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Could not verify your account session.');
@@ -139,7 +181,7 @@ export default function AccountPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || resendBusy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const submittedEmail = String(data.get('email') || '').trim().toLowerCase();
@@ -176,6 +218,10 @@ export default function AccountPage() {
         setIdentity(nextIdentity);
         form.reset();
         setShowPassword(false);
+        if (nextIdentity.isAdministrator) {
+          window.location.replace('/control-center');
+          return;
+        }
         await loadProfile();
         setStatus('Signed in successfully.');
       } else {
@@ -183,6 +229,8 @@ export default function AccountPage() {
         if (result.confirmationRequired) {
           form.reset();
           setShowPassword(false);
+          setMode('signin');
+          startResendCooldown();
           setStatus(result.message || 'Check your email to confirm your account before signing in.');
         } else {
           const nextIdentity = {
@@ -200,9 +248,54 @@ export default function AccountPage() {
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
+      const kind = emailErrorKind(cause);
+      if (kind === 'unconfirmed') {
+        setError('Your email is not confirmed. Request a new confirmation link below, then sign in again.');
+      } else if (kind === 'rate-limit') {
+        startResendCooldown((cause as {retryAfter?: unknown}|null)?.retryAfter);
+        setError('The email provider is rate-limiting requests. Wait for the countdown; if the provider has an hourly limit, it may require a longer wait.');
+      } else if (kind === 'delivery') {
+        setError('The email provider rejected delivery. The service administrator must check sender and SMTP settings.');
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
+      }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (busy || resendBusy || resendSeconds > 0) return;
+    const target = email.trim().toLowerCase();
+    if (target.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setStatus('');
+      setError('Enter your email address above to request a confirmation link.');
+      return;
+    }
+    const auth = (window as AccountWindow).rpAccountAuth;
+    if (!auth?.resendConfirmation) {
+      setError('The secure account service is not ready. Refresh the page and try again.');
+      return;
+    }
+    setResendBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      await auth.resendConfirmation(target);
+      startResendCooldown();
+      setStatus('If this address has an unconfirmed account, a new confirmation email has been requested. Check your inbox and spam folder; use the latest link.');
+    } catch (cause) {
+      const kind=emailErrorKind(cause);
+      if (kind === 'rate-limit') {
+        startResendCooldown((cause as {retryAfter?: unknown}|null)?.retryAfter);
+        setError('The email provider is limiting requests. Wait for the countdown; an hourly provider limit may require a longer wait.');
+      } else if (kind === 'delivery') {
+        setError('The email provider rejected delivery. Sender or SMTP configuration needs attention.');
+      } else {
+        setError('A confirmation email could not be requested. Check the address and try again later.');
+      }
+    } finally {
+      setResendBusy(false);
     }
   }
 
@@ -257,15 +350,16 @@ export default function AccountPage() {
   return (
     <main className="min-h-screen bg-obsidian px-4 py-10 text-white sm:px-6 sm:py-16">
       <section className="mx-auto max-w-lg rounded-2xl border border-white/15 border-t-marsRed/70 bg-[#111116] p-6 shadow-2xl sm:p-9">
-        <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">Red Planet Account</p>
+        <p className="text-xs uppercase tracking-[0.25em] text-neonCyan">{adminEntry ? "Red Planet Administration" : "Red Planet Account"}</p>
         <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-          {!authReady ? 'Checking your account' : identity.authenticated ? 'Account connected' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
+          {!authReady ? 'Checking your account' : identity.authenticated ? 'Account connected' : adminEntry ? 'Administrator sign in' : mode === 'signin' ? 'Welcome back' : 'Create your account'}
         </h1>
 
         {!authReady ? (
           <p className="mt-6 text-sm text-neutral-400">Restoring your saved sign-in session…</p>
         ) : identity.authenticated ? (
           <div className="mt-6 space-y-4">
+            {adminEntry && !identity.isAdministrator && <div role="alert" className="rounded-xl border border-amber-400/30 bg-amber-400/5 p-4 text-sm text-amber-200">This account does not have administrator permissions. Sign out and use your authorized administrator account, or ask the platform owner to review your role.</div>}
             <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4">
               <p className="text-sm font-semibold text-emerald-300">You are signed in</p>
               <p className="mt-1 break-all text-xs text-neutral-300">{identity.user?.email || 'Red Planet account'}</p>
@@ -288,8 +382,9 @@ export default function AccountPage() {
               </button>
             </form>
 
+            <a href="/membership" className="block rounded-xl border border-white/15 px-5 py-3 text-center text-sm font-semibold">Membership & billing</a>
             <a href={workspaceHref(identity)} className="block rounded-xl bg-marsRed px-5 py-3 text-center text-sm font-semibold">
-              {identity.isAdministrator ? 'Open team workspace' : 'Open my workspace'}
+              {identity.isAdministrator ? 'Open Control Center' : 'Open my workspace'}
             </a>
             <a href="/join-team" className="block rounded-xl border border-white/15 px-5 py-3 text-center text-sm font-semibold hover:border-neonCyan">Team applications &amp; agreements</a>
             {identity.roles.some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role)) && (
@@ -303,6 +398,7 @@ export default function AccountPage() {
           </div>
         ) : (
           <form onSubmit={submit} className="mt-6 space-y-4">
+            {adminEntry && <p className="text-sm text-neutral-400">Use your authorized administrator account. The server verifies your role before opening the Control Center.</p>}
             {mode === 'signup' && (
               <label className="block text-xs text-neutral-400">Full name
                 <input name="fullName" autoComplete="name" required minLength={2} value={fullName} onChange={(event) => setFullName(event.target.value)} className="mt-2 w-full rounded-lg border border-white/10 bg-black/30 px-3 py-3 text-sm text-white" />
@@ -321,12 +417,19 @@ export default function AccountPage() {
             </div>
             {error && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{error}</p>}
             {status && <p role="status" className="rounded-lg border border-neonCyan/20 bg-neonCyan/5 p-3 text-xs text-neonCyan">{status}</p>}
-            <button disabled={busy} className="w-full rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">
+            <button disabled={busy || resendBusy} className="w-full rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">
               {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
             </button>
-            <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setStatus(''); setError(''); }} className="w-full text-sm text-neonCyan">
+            <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+              <p className="text-xs text-neutral-300">Didn’t receive your verification email?</p>
+              <button type="button" disabled={busy || resendBusy || resendSeconds > 0} onClick={() => void resendConfirmation()} className="mt-2 w-full rounded-lg border border-neonCyan/40 px-3 py-2.5 text-sm font-semibold text-neonCyan hover:bg-neonCyan/5 disabled:opacity-40">
+                {resendBusy ? 'Requesting email…' : resendSeconds > 0 ? 'Resend available in ' + resendSeconds + 's' : 'Resend confirmation email'}
+              </button>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-400">Already confirmed? Sign in with your password. Verification links are only needed for unconfirmed accounts.</p>
+            </div>
+            {adminEntry ? <a href="/account" className="block text-center text-sm text-neonCyan">Return to member sign-in</a> : <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setStatus(''); setError(''); }} className="w-full text-sm text-neonCyan">
               {mode === 'signin' ? 'New to Red Planet? Create an account' : 'Already registered? Sign in'}
-            </button>
+            </button>}
             <p className="text-[11px] leading-5 text-neutral-500">Use your own verified account. Administrator and editor permissions are assigned separately by an authorized platform owner; creating an account does not grant staff access.</p>
           </form>
         )}

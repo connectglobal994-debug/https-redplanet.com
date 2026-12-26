@@ -78,3 +78,11 @@ export async function applyN8nCallback(
   }
   return 'conflict';
 }
+
+// Compete atomically with approval. A reviewer can decline a pending request
+// even when external execution is paused or the provider is unavailable.
+export function declinePendingRun(admin:AdminRequest,id:string,now:string,reviewer:string){
+  return patchRun(admin,id,'&status=eq.awaiting_approval',{
+    status:'cancelled',finished_at:now,result:{decision:'declined',reviewedBy:reviewer},
+  });
+}

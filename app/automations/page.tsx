@@ -1,6 +1,8 @@
 'use client';
 
 import Link from 'next/link';
+import IntegrationDesk from '@/components/IntegrationDesk';
+import AutomationRehearsal from '@/components/AutomationRehearsal';
 import { useCallback, useEffect, useState } from 'react';
 
 type Workflow = {
@@ -37,6 +39,7 @@ function triggerText(workflow: Workflow) {
 }
 
 export default function AutomationsPage() {
+  const [revision,setRevision]=useState(0);
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [pendingRuns, setPendingRuns] = useState<PendingRun[]>([]);
   const [integration, setIntegration] = useState<Integration>({ configured: false, status: 'needs_setup' });
@@ -58,26 +61,30 @@ export default function AutomationsPage() {
     setLoading(true);
     setError('');
     try {
-      const [sessionResponse, identityResponse, automationResponse] = await Promise.all([
-        fetch('/api/account/session', { cache: 'no-store' }),
-        fetch('/api/account/identity', { cache: 'no-store' }),
-        fetch('/api/automations', { cache: 'no-store' }),
-      ]);
+      const sessionResponse = await fetch('/api/account/session', { cache: 'no-store' });
+      if (!sessionResponse.ok) throw new Error('Could not verify account session.');
       const session = await sessionResponse.json();
       if (!session.authenticated) {
         setIdentity({ authenticated: false, roles: [] });
         setWorkflows([]);
         setPendingRuns([]);
+        setIntegration({configured:false,status:'needs_setup'});
         return;
       }
+      const [identityResponse, automationResponse] = await Promise.all([
+        fetch('/api/account/identity', { cache: 'no-store' }),
+        fetch('/api/automations', { cache: 'no-store' }),
+      ]);
       const identityData = identityResponse.ok ? await identityResponse.json() as Identity : { authenticated: true, roles: ['member'] };
       setIdentity(identityData);
       const automationData = await automationResponse.json();
       if (!automationResponse.ok) throw new Error(automationData.error || 'Workflow catalogue could not be loaded.');
       setWorkflows(Array.isArray(automationData.workflows) ? automationData.workflows : []);
       setPendingRuns(Array.isArray(automationData.pendingRuns) ? automationData.pendingRuns : []);
+      setRevision(v=>v+1);
       setIntegration(automationData.integration || { configured: false, status: 'needs_setup' });
     } catch (cause) {
+      setIdentity(null);setWorkflows([]);setPendingRuns([]);setIntegration({configured:false,status:'needs_setup'});
       setError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
     } finally {
       setLoading(false);
@@ -100,6 +107,7 @@ export default function AutomationsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Workflow update failed.');
       setWorkflows((current) => current.map((item) => item.id === workflow.id ? { ...item, ...data.workflow } : item));
+      setRevision(v=>v+1);
       setMessage(workflow.name + ' is now ' + status + '.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Workflow update failed.');
@@ -135,22 +143,25 @@ export default function AutomationsPage() {
     }
   }
 
-  async function approveRun(run: PendingRun) {
-    if (!canApprove || approvalBusyId || !integration.dispatchReady || !workflows.find(item => item.id === run.workflow_id)?.readiness?.ready) return;
+  async function reviewRun(run: PendingRun,decision:"approve"|"decline") {
+    if (!canApprove || approvalBusyId) return;
+    if(decision==='approve'&&(!integration.dispatchReady || !workflows.find(item => item.id === run.workflow_id)?.readiness?.ready))return;
+    if(decision==='decline'&&!window.confirm('Decline this pending request? It will be removed from the approval queue.'))return;
     setApprovalBusyId(run.id);
     setError('');
     setMessage('');
     try {
-      const response = await fetch('/api/automations/runs/' + run.id + '/approve', {
+      const response = await fetch('/api/automations/runs/' + run.id + '/' + decision, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Could not approve this workflow run.');
+      if (!response.ok) throw new Error(data.error || 'Could not record the decision. Refresh the queue.');
+      setRevision(v=>v+1);
       setPendingRuns((current) => current.filter((item) => item.id !== run.id));
       setMessage(data.message || 'The run was approved and sent to n8n.');
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not approve this workflow run.');
+      setError(cause instanceof Error ? cause.message : 'Could not record the decision. Refresh the queue.');
     } finally {
       setApprovalBusyId(null);
     }
@@ -164,24 +175,26 @@ export default function AutomationsPage() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-neonCyan">Red Planet / Automation</p>
             <h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">Workflow control</h1>
-            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Nine database-backed workflow definitions. Each one stays off until the provider connection is verified and an authorized manager enables it.</p>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">Review connections, approve workflow requests and check results. Each workflow needs individual setup and administrator approval.</p>
           </div>
           <button type="button" onClick={() => void refresh()} disabled={loading} className="rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:border-neonCyan disabled:opacity-50">{loading ? 'Refreshing…' : '↻ Refresh'}</button>
         </div>
 
         <section className="mt-7 grid gap-3 md:grid-cols-3">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Saved workflows</p><p className="mt-2 text-3xl font-semibold">{workflows.length}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Enabled</p><p className="mt-2 text-3xl font-semibold">{workflows.filter((workflow) => workflow.enabled && workflow.status === 'enabled').length}</p></div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">n8n connection</p><p className="mt-2 text-lg font-semibold">{integration.configured ? 'Configured' : 'Needs setup'}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Saved workflows</p><p className="mt-2 text-3xl font-semibold">{identity?.authenticated&&!loading?workflows.length:"—"}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Enabled</p><p className="mt-2 text-3xl font-semibold">{identity?.authenticated&&!loading?workflows.filter((workflow) => workflow.enabled && workflow.status === 'enabled').length:'—'}</p></div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">n8n connection</p><p className="mt-2 text-lg font-semibold">{identity?.authenticated&&!loading?(integration.configured ? 'Configured' : 'Needs setup'):'Sign in to check'}</p></div>
         </section>
 
-        <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+        {!loading&&!identity?.authenticated&&<p className="mt-4 text-sm text-neutral-400"><Link href="/account" className="font-semibold text-neonCyan">Sign in</Link> to view real workflow settings and approvals. Rehearsal is available below.</p>}
+        {canApprove&&<IntegrationDesk workflows={workflows} revision={revision}/>}
+        {canApprove&&<section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-semibold">n8n webhook connection</h2>
               <p className="mt-1 text-xs text-neutral-400">The website sends approved workflow requests to n8n using a timestamped HMAC signature.</p>
             </div>
-            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.dispatchReady ? 'Ready to dispatch' : integration.releaseEnabled === false ? 'Execution paused' : integration.configured ? 'Webhook set · server key missing' : 'Not connected'}</span>
+            <span className={`rounded-full border px-3 py-1 text-[10px] font-bold uppercase ${integration.configured ? 'border-emerald-400/30 text-emerald-300' : 'border-amber-400/30 text-amber-300'}`}>{integration.dispatchReady ? 'Dispatch configured' : integration.releaseEnabled === false ? 'Execution paused' : integration.configured ? 'Webhook set · server key missing' : 'Not connected'}</span>
           </div>
           {!integration.dispatchReady && (
             <div className="mt-4 space-y-2 text-xs leading-5 text-neutral-400">
@@ -192,7 +205,7 @@ export default function AutomationsPage() {
             </div>
           )}
           {identity?.authenticated && <p className="mt-3 text-[10px] text-neutral-500">Signed in roles: {(identity.roles || ['member']).join(', ')}</p>}
-        </section>
+        </section>}
 
         {canApprove && (
           <section className="mt-8 rounded-2xl border border-neonCyan/20 bg-neonCyan/[0.025] p-5">
@@ -220,14 +233,17 @@ export default function AutomationsPage() {
                         <p className="mt-1 text-[10px] text-neutral-500">Requested {new Date(run.created_at).toLocaleString()} · {run.id}</p>
                         <pre className="mt-3 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/25 p-3 text-[10px] text-neutral-400">{JSON.stringify(run.trigger_payload, null, 2)}</pre>
                       </div>
+                      <div className="flex flex-wrap gap-2">
+                      <button type="button" disabled={approvalBusyId!==null} onClick={()=>void reviewRun(run,'decline')} className="rounded-xl border border-white/20 px-4 py-2.5 text-xs font-semibold hover:border-red-300 disabled:opacity-40">Decline</button>
                       <button
                         type="button"
                         disabled={!integration.dispatchReady || !workflow?.readiness?.ready || approvalBusyId !== null}
-                        onClick={() => void approveRun(run)}
+                        onClick={() => void reviewRun(run,'approve')}
                         className="rounded-xl bg-neonCyan px-4 py-2.5 text-[10px] font-bold uppercase text-deepSpace disabled:cursor-not-allowed disabled:opacity-40"
                       >
-                        {approvalBusyId === run.id ? 'Dispatching…' : 'Approve & dispatch'}
+                        {approvalBusyId === run.id ? 'Updating…' : 'Approve & dispatch'}
                       </button>
+                      </div>
                     </div>
                   </article>
                 );
@@ -268,7 +284,7 @@ export default function AutomationsPage() {
                       <button type="button" disabled={busyId !== null || !canApprove || !integration.dispatchReady || !workflow.readiness?.ready} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
                     ))}
                     {canApprove&&<button type="button" disabled={Boolean(busyId)} onClick={()=>void dryRun(workflow)} className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold disabled:opacity-40">Activation preflight</button>}
-                  <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
+                  <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : workflow.workflow_key==='whatsapp_inquiry_triage'?'Request test run':'Request run'}</button>
                   </div>
                 </div>
               </article>
@@ -276,6 +292,7 @@ export default function AutomationsPage() {
           </div>
         )}
 
+        <AutomationRehearsal/>
         <p className="mt-8 text-xs leading-6 text-neutral-500">Social posts, WhatsApp messages and catalogue changes require human approval. Trading automation remains read-only until a separate reviewed live-trading authorization is implemented. Self-recovery is limited to safe health checks and transient retries; it cannot self-deploy or rewrite production code.</p>
       </div>
     </main>

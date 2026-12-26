@@ -1,0 +1,225 @@
+{
+  "name": "Red Planet · Approved WhatsApp inquiry triage",
+  "active": false,
+  "nodes": [
+    {
+      "id": "1482b16e-c7fd-405d-b172-1ede0f79108b",
+      "name": "Receive approved run",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -720,
+        160
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "red-planet-whatsapp-triage",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "webhookId": "4bdcfb0e-fa15-49c9-9399-38aa44ea81c4"
+    },
+    {
+      "id": "7ec98ac1-fc51-4c35-9d11-fb7554b68206",
+      "name": "Read signed body",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -490,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const headers = $input.first().json.headers || {};\nconst timestamp = headers['x-red-planet-timestamp'];\nconst supplied = headers['x-red-planet-signature'];\nif (typeof timestamp !== 'string' || !/^\\d{13}$/.test(timestamp) ||\n    Math.abs(Number(timestamp) - Date.now()) > 300000 ||\n    typeof supplied !== 'string' || !/^sha256=[a-f0-9]{64}$/.test(supplied) ||\n    !/^application\\/json(?:;|$)/i.test(headers['content-type'] || '')) {\n  throw Error('Invalid dispatch headers');\n}\nconst bytes = await this.helpers.getBinaryDataBuffer(0, 'data');\nif (!bytes.length || bytes.length > 96000) throw Error('Invalid body length');\nconst raw = bytes.toString('utf8');\nif (!Buffer.from(raw, 'utf8').equals(bytes)) throw Error('Invalid UTF-8');\nreturn [{json:{timestamp, supplied, raw}}];"
+      }
+    },
+    {
+      "id": "95df965b-b694-4053-ab04-8643019e9f2e",
+      "name": "Calculate dispatch signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        160
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ $json.timestamp + '.' + $json.raw }}",
+        "encoding": "hex",
+        "dataPropertyName": "expected"
+      }
+    },
+    {
+      "id": "34973714-3fe9-4d49-a777-53ae6d958a14",
+      "name": "Authenticate and classify",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -30,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const { timingSafeEqual } = require('crypto');\nconst {timestamp, supplied, expected, raw} = $input.first().json;\nif (!/^[a-f0-9]{64}$/.test(expected) ||\n    !timingSafeEqual(Buffer.from('sha256=' + expected), Buffer.from(supplied)) ||\n    Math.abs(Number(timestamp) - Date.now()) > 300000) throw Error('Dispatch verification failed');\nconst msg = JSON.parse(raw);\nconst uid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i;\nif (!msg || msg.event !== 'automation.approved_run' || msg.approvalRequired !== true ||\n    msg.workflowKey !== 'whatsapp_inquiry_triage' || msg.callbackPath !== '/api/integrations/n8n/callback' ||\n    ![msg.workflowId,msg.runId,msg.requestedBy].every(id => typeof id === 'string' && uid.test(id)) ||\n    typeof msg.sentAt !== 'string' || !Number.isFinite(Date.parse(msg.sentAt)) ||\n    Math.abs(Date.parse(msg.sentAt) - Number(timestamp)) > 300000) throw Error('Unsupported dispatch');\nconst input = msg.triggerPayload;\nif (!input || typeof input !== 'object' || Array.isArray(input)) throw Error('Missing trigger');\nconst synthetic = input.source === 'red-planet-automations-dashboard' && Object.keys(input).length === 1;\nif (!synthetic && (input.source !== 'whatsapp_cloud_api' || Object.keys(input).length !== 2 ||\n    typeof input.message !== 'string' || !input.message.trim() || input.message.length > 2000)) {\n  throw Error('Unsupported WhatsApp trigger');\n}\nconst text = synthetic ? 'Please send me a quote for studio time.' : input.message;\nconst queue = /\\b(refunds?|complaints?|fraud|urgent|unsafe|scam|threats?|dharura|utapeli)\\b/i.test(text)\n  ? 'human_escalation'\n  : /\\b(help|support|issue|problem|msaada|tatizo)\\b/i.test(text) ? 'support'\n  : /\\b(prices?|costs?|quotes?|pricing|rates?|bookings?|bei|gharama)\\b/i.test(text) ? 'sales'\n  : 'general';\nconst externalExecutionId = 'wa:' + msg.runId;\nconst result = {queue,requiresHumanReview:true,outboundSent:false,synthetic};\nconst body = JSON.stringify({runId:msg.runId,status:'succeeded',externalExecutionId,result});\nreturn [{json:{raw:body,timestamp:String(Date.now()),runId:msg.runId,externalExecutionId}}];"
+      }
+    },
+    {
+      "id": "68d1b654-1926-4674-b18e-ebcf2ad5897b",
+      "name": "Sign classification",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        200,
+        160
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": false,
+        "value": "={{ $json.timestamp + '.' + $json.raw }}",
+        "encoding": "hex",
+        "dataPropertyName": "digest"
+      }
+    },
+    {
+      "id": "f39e9dff-fbc0-4fc8-8592-9fb4a5d278fb",
+      "name": "Store result on Red Planet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        430,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://red-planet-callback.invalid/api/integrations/n8n/callback",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Red-Planet-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-Red-Planet-Signature",
+              "value": "={{ 'sha256=' + $json.digest }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.raw }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "json",
+              "neverError": false
+            }
+          },
+          "timeout": 8000
+        }
+      }
+    },
+    {
+      "id": "d5f9396c-16b0-4b4b-ab8c-04d55bf7fb3d",
+      "name": "Confirm recorded result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        160
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const response = $input.first().json;\nconst signed = $('Sign classification').first().json;\nif (!response || response.ok !== true || response.runId !== signed.runId || response.status !== 'succeeded') {\n  throw Error('Website did not confirm this result');\n}\nreturn [{json:{executionId:signed.externalExecutionId}}];"
+      }
+    }
+  ],
+  "connections": {
+    "Receive approved run": {
+      "main": [
+        [
+          {
+            "node": "Read signed body",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read signed body": {
+      "main": [
+        [
+          {
+            "node": "Calculate dispatch signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calculate dispatch signature": {
+      "main": [
+        [
+          {
+            "node": "Authenticate and classify",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Authenticate and classify": {
+      "main": [
+        [
+          {
+            "node": "Sign classification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign classification": {
+      "main": [
+        [
+          {
+            "node": "Store result on Red Planet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Store result on Red Planet": {
+      "main": [
+        [
+          {
+            "node": "Confirm recorded result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "executionTimeout": 30
+  }
+}

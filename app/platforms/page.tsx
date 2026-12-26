@@ -24,8 +24,8 @@ const nativePlatforms = [
   ['Red Planet AI Studio','AI assistance and approved creative workflows','/ai'],
   ['Growth Studio','Marketing services, content and customer-care workflows','/growth'],
   ['AI Academy','Team learning and approved training resources','/academy'],
-  ['Research Portal','Saved research projects, sources and evidence','/platforms'],
-  ['Jobs Portal','Employer profiles, listings and applications','/platforms'],
+  ['Research Portal','Saved research projects, sources and evidence','/research'],
+  ['Jobs Portal','Employer profiles, listings and applications','/jobs'],
 ] as const;
 
 export default function PlatformsPage() {
