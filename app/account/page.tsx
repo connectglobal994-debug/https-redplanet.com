@@ -43,7 +43,8 @@ function roleLabel(roles: string[]) {
 }
 
 function workspaceHref(identity: Identity) {
-  if (identity.roles.some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role))) {
+  if (identity.isAdministrator) return '/control-center';
+  if (identity.roles.some((role) => ['editor', 'moderator'].includes(role))) {
     return '/team-portal.html';
   }
   return '/workspace';
@@ -359,8 +360,9 @@ export default function AccountPage() {
               </button>
             </form>
 
+            <a href="/membership" className="block rounded-xl border border-white/15 px-5 py-3 text-center text-sm font-semibold">Membership & billing</a>
             <a href={workspaceHref(identity)} className="block rounded-xl bg-marsRed px-5 py-3 text-center text-sm font-semibold">
-              {identity.isAdministrator ? 'Open team workspace' : 'Open my workspace'}
+              {identity.isAdministrator ? 'Open Control Center' : 'Open my workspace'}
             </a>
             <a href="/join-team" className="block rounded-xl border border-white/15 px-5 py-3 text-center text-sm font-semibold hover:border-neonCyan">Team applications &amp; agreements</a>
             {identity.roles.some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role)) && (

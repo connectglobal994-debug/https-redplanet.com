@@ -18,6 +18,10 @@ const initialChecks: Check[] = [
   { name: 'Jobs Marketplace', endpoint: '/api/jobs', detail: 'Public job listings', status: 'checking' },
   { name: 'Social Network', endpoint: '/api/social/platforms', detail: 'Platform catalogue', status: 'checking' },
   { name: 'Music Catalogue', endpoint: '/api/tracks', detail: 'Streaming catalogue', status: 'checking' },
+  { name: 'Academy', endpoint: '/api/academy', detail: 'Training records', status: 'checking' },
+  { name: 'Trading workspace', endpoint: '/api/trading/workspace', detail: 'Demo preferences', status: 'checking' },
+  { name: 'KPI storage', endpoint: '/api/operations/kpis', detail: 'Authorized performance records', status: 'checking' },
+  { name: 'n8n workflows', endpoint: '/api/integrations/n8n/status', detail: 'Integration configuration', status: 'checking' },
 ];
 
 const departments = [
@@ -26,6 +30,11 @@ const departments = [
   { name: 'AI Network & Academy', href: '/ai', desc: 'AI services, learning and knowledge operations', icon: '✳' },
   { name: 'Team OS', href: '/team-portal.html', desc: 'Departments, assignments and team coordination', icon: '◎' },
   { name: 'Jobs & Careers', href: '/jobs', desc: 'Opportunities, recruitment and applications', icon: '↗' },
+  {name:'People & KPIs',href:'/operations/kpis',desc:'Assigned goals, measurable performance and progress review',icon:'▥'},
+  {name:'Automation desk',href:'/automations',desc:'Workflow readiness, dry runs and approvals',icon:'⚡'},
+  {name:'Growth Studio',href:'/growth/connections',desc:'Social connections and publishing approval queue',icon:'◎'},
+  {name:'Trading Center',href:'/trading',desc:'Demo risk planning and verified telemetry',icon:'↗'},
+  {name:'Academy',href:'/academy',desc:'Training lessons and saved completion records',icon:'▤'},
   { name: 'Capital & Partnerships', href: '/invest', desc: 'Business enquiries, memberships and partnerships', icon: '◇' },
 ];
 
@@ -82,7 +91,7 @@ export default function ControlCenterPage() {
             status?: string; articles?: unknown[]; jobs?: unknown[];
             platforms?: unknown[]; tracks?: unknown[]; totalTracks?: number;
           };
-          if (['unavailable', 'not_configured'].includes(data.status || '')) {
+          if (['unavailable', 'not_configured', 'needs_setup'].includes(data.status || '')) {
             return { ...check, status: 'attention' as const, detail: 'Service configuration or data connection needs attention' };
           }
           const catalogue = data.articles ?? data.jobs ?? data.platforms ?? data.tracks;
@@ -118,7 +127,7 @@ export default function ControlCenterPage() {
     return <main className="min-h-screen bg-obsidian px-5 py-16 text-white"><section className="mx-auto max-w-xl rounded-3xl border border-white/10 bg-white/[0.03] p-8"><p className="text-xs uppercase tracking-[0.25em] text-neonCyan">RED PLANET / CONTROL CENTER</p><h1 className="mt-3 text-3xl font-semibold">Sign in to continue</h1><p className="mt-3 text-sm leading-6 text-neutral-400">The Control Center requires a verified RED PLANET account.</p><Link href="/account" className="mt-6 inline-flex rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold">Sign in or create account</Link></section></main>;
   }
 
-  return <main className="min-h-screen bg-obsidian px-5 py-10 text-white md:px-8">
+  return <main className="min-h-screen bg-[#0d1017] px-5 py-10 text-white md:px-8">
     <div className="mx-auto max-w-7xl">
       <div className="flex flex-wrap items-start justify-between gap-5">
         <div><p className="text-xs font-semibold uppercase tracking-[0.28em] text-neonCyan">RED PLANET / OPERATIONS</p><h1 className="mt-3 text-3xl font-semibold tracking-tight md:text-5xl">Control Center</h1><p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-400">One operating view for departments, platform health and the work required to bring the ecosystem fully online.</p></div>
@@ -132,7 +141,7 @@ export default function ControlCenterPage() {
       </section>
 
       <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Department workspaces</p><p className="mt-2 text-3xl font-semibold">06</p><p className="mt-1 text-xs text-neutral-500">Connected entry points</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Department workspaces</p><p className="mt-2 text-3xl font-semibold">{departments.length}</p><p className="mt-1 text-xs text-neutral-500">Connected entry points</p></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Healthy API checks</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'online').length}<span className="text-lg text-neutral-500"> / {checks.length}</span></p><p className="mt-1 text-xs text-neutral-500">Read-only endpoint tests</p></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Needs attention</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'attention').length}</p><p className="mt-1 text-xs text-neutral-500">API or catalogue issues</p></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Account session</p><p className="mt-2 text-lg font-semibold">Verified</p><p className="mt-1 text-xs text-neutral-500">Roles resolved server-side</p></div>
@@ -157,6 +166,7 @@ export default function ControlCenterPage() {
         <section className="mt-10">
           <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Editorial administration</p>
           <h2 className="mt-2 text-xl font-semibold">Protected management tools</h2>
+          {identity.isAdministrator&&<div className="mt-4 flex flex-wrap gap-3">{([["Hiring administration","/admin/jobs"],["People & KPIs","/operations/kpis"],["Trading connections","/admin-trading.html"],["TV live streams","/admin/tv/live"],["Payments status","/admin/payments"]] as const).map(([label,href])=><Link key={href} href={href} className="rounded-xl border border-white/15 px-4 py-3 text-sm hover:border-neonCyan">{label} →</Link>)}</div>}
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(identity.roles || []).some((role) => ['administrator', 'platform_owner', 'editor'].includes(role)) && (
               <Link href="/admin/news" className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-neonCyan/50">

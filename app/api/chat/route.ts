@@ -215,7 +215,7 @@ async function retrieveOfflineTraining(
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) {
-    console.warn('AI offline training retrieval failed:', response.status);
+    console.warn('AI knowledge retrieval failed:', response.status);
     throw new Error('Approved training material could not be loaded.');
   }
   const rows = await response.json() as TrainingReference[];
@@ -239,7 +239,7 @@ async function retrieveOfflineTraining(
   }));
   if (!ranked.length) {
     return {
-      answer: 'Offline reference mode is active, so this answer does not use a paid AI model. I could not find a published Red Planet training document matching this question. Try asking about the Red Planet mission, team responsibilities, AI Teacher use, production safety, or WIN media accuracy. For decisions or exceptions, check with your manager.',
+      answer: 'I couldn’t find a matching approved resource in the Red Planet knowledge library. Try a more specific question, browse the Academy, or use intelligent chat when a model is available.',
       sources: [],
     };
   }
@@ -248,7 +248,7 @@ async function retrieveOfflineTraining(
     '## ' + resource.title + ' (' + resource.course_code + ')\n' + resource.body.trim().slice(0, 3200)
   );
   return {
-    answer: 'Offline reference mode: I found approved Red Planet material related to your question. These are retrieved source excerpts, not a newly generated AI answer.\n\n'
+    answer: 'Here are the relevant passages from the approved Red Planet knowledge library.\n\n'
       + excerpts.join('\n\n---\n\n')
       + '\n\nFor decisions, approvals or exceptions, confirm with your manager.',
     sources,

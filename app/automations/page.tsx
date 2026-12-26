@@ -58,18 +58,20 @@ export default function AutomationsPage() {
     setLoading(true);
     setError('');
     try {
-      const [sessionResponse, identityResponse, automationResponse] = await Promise.all([
-        fetch('/api/account/session', { cache: 'no-store' }),
-        fetch('/api/account/identity', { cache: 'no-store' }),
-        fetch('/api/automations', { cache: 'no-store' }),
-      ]);
+      const sessionResponse = await fetch('/api/account/session', { cache: 'no-store' });
+      if (!sessionResponse.ok) throw new Error('Could not verify account session.');
       const session = await sessionResponse.json();
       if (!session.authenticated) {
         setIdentity({ authenticated: false, roles: [] });
         setWorkflows([]);
         setPendingRuns([]);
+        setIntegration({configured:false,status:'needs_setup'});
         return;
       }
+      const [identityResponse, automationResponse] = await Promise.all([
+        fetch('/api/account/identity', { cache: 'no-store' }),
+        fetch('/api/automations', { cache: 'no-store' }),
+      ]);
       const identityData = identityResponse.ok ? await identityResponse.json() as Identity : { authenticated: true, roles: ['member'] };
       setIdentity(identityData);
       const automationData = await automationResponse.json();
@@ -78,6 +80,7 @@ export default function AutomationsPage() {
       setPendingRuns(Array.isArray(automationData.pendingRuns) ? automationData.pendingRuns : []);
       setIntegration(automationData.integration || { configured: false, status: 'needs_setup' });
     } catch (cause) {
+      setWorkflows([]);setPendingRuns([]);setIntegration({configured:false,status:'needs_setup'});
       setError(cause instanceof Error ? cause.message : 'Automation service is unavailable.');
     } finally {
       setLoading(false);

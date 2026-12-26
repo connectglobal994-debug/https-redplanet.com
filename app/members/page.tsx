@@ -34,7 +34,7 @@ export default function MembersPage() {
 
       if (!res.ok) {
         setStatus('error');
-        setErrorMsg(data.error ?? 'Transmission failure. Syndicate network offline.');
+        setErrorMsg(data.error ?? 'Could not submit your request.');
         return;
       }
 
@@ -51,7 +51,7 @@ export default function MembersPage() {
   return (
     <main className="flex-1 flex flex-col items-center justify-center px-6 py-20 max-w-2xl mx-auto w-full min-h-screen font-mono">
       <div className="glass-panel-strong rounded-3xl border border-white/15 p-8 sm:p-12 w-full shadow-2xl space-y-8 bg-gradient-to-b from-obsidian to-deepSpace relative overflow-hidden">
-        
+
         {/* Glow Background Asset */}
         <div className="absolute top-0 right-0 w-80 h-80 bg-marsRed/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -68,6 +68,8 @@ export default function MembersPage() {
           </p>
         </div>
 
+        <div className="relative z-10 grid gap-3 sm:grid-cols-2"><Link href="/account" className="rounded-xl bg-marsRed px-4 py-3 text-center text-sm font-semibold">Sign in / Create account</Link><Link href="/membership" className="rounded-xl border border-white/20 px-4 py-3 text-center text-sm font-semibold">Membership & billing</Link></div>
+        <p className="text-sm text-neutral-400">Want release updates without creating an account? Join our mailing list below.</p>
         <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
           <div className="space-y-4">
             <div>
@@ -77,7 +79,7 @@ export default function MembersPage() {
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Elon Musk"
+                placeholder="Your full name"
                 className="w-full bg-deepSpace border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder:text-neutral-600 focus:outline-none focus:border-marsRed font-mono transition-colors"
               />
             </div>
@@ -94,18 +96,19 @@ export default function MembersPage() {
             </div>
           </div>
 
+          <label className="flex items-start gap-3 text-xs text-neutral-300"><input type="checkbox" checked={privacyConsent} onChange={e=>setPrivacyConsent(e.target.checked)} required/> I agree to receive Red Planet updates using this email address.</label>
           <button
             type="submit"
             disabled={status === 'submitting' || !privacyConsent}
             className="w-full bg-marsRed hover:bg-marsRed/80 disabled:opacity-40 text-white font-bold py-4 px-6 rounded-xl text-xs uppercase tracking-widest transition-all glow-mars font-mono shadow-lg"
           >
-            {status === 'submitting' ? 'Transmitting Credentials...' : 'Join the Syndicate'}
+            {status === 'submitting' ? 'Submitting…' : 'Join mailing list'}
           </button>
 
           {status === 'done' && (
             <div className="p-4 rounded-xl bg-emerald-950/30 border border-emerald-900/40 text-xs text-emerald-400 font-mono text-center space-y-1">
-              <div className="font-bold">✓ Transmission Received — Welcome to the Syndicate</div>
-              <p className="text-[11px] text-neutral-300">You are officially on the list. Check your inbox for upcoming drops.</p>
+              <div className="font-bold">✓ Subscription request received</div>
+              <p className="text-[11px] text-neutral-300">Your request is recorded.</p>
             </div>
           )}
 

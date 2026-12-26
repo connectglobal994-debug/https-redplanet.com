@@ -1,6 +1,8 @@
 import Link from 'next/link';
 
 const items = [
+  {title:"People & KPIs",detail:"Assigned goals and team performance.",href:"/operations/kpis",tag:"PEOPLE"},
+  {title:"Control Center",detail:"Verified roles and platform health.",href:"/control-center",tag:"ADMINISTRATION"},
   { title:'Automation Intelligence', detail:'Workflow command centre, approved n8n dispatch, integrations, AI agents and reliability controls.', href:'/automations', tag:'TECHNOLOGY & AI' },
   { title:'TV Newsroom', detail:'Editorial drafts, review queue and controlled publishing.', href:'/tv/newsroom', tag:'MEDIA' },
   { title:'Academy & Training', detail:'Learning paths, training resources, assignments and AI Teacher foundations.', href:'/academy', tag:'LEARNING' },
