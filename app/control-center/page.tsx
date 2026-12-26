@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
+import {interpretHealth,type HealthStatus} from '@/lib/controlCenterHealth';
 
-type Check = { name: string; endpoint: string; detail: string; status: 'checking' | 'online' | 'attention' | 'restricted' };
+type Check = { name: string; endpoint: string; href: string; detail: string; status: HealthStatus };
 type Identity = {
   authenticated?: boolean;
   user?: { id?: string; email?: string | null };
@@ -14,17 +15,21 @@ type Identity = {
 };
 
 const initialChecks: Check[] = [
-  { name: 'News & Media', endpoint: '/api/news', detail: 'Published news catalogue', status: 'checking' },
-  { name: 'Jobs Marketplace', endpoint: '/api/jobs', detail: 'Public job listings', status: 'checking' },
-  { name: 'Social Network', endpoint: '/api/social/platforms', detail: 'Platform catalogue', status: 'checking' },
-  { name: 'Music Catalogue', endpoint: '/api/tracks', detail: 'Streaming catalogue', status: 'checking' },
-  { name: 'Academy', endpoint: '/api/academy', detail: 'Training records', status: 'checking' },
-  { name: 'Trading workspace', endpoint: '/api/trading/workspace', detail: 'Demo preferences', status: 'checking' },
-  { name: 'KPI storage', endpoint: '/api/operations/kpis', detail: 'Authorized performance records', status: 'checking' },
-  { name: 'n8n workflows', endpoint: '/api/integrations/n8n/status', detail: 'Integration configuration', status: 'checking' },
+  { name: 'News & Media', endpoint: '/api/news', href: '/news', detail: 'Published news catalogue', status: 'checking' },
+  { name: 'Jobs Marketplace', endpoint: '/api/jobs', href: '/jobs', detail: 'Public job listings', status: 'checking' },
+  { name: 'Social Network', endpoint: '/api/social/platforms', href: '/growth/connections', detail: 'Platform catalogue', status: 'checking' },
+  { name: 'Music Catalogue', endpoint: '/api/tracks', href: '/listen', detail: 'Streaming catalogue', status: 'checking' },
+  { name: 'Academy', endpoint: '/api/academy', href: '/academy', detail: 'Training records', status: 'checking' },
+  { name: 'Trading workspace', endpoint: '/api/trading/workspace', href: '/trading', detail: 'Demo preferences', status: 'checking' },
+  { name: 'KPI storage', endpoint: '/api/operations/kpis', href: '/operations/kpis', detail: 'Authorized performance records', status: 'checking' },
+  { name: 'Automation readiness', endpoint: '/api/automations', href: '/automations', detail: 'Workflow enablement and approval queue', status: 'checking' },
+  { name: 'AI model access', endpoint: '/api/chat/status', href: '/ai', detail: 'Provider and budget controls', status: 'checking' },
+  { name: 'Stripe billing', endpoint: '/api/billing/stripe/status', href: '/admin/payments', detail: 'Sandbox status; commercial billing remains disabled', status: 'checking' },
 ];
 
 const departments = [
+  {name:'WIN Office',href:'/office/win',desc:'Creative operations, release planning and daily assignments',icon:'♫'},
+  {name:'Deblaq Office',href:'/office/deblaq',desc:'Engineering priorities, systems and operational work',icon:'◇'},
   { name: 'Music & Creator Economy', href: '/music', desc: 'Artist releases, catalogue, studios and creator services', icon: '♫' },
   { name: 'RNN TV & Media', href: '/tv', desc: 'Channels, editorial programming and video publishing', icon: '▶' },
   { name: 'AI Network & Academy', href: '/ai', desc: 'AI services, learning and knowledge operations', icon: '✳' },
@@ -55,6 +60,8 @@ export default function ControlCenterPage() {
   const [checks, setChecks] = useState(initialChecks);
   const [loading, setLoading] = useState(true);
   const [lastChecked, setLastChecked] = useState<string>('');
+  const [healthFilter,setHealthFilter]=useState<HealthStatus|'all'>('all');
+  const [departmentSearch,setDepartmentSearch]=useState('');
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -83,21 +90,14 @@ export default function ControlCenterPage() {
       setIdentity(resolvedIdentity);
 
       const next = await Promise.all(initialChecks.map(async (check) => {
+        if(check.endpoint==='/api/billing/stripe/status'&&!resolvedIdentity.isAdministrator)return {...check,status:'restricted' as const};
         try {
           const response = await fetch(check.endpoint, { cache: 'no-store' });
           if (response.status === 401 || response.status === 403) return { ...check, status: 'restricted' as const };
           if (!response.ok) return { ...check, status: 'attention' as const };
-          const data = await response.json() as {
-            status?: string; articles?: unknown[]; jobs?: unknown[];
-            platforms?: unknown[]; tracks?: unknown[]; totalTracks?: number;
-          };
-          if (['unavailable', 'not_configured', 'needs_setup'].includes(data.status || '')) {
-            return { ...check, status: 'attention' as const, detail: 'Service configuration or data connection needs attention' };
-          }
-          const catalogue = data.articles ?? data.jobs ?? data.platforms ?? data.tracks;
-          if (Array.isArray(catalogue) && catalogue.length === 0) {
-            return { ...check, status: 'attention' as const, detail: 'API responds; catalogue is currently empty' };
-          }
+          const data = await response.json() as Record<string,unknown>;
+          const interpreted=interpretHealth(check.endpoint,data);
+          if(interpreted)return {...check,...interpreted};
           return { ...check, status: 'online' as const };
         } catch {
           return { ...check, status: 'attention' as const };
@@ -142,23 +142,26 @@ export default function ControlCenterPage() {
 
       <section className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Department workspaces</p><p className="mt-2 text-3xl font-semibold">{departments.length}</p><p className="mt-1 text-xs text-neutral-500">Connected entry points</p></div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Healthy API checks</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'online').length}<span className="text-lg text-neutral-500"> / {checks.length}</span></p><p className="mt-1 text-xs text-neutral-500">Read-only endpoint tests</p></div>
-        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Needs attention</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'attention').length}</p><p className="mt-1 text-xs text-neutral-500">API or catalogue issues</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Responsive services</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'online').length}<span className="text-lg text-neutral-500"> / {checks.length}</span></p><p className="mt-1 text-xs text-neutral-500">Read-only endpoint tests</p></div>
+        <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Needs attention</p><p className="mt-2 text-3xl font-semibold">{checks.filter(x => x.status === 'attention').length}</p><p className="mt-1 text-xs text-neutral-500">Pending release gates or service issues</p></div>
         <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5"><p className="text-xs text-neutral-400">Account session</p><p className="mt-2 text-lg font-semibold">Verified</p><p className="mt-1 text-xs text-neutral-500">Roles resolved server-side</p></div>
       </section>
 
       <section className="mt-10">
         <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">System telemetry</p><h2 className="mt-2 text-xl font-semibold">Platform health</h2></div><p className="text-xs text-neutral-500">Last checked: {lastChecked || 'Checking…'}</p></div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">{(['all','attention','online','restricted'] as const).map(status=><button key={status} onClick={()=>setHealthFilter(status)} aria-pressed={healthFilter===status} className={'rounded-lg border px-3 py-2 text-xs font-semibold '+(healthFilter===status?'border-cyan-400/50 text-cyan-200':'border-white/10 text-neutral-400')}>{status==='all'?'All services':status==='attention'?'Needs attention':status==='online'?'Responsive':'Protected'}</button>)}</div>
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {checks.map(check => <div key={check.endpoint} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.025] p-4"><div><p className="text-sm font-semibold">{check.name}</p><p className="mt-1 text-xs text-neutral-500">{check.detail}</p></div><StatusPill status={check.status}/></div>)}
+          {checks.filter(check=>healthFilter==='all'||check.status===healthFilter).sort((a,b)=>Number(b.status==='attention')-Number(a.status==='attention')).map(check => <Link href={check.href} key={check.endpoint} className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-white/[0.025] p-4 hover:border-neonCyan/50"><div><p className="text-sm font-semibold">{check.name}</p><p className="mt-1 text-xs text-neutral-500">{check.detail}</p></div><StatusPill status={check.status}/></Link>)}
         </div>
+        {!checks.some(check=>healthFilter==='all'||check.status===healthFilter)&&<p className="mt-3 text-sm text-neutral-400">No services in this category.</p>}
         <p className="mt-3 text-xs text-neutral-500">These checks verify endpoint responses and catalogue presence only. They do not certify data quality, every role-protected workflow, payment settlement or production security.</p>
       </section>
 
       <section className="mt-10">
         <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Operating divisions</p><h2 className="mt-2 text-xl font-semibold">Department workspaces</h2>
+        <input aria-label="Search departments" placeholder="Find a department or office" className="mt-4 w-full max-w-md rounded-xl border border-white/15 bg-white/[0.025] p-3 text-sm" value={departmentSearch} onChange={e=>setDepartmentSearch(e.target.value)}/>
         <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {departments.map(dept => <Link key={dept.href} href={dept.href} className="group rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-marsRed/50 hover:bg-white/[0.045]"><div className="flex items-center justify-between"><span className="text-2xl text-neonCyan">{dept.icon}</span><span className="text-neutral-500 transition group-hover:translate-x-1 group-hover:text-white">↗</span></div><h3 className="mt-5 font-semibold">{dept.name}</h3><p className="mt-2 text-sm leading-6 text-neutral-400">{dept.desc}</p></Link>)}
+          {departments.filter(dept=>[dept.name,dept.desc].join(' ').toLowerCase().includes(departmentSearch.toLowerCase())).map(dept => <Link key={dept.href} href={dept.href} className="group rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-marsRed/50 hover:bg-white/[0.045]"><div className="flex items-center justify-between"><span className="text-2xl text-neonCyan">{dept.icon}</span><span className="text-neutral-500 transition group-hover:translate-x-1 group-hover:text-white">↗</span></div><h3 className="mt-5 font-semibold">{dept.name}</h3><p className="mt-2 text-sm leading-6 text-neutral-400">{dept.desc}</p></Link>)}
         </div>
       </section>
 
@@ -199,7 +202,7 @@ export default function ControlCenterPage() {
       )}
 
       <section className="mt-10 rounded-2xl border border-marsRed/25 bg-gradient-to-br from-marsRed/10 to-transparent p-5 md:p-7">
-        <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Deployment readiness</p><h2 className="mt-2 text-xl font-semibold">Identity foundation connected</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-300">This dashboard resolves account roles from the database. Sensitive departmental actions must still enforce their specific permission on the server/API. A visible workspace link is not an authorization boundary.</p><Link href="/account" className="mt-5 inline-flex rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:border-neonCyan">Manage account ↗</Link>
+        <p className="text-xs uppercase tracking-[0.2em] text-marsRed-bright">Deployment readiness</p><h2 className="mt-2 text-xl font-semibold">Release gates and review</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-neutral-300">Review services marked “Needs attention” before release. A responsive API is not proof of live execution or billing settlement. Protected tools continue to enforce permissions on the server.</p><Link href="/account" className="mt-5 inline-flex rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:border-neonCyan">Manage account ↗</Link>
       </section>
     </div>
   </main>;

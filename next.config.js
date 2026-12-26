@@ -45,6 +45,13 @@ const nextConfig = {
     },
   },
 
+  async redirects() {
+    return [
+      { source: '/win-office.html', destination: '/office/win', permanent: false },
+      { source: '/deblaq-office.html', destination: '/office/deblaq', permanent: false },
+    ];
+  },
+
   // Security headers. External origins are limited to the services used by the browser portal.
   async headers() {
     return [

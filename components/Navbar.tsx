@@ -45,8 +45,8 @@ const INFO_LINKS = [
 
 const ORIGINAL_WORKSPACES = [
   { href: '/music.html#studios', label: 'Music Studios', icon: 'ti-microphone' },
-  { href: '/win-office.html', label: "Win’s Office", icon: 'ti-user' },
-  { href: '/deblaq-office.html', label: "Deblaq’s Office", icon: 'ti-terminal' },
+  { href: '/office/win', label: "Win’s Office", icon: 'ti-user' },
+  { href: '/office/deblaq', label: "Deblaq’s Office", icon: 'ti-terminal' },
   { href: '/team-portal.html', label: 'Team OS', icon: 'ti-users' },
   { href: '/people.html', label: 'People & KPIs', icon: 'ti-chart-bar' },
   { href: '/payments.html', label: 'Plans & Billing', icon: 'ti-credit-card' },
