@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { Track } from '@/lib/tracks';
 import { usePlayer } from '@/context/PlayerContext';
 import RNNBroadcastHeader from '@/components/tv/RNNBroadcastHeader';
+import TVVideoPlayer from '@/components/tv/TVVideoPlayer';
 
 interface BroadcastProgram {
   id: string;
@@ -119,7 +120,7 @@ export default function RedPlanetTVPage() {
     <main className="flex-1 flex flex-col min-h-screen bg-deepSpace text-text-primary pb-32 font-mono">
       
       <RNNBroadcastHeader />
-      <div className="mx-auto w-full max-w-7xl px-6 pt-3 text-right"><Link href="/admin/tv" className="text-xs text-neutral-400 hover:text-white">Producer studio</Link></div>
+      <div className="mx-auto w-full max-w-7xl px-6 pt-3 text-right"><button type="button" onClick={()=>window.location.reload()} className="mr-4 text-xs text-neutral-400 hover:text-white">Refresh catalogue</button><Link href="/admin/tv" className="text-xs text-neutral-400 hover:text-white">Producer studio</Link></div>
 
       <div className="flex-1 flex flex-col max-w-7xl mx-auto w-full px-6 py-6 space-y-6">
 
@@ -130,18 +131,7 @@ export default function RedPlanetTVPage() {
           <div className="lg:col-span-2 space-y-4">
             <div className="relative aspect-video rounded-3xl overflow-hidden bg-black border border-white/20 shadow-2xl group flex items-center justify-center">
               {activeChannel.videoUrl ? (
-                <video
-                  key={activeChannel.videoUrl}
-                  src={activeChannel.videoUrl}
-                  poster={activeChannel.posterUrl??undefined}
-                  controls
-                  preload="metadata"
-                  onPlaying={()=>setPlayback('playing')}
-                  onPause={()=>setPlayback('paused')}
-                  onError={()=>setPlayback('error')}
-                  playsInline
-                  className="w-full h-full object-contain"
-                />
+                <TVVideoPlayer key={activeChannel.videoUrl} source={activeChannel.videoUrl} poster={activeChannel.posterUrl??undefined} live={activeChannel.channelType==='live'} onStatus={setPlayback}/>
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-obsidian via-deepSpace to-marsRed/20 flex flex-col items-center justify-center space-y-3">
                   <span className="text-4xl">🛰️</span>
@@ -161,7 +151,7 @@ export default function RedPlanetTVPage() {
               </div>
 
             </div>
-            {playback==='error' && activeChannel.videoUrl && <p role="alert" className="text-xs text-amber-200">Playback failed. Reload the catalogue or use a browser that supports this media format (HLS for live channels).</p>}
+            {playback==='error' && activeChannel.videoUrl && <p role="alert" className="text-xs text-amber-200">Playback failed. Refresh the catalogue and try again. Your browser or the source may not support playback.</p>}
               {/* Current programme status */}
               <div className="flex w-full justify-between items-center bg-black/60 backdrop-blur-md p-3 rounded-2xl border border-white/10 opacity-90">
                 <div>
