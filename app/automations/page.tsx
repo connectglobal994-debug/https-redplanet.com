@@ -108,6 +108,11 @@ export default function AutomationsPage() {
     }
   }
 
+  async function dryRun(workflow:Workflow){
+    if(!canApprove||busyId)return;setBusyId(workflow.id);setError('');setMessage('');
+    try{const r=await fetch('/api/automations/'+workflow.id+'/dry-run',{method:'POST'});const d=await r.json();if(!r.ok)throw new Error(d.error);setMessage(workflow.name+': read-only activation preflight. '+Object.entries(d.checks).map(([k,v])=>k+': '+(v?'pass':'blocked')).join(' · ')+'. No action dispatched.');}
+    catch(e){setError(e instanceof Error?e.message:'Preflight failed.');}finally{setBusyId(null);}
+  }
   async function requestRun(workflow: Workflow) {
     if (busyId || !integration.dispatchReady || !workflow.readiness?.ready) return;
     setBusyId(workflow.id);
@@ -262,7 +267,8 @@ export default function AutomationsPage() {
                     ) : (
                       <button type="button" disabled={busyId !== null || !canApprove || !integration.dispatchReady || !workflow.readiness?.ready} onClick={() => void setWorkflowStatus(workflow,'enabled')} className="rounded-xl border border-neonCyan/30 px-3 py-2 text-[10px] font-bold uppercase text-neonCyan disabled:opacity-40">{busyId === workflow.id ? 'Please wait…' : 'Enable'}</button>
                     ))}
-                    <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
+                    {canApprove&&<button type="button" disabled={Boolean(busyId)} onClick={()=>void dryRun(workflow)} className="rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold disabled:opacity-40">Activation preflight</button>}
+                  <button type="button" disabled={busyId !== null || !integration.dispatchReady || !workflow.readiness?.ready || !workflow.enabled || workflow.status !== 'enabled'} onClick={() => void requestRun(workflow)} className="rounded-xl bg-marsRed px-3 py-2 text-[10px] font-bold uppercase disabled:opacity-40">{busyId === workflow.id ? 'Submitting…' : 'Request run'}</button>
                   </div>
                 </div>
               </article>

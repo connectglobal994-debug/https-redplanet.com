@@ -1,11 +1,12 @@
 import 'server-only';
 import { NextRequest, NextResponse } from 'next/server';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import { encodedTVPath, tvStorageUrl, programDue, verifiedLiveUrl } from '@/lib/tvPlaybackPolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const ALLOWED_ORIGINS = new Set(['https://redplanet.com', 'https://www.redplanet.com']);
+const ALLOWED_ORIGINS = new Set(['https://xxxredplanet.com', 'https://www.xxxredplanet.com']);
 const SUPABASE_URL = process.env.SUPABASE_URL?.endsWith('/') ? process.env.SUPABASE_URL.slice(0, -1) : process.env.SUPABASE_URL;
 const PUBLIC_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
 const VIDEO_BUCKET = 'rp-tv-media';
@@ -48,17 +49,11 @@ function isHttpsUrl(value: string | null): value is string {
   if (!value) return false;
   try { return new URL(value).protocol === 'https:'; } catch { return false; }
 }
-function safeStoragePath(value: string): string | null {
-  if (!value || value.length > 1024 || value.startsWith('/')) return null;
-  const parts = value.split('/');
-  if (parts.some((part) => !part || part === '.' || part === '..')) return null;
-  return parts.map(encodeURIComponent).join('/');
-}
 async function signTVAsset(objectPath: string): Promise<string | null> {
   if (!SUPABASE_URL || !hasSupabaseAdminConfig()) return null;
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) return null;
-  const safePath = safeStoragePath(objectPath);
+  const safePath = encodedTVPath(objectPath);
   if (!safePath) return null;
   const response = await fetch(SUPABASE_URL + '/storage/v1/object/sign/' + VIDEO_BUCKET + '/' + safePath, {
     method: 'POST', headers: { apikey: key, ...(key.startsWith('sb_') ? {} : { Authorization: 'Bearer ' + key }), 'Content-Type': 'application/json' },
@@ -68,7 +63,7 @@ async function signTVAsset(objectPath: string): Promise<string | null> {
   const body = await response.json().catch(() => ({})) as { signedURL?: unknown; signedUrl?: unknown };
   const signed = typeof body.signedURL === 'string' ? body.signedURL : typeof body.signedUrl === 'string' ? body.signedUrl : null;
   if (!signed) return null;
-  try { return new URL(signed, SUPABASE_URL).toString(); } catch { return null; }
+  return tvStorageUrl(signed, SUPABASE_URL, objectPath,'sign');
 }
 
 export async function GET(request: NextRequest) {
@@ -83,33 +78,41 @@ export async function GET(request: NextRequest) {
 
     // Approved private media can be signed when the privileged Production key exists.
     // Public catalogue and schedule reads do not depend on that credential.
-    const assetIds = [...new Set(programs.flatMap((program) => [program.media_asset_id, program.poster_asset_id])
+    const channelIds=new Set(channels.map(c=>c.id));
+    const eligible=programs.filter(p=>channelIds.has(p.channel_id));
+    const now=Date.now();
+    const assetIds = [...new Set(eligible.filter(p=>programDue(p.scheduled_at,now)).flatMap((program) => [program.media_asset_id, program.poster_asset_id])
       .filter((id): id is string => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)))];
-    const assetUrls = new Map<string, string>();
+    const assetUrls = new Map<string, {url:string;type:string}>();
     if (assetIds.length && hasSupabaseAdminConfig()) {
       const assets = await supabaseAdmin<MediaAssetRow[]>('media_assets?select=id,object_path,mime_type,media_type'
         + '&id=in.(' + assetIds.join(',') + ')&department=eq.tv&moderation_status=eq.approved&visibility=eq.public');
       const signed = await Promise.all(assets.filter((asset) =>
         (asset.media_type === 'video' && asset.mime_type.startsWith('video/'))
         || (asset.media_type === 'image' && asset.mime_type.startsWith('image/'))
-      ).map(async (asset) => [asset.id, await signTVAsset(asset.object_path)] as const));
-      for (const pair of signed) if (pair[1]) assetUrls.set(pair[0], pair[1]);
+      ).map(async (asset) => [asset.id, await signTVAsset(asset.object_path).catch(()=>null), asset.media_type] as const));
+      for (const pair of signed) if (pair[1]) assetUrls.set(pair[0], {url:pair[1],type:pair[2]});
     }
 
-    const publicPrograms = programs.map((program) => ({
+    const media=(id:string|null,type:string)=>{const asset=id?assetUrls.get(id):undefined;return asset?.type===type?asset.url:null;};
+    const providerEnabled=Boolean(process.env.MUX_TOKEN_ID && process.env.MUX_TOKEN_SECRET && process.env.MUX_WEBHOOK_SIGNING_SECRET);
+    type LiveRow={channel_id:string;status:string;playback_id:string;playback_policy:string;test_mode:boolean};
+    let streams:LiveRow[]=[];
+    if(providerEnabled&&hasSupabaseAdminConfig()) {try {streams=await supabaseAdmin<LiveRow[]>('rp_tv_live_streams?provider=eq.mux&select=channel_id,status,playback_id,playback_policy,test_mode&limit=100');} catch {console.error('TV provider catalogue unavailable');}}
+    const publicPrograms = eligible.map((program) => ({
       id: program.id, channelId: program.channel_id, title: program.title, description: program.description,
       programType: program.program_type, publishedAt: program.published_at, scheduledAt: program.scheduled_at,
-      mediaUrl: program.media_asset_id ? assetUrls.get(program.media_asset_id) ?? null : null,
-      posterUrl: program.poster_asset_id ? assetUrls.get(program.poster_asset_id) ?? null : null,
+      mediaUrl: media(program.media_asset_id,'video'),
+      posterUrl: media(program.poster_asset_id,'image'),
     }));
     const publicChannels = channels.map((channel) => {
       const channelPrograms = publicPrograms.filter((program) => program.channelId === channel.id);
-      const currentProgram = channelPrograms[0] ?? null;
+      const currentProgram = channelPrograms.find(p=>programDue(p.scheduledAt,now)&&Boolean(p.mediaUrl)) ?? null;
       return {
         id: channel.id, slug: channel.slug, title: channel.title,
         subtitle: currentProgram?.title ?? channel.description ?? '', description: channel.description,
         category: channel.category, channelType: channel.channel_type,
-        videoUrl: isHttpsUrl(channel.stream_url) ? channel.stream_url : currentProgram?.mediaUrl ?? null,
+        videoUrl: channel.channel_type==='live' ? verifiedLiveUrl(streams.find(s=>s.channel_id===channel.id),process.env.VERCEL_ENV==='preview',providerEnabled) : currentProgram?.mediaUrl ?? null,
         posterUrl: currentProgram?.posterUrl ?? null, currentProgram, programs: channelPrograms,
       };
     });
@@ -137,6 +140,7 @@ export async function GET(request: NextRequest) {
     return json(request, {
       status: 'ok', channels: publicChannels, programs: publicPrograms, articles,
       counts: { channels: publicChannels.length, programs: publicPrograms.length, articles: articles.length },
+      liveProvider: providerEnabled ? 'configured' : 'requires-configuration',
       mediaSigning: hasSupabaseAdminConfig() ? 'available' : 'requires-production-secret',
       timestamp: new Date().toISOString(),
     });

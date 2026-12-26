@@ -70,6 +70,7 @@ export default function RedPlanetTVPage() {
   const [articles, setArticles] = useState<TVArticle[]>([]);
   const [tvStatus, setTVStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
   const [activeChannel, setActiveChannel] = useState<BroadcastChannel>(DEFAULT_CHANNEL);
+  const [playback,setPlayback]=useState<'waiting'|'playing'|'paused'|'error'>('waiting');
   const [showLyricsModal, setShowLyricsModal] = useState(false);
   const chatMessages: { user: string; text: string }[] = [];
   const scheduledPrograms = channels
@@ -99,7 +100,7 @@ export default function RedPlanetTVPage() {
         const publishedChannels = Array.isArray(data.channels) ? data.channels as BroadcastChannel[] : [];
         setChannels(publishedChannels);
         setArticles(Array.isArray(data.articles) ? data.articles as TVArticle[] : []);
-        setActiveChannel(publishedChannels[0] ?? DEFAULT_CHANNEL);
+        setActiveChannel(previous=>publishedChannels.find(c=>c.id===previous.id)??publishedChannels[0]??DEFAULT_CHANNEL);
         setTVStatus('ready');
       })
       .catch(() => {
@@ -118,6 +119,7 @@ export default function RedPlanetTVPage() {
     <main className="flex-1 flex flex-col min-h-screen bg-deepSpace text-text-primary pb-32 font-mono">
       
       <RNNBroadcastHeader />
+      <div className="mx-auto w-full max-w-7xl px-6 pt-3 text-right"><Link href="/admin/tv" className="text-xs text-neutral-400 hover:text-white">Producer studio</Link></div>
 
       <div className="flex-1 flex flex-col max-w-7xl mx-auto w-full px-6 py-6 space-y-6">
 
@@ -129,12 +131,16 @@ export default function RedPlanetTVPage() {
             <div className="relative aspect-video rounded-3xl overflow-hidden bg-black border border-white/20 shadow-2xl group flex items-center justify-center">
               {activeChannel.videoUrl ? (
                 <video
+                  key={activeChannel.videoUrl}
                   src={activeChannel.videoUrl}
-                  autoPlay
-                  loop
-                  muted
+                  poster={activeChannel.posterUrl??undefined}
+                  controls
+                  preload="metadata"
+                  onPlaying={()=>setPlayback('playing')}
+                  onPause={()=>setPlayback('paused')}
+                  onError={()=>setPlayback('error')}
                   playsInline
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               ) : (
                 <div className="absolute inset-0 bg-gradient-to-br from-obsidian via-deepSpace to-marsRed/20 flex flex-col items-center justify-center space-y-3">
@@ -146,7 +152,7 @@ export default function RedPlanetTVPage() {
               {/* HUD Telemetry Overlay */}
               <div className="absolute top-4 left-4 right-4 flex justify-between items-center pointer-events-none">
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-neonCyan flex items-center gap-2">
-                  <span className={`h-2 w-2 rounded-full ${activeChannel.videoUrl ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'}`} />
+                  <span className={`h-2 w-2 rounded-full ${playback==='playing' ? 'bg-emerald-400 animate-pulse' : 'bg-neutral-500'}`} />
                   {activeChannel.channelType.replace('_', ' ').toUpperCase()}
                 </div>
                 <div className="px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/20 text-[10px] text-white">
@@ -154,17 +160,18 @@ export default function RedPlanetTVPage() {
                 </div>
               </div>
 
-              {/* Bottom Video Controls */}
-              <div className="absolute bottom-4 left-4 right-4 flex justify-between items-center bg-black/60 backdrop-blur-md p-3 rounded-2xl border border-white/10 opacity-90">
+            </div>
+            {playback==='error' && activeChannel.videoUrl && <p role="alert" className="text-xs text-amber-200">Playback failed. Reload the catalogue or use a browser that supports this media format (HLS for live channels).</p>}
+              {/* Current programme status */}
+              <div className="flex w-full justify-between items-center bg-black/60 backdrop-blur-md p-3 rounded-2xl border border-white/10 opacity-90">
                 <div>
                   <div className="text-xs font-bold text-white uppercase font-sans">{activeChannel.title}</div>
                   <div className="text-[10px] text-neutral-400">{activeChannel.subtitle}</div>
                 </div>
                 <div className="px-3 py-1.5 rounded-xl text-[10px] uppercase font-bold border border-white/15 text-neutral-300">
-                  {activeChannel.videoUrl ? 'Media source ready' : 'No media source'}
+                  {!activeChannel.videoUrl?'No media source':playback==='playing'?'Playing':playback==='error'?'Playback unavailable':playback==='paused'?'Paused':'Ready to play'}
                 </div>
               </div>
-            </div>
 
             {/* Channel Selector Tray */}
             <div id="channels" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -182,7 +189,7 @@ export default function RedPlanetTVPage() {
                   <button
                     key={channel.id}
                     type="button"
-                    onClick={() => setActiveChannel(channel)}
+                    onClick={() => {setActiveChannel(channel);setPlayback('waiting');}}
                     className={`p-4 rounded-2xl border transition-all text-left flex flex-col justify-between gap-2 ${
                       isActive
                         ? 'bg-marsRed/20 border-marsRed shadow-mars text-white'

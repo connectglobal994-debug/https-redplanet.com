@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import { tvStorageUrl } from '@/lib/tvPlaybackPolicy';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,31 +25,16 @@ export async function POST(request:NextRequest){
   const fileName=typeof body.fileName==='string'?body.fileName.trim():'';const contentType=typeof body.contentType==='string'?body.contentType.toLowerCase().trim():'';const size=typeof body.size==='number'?body.size:NaN;
   const extension=fileName.includes('.')?fileName.split('.').pop()!.toLowerCase():'';
   if(!fileName||fileName.length>180||!TYPES[contentType]?.includes(extension))return fail('Unsupported TV media format.',400);
-  if(!Number.isFinite(size)||size<=0||size>50*1024*1024)return fail('TV media must be between 1 byte and 50 MB.',413);
+  const maxBytes=contentType.startsWith('image/') ? 10*1024*1024 : 50*1024*1024;
+  if(!Number.isSafeInteger(size)||size<=0||size>maxBytes)return fail('TV media exceeds the permitted file size.',413);
   try{
     if(!await hasRole(url,key,access))return fail('Only approved TV producers or administrators can upload media.',403);
     const objectPath=userId+'/'+crypto.randomUUID()+'/source.'+extension;
     const response=await fetch(url+'/storage/v1/object/upload/sign/'+BUCKET+'/'+objectPath.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({}),cache:'no-store',signal:AbortSignal.timeout(10000)});
     const result=await response.json().catch(()=>({})) as {url?:unknown;token?:unknown};
     if(!response.ok||typeof result.url!=='string'||typeof result.token!=='string')return fail('Could not create a secure upload URL. Check TV Storage permissions.',502);
-    // Supabase Storage returns a path relative to /storage/v1. Preserve that
-    // prefix instead of resolving it against the project root.
-    const projectOrigin = new URL(url).origin;
-    const returnedUrl = result.url.trim();
-    let uploadUrl: URL;
-    if (returnedUrl.startsWith('https://') || returnedUrl.startsWith('http://')) {
-      uploadUrl = new URL(returnedUrl);
-    } else if (returnedUrl.startsWith('/storage/v1/')) {
-      uploadUrl = new URL(projectOrigin + returnedUrl);
-    } else {
-      let relativePath = returnedUrl;
-      while (relativePath.startsWith('/')) relativePath = relativePath.slice(1);
-      uploadUrl = new URL(projectOrigin + '/storage/v1/' + relativePath);
-    }
-    if (uploadUrl.origin !== projectOrigin || !uploadUrl.pathname.startsWith('/storage/v1/object/upload/sign/')) {
-      return fail('Supabase returned an invalid TV upload URL.', 502);
-    }
-    uploadUrl.searchParams.set('token',result.token);
-    return NextResponse.json({bucket:BUCKET,objectPath,uploadUrl:uploadUrl.toString(),expiresInSeconds:7200,maxBytes:50*1024*1024},{headers:{'Cache-Control':'no-store'}});
+    const uploadUrl=tvStorageUrl(result.url,url,objectPath,'upload/sign',result.token);
+    if(!uploadUrl)return fail('Supabase returned an invalid TV upload URL.',502);
+    return NextResponse.json({bucket:BUCKET,objectPath,uploadUrl,expiresInSeconds:7200,maxBytes},{headers:{'Cache-Control':'no-store'}});
   }catch(e){console.error('TV media upload preparation failed:',e instanceof Error?e.message:'unknown error');return fail('TV media upload could not be prepared.',503);}
 }

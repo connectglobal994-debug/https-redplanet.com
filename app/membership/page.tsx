@@ -1,4 +1,5 @@
 'use client';
+import {PLAN_LIMITS} from '@/lib/aiModelAccess';
 
 export default function MembershipPage() {
   return (
@@ -9,7 +10,11 @@ export default function MembershipPage() {
         <p className="mt-4 text-sm leading-6 text-neutral-400">Start free and use the connected RED PLANET ecosystem. Upgrade to Pro when you need higher AI and workspace allowances. Prices are displayed in US dollars.</p>
       </header>
 
-      <section className="grid gap-5 md:grid-cols-3">
+      <section aria-label="AI access levels" className="mb-10 grid gap-5 md:grid-cols-3">
+{([{code:'free',name:'Free',detail:'Limited AI access'},{code:'basic',name:'Recommended',detail:'Expanded access (Basic)'},{code:'pro',name:'Pro',detail:'Highest current allowance'}] as const).map(plan=><article key={plan.code} className={`rounded-2xl border p-6 ${plan.code==='basic'?'border-neonCyan/35 bg-neonCyan/[0.045]':'border-white/10 bg-white/[0.025]'}`}><h2 className="text-lg font-bold">{plan.name}</h2><p className="mt-1 text-sm text-neutral-400">{plan.detail}</p><p className="mt-4 text-3xl font-black">{PLAN_LIMITS[plan.code].dayLimit}<span className="ml-1 text-sm font-normal text-neutral-400">requests/day</span></p><p className="mt-2 text-sm text-neutral-300">{PLAN_LIMITS[plan.code].minuteLimit} requests/minute · up to {PLAN_LIMITS[plan.code].outputTokens.toLocaleString()} response tokens</p><p className="mt-3 text-xs text-neutral-400">Live model availability depends on provider configuration and the shared platform limit.</p></article>)}
+</section>
+<h2 className="mb-4 text-xl font-bold">Membership billing options</h2>
+<section className="grid gap-5 md:grid-cols-3">
         <article className="rounded-2xl border border-white/10 bg-white/[0.025] p-6">
           <p className="text-xs font-bold uppercase tracking-wider text-neutral-400">Free</p>
           <p className="mt-4 text-4xl font-black">$0</p>

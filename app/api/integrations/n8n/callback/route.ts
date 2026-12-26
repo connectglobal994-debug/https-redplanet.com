@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { hasSupabaseAdminConfig, supabaseAdmin } from '@/lib/supabaseAdmin';
+import {safeAutomationPayload} from '@/lib/automationReleasePolicy';
 import { verifyN8nCallback } from '@/lib/n8n';
 import { applyN8nCallback, type CallbackStatus } from '@/lib/automationRunState';
 
@@ -10,7 +11,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 export async function POST(request: NextRequest) {
   if (!hasSupabaseAdminConfig()) return NextResponse.json({ error: 'Callback storage is not configured.' }, { status: 503 });
+  if(Number(request.headers.get('content-length')||0)>24000)return NextResponse.json({error:'Callback body too large.'},{status:413});
   const rawBody = await request.text();
+  if(Buffer.byteLength(rawBody,'utf8')>24000)return NextResponse.json({error:'Callback body too large.'},{status:413});
   const timestamp = request.headers.get('x-red-planet-timestamp');
   const suppliedSignature = request.headers.get('x-red-planet-signature');
   if (!verifyN8nCallback(rawBody, timestamp, suppliedSignature)) {
@@ -31,9 +34,10 @@ export async function POST(request: NextRequest) {
   }
   const result = typeof body.result === 'object' && body.result !== null && !Array.isArray(body.result)
     ? body.result : {};
-  const errorSummary = typeof body.errorSummary === 'string' ? body.errorSummary.slice(0, 500) : null;
-  const externalExecutionId = typeof body.externalExecutionId === 'string'
-    ? body.externalExecutionId.slice(0, 200) : null;
+  if(!safeAutomationPayload(result))return NextResponse.json({error:'Invalid or sensitive callback result.'},{status:400});
+  const errorSummary = status==='failed'||status==='blocked'?'Automation provider reported '+status+'. Review the provider execution securely.':null;
+  const externalExecutionId = typeof body.externalExecutionId === 'string' && /^[A-Za-z0-9_.:-]{1,200}$/.test(body.externalExecutionId)
+    ? body.externalExecutionId : null;
 
   try {
     const outcome = await applyN8nCallback(supabaseAdmin, {
@@ -47,7 +51,7 @@ export async function POST(request: NextRequest) {
     if (outcome === 'conflict') return NextResponse.json({ error: 'Callback conflicts with the current run state.' }, { status: 409 });
     return NextResponse.json({ ok: true, runId, status, duplicate: outcome === 'duplicate' });
   } catch (error) {
-    console.error('n8n callback update failed:', error instanceof Error ? error.message : 'unknown error');
+    console.error('n8n callback update failed');
     return NextResponse.json({ error: 'Could not record the n8n workflow result.' }, { status: 503 });
   }
 }
