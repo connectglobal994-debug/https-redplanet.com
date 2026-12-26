@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { RESEND_COOLDOWN_KEY, retryDeadline, restoredRetryDeadline, emailErrorKind } from '@/lib/accountEmailRetry';
 
 type Identity = {
   authenticated: boolean;
@@ -79,10 +80,17 @@ export default function AccountPage() {
     return () => window.clearInterval(timer);
   }, [resendUntil]);
 
-  const startResendCooldown = () => {
+  useEffect(() => {
     const time = Date.now();
     setNow(time);
-    setResendUntil(time + 60_000);
+    try { setResendUntil(restoredRetryDeadline(window.sessionStorage.getItem(RESEND_COOLDOWN_KEY), time)); } catch { /* storage unavailable */ }
+  }, []);
+  const startResendCooldown = (retryAfter?: unknown) => {
+    const time = Date.now();
+    const deadline=retryDeadline(time,retryAfter);
+    setNow(time);
+    setResendUntil(deadline);
+    try { window.sessionStorage.setItem(RESEND_COOLDOWN_KEY,String(deadline)); } catch { /* optional browser storage */ }
   };
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
@@ -240,13 +248,14 @@ export default function AccountPage() {
         }
       }
     } catch (cause) {
-      const code = (cause as { code?: string; status?: number } | null)?.code;
-      const statusCode = (cause as { status?: number } | null)?.status;
-      if (code === 'email_not_confirmed') {
+      const kind = emailErrorKind(cause);
+      if (kind === 'unconfirmed') {
         setError('Your email is not confirmed. Request a new confirmation link below, then sign in again.');
-      } else if (statusCode === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
-        startResendCooldown();
-        setError('The email service is rate-limiting requests. Please wait before trying again.');
+      } else if (kind === 'rate-limit') {
+        startResendCooldown((cause as {retryAfter?: unknown}|null)?.retryAfter);
+        setError('The email provider is rate-limiting requests. Wait for the countdown; if the provider has an hourly limit, it may require a longer wait.');
+      } else if (kind === 'delivery') {
+        setError('The email provider rejected delivery. The service administrator must check sender and SMTP settings.');
       } else {
         setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
       }
@@ -276,11 +285,12 @@ export default function AccountPage() {
       startResendCooldown();
       setStatus('If this address has an unconfirmed account, a new confirmation email has been requested. Check your inbox and spam folder; use the latest link.');
     } catch (cause) {
-      const code = (cause as { code?: string; status?: number } | null)?.code;
-      const statusCode = (cause as { status?: number } | null)?.status;
-      if (statusCode === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
-        startResendCooldown();
-        setError('The email service is limiting requests. Wait at least 60 seconds, or longer if the service still refuses.');
+      const kind=emailErrorKind(cause);
+      if (kind === 'rate-limit') {
+        startResendCooldown((cause as {retryAfter?: unknown}|null)?.retryAfter);
+        setError('The email provider is limiting requests. Wait for the countdown; an hourly provider limit may require a longer wait.');
+      } else if (kind === 'delivery') {
+        setError('The email provider rejected delivery. Sender or SMTP configuration needs attention.');
       } else {
         setError('A confirmation email could not be requested. Check the address and try again later.');
       }

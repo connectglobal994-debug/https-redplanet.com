@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server.js';
+import { databaseTargetAllowed } from '../../../../lib/deploymentDatabase.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -62,6 +63,7 @@ type SessionBody = {
  * HttpOnly cookies. Client-provided user IDs or metadata are never trusted.
  */
 export async function POST(request: NextRequest) {
+  if (!databaseTargetAllowed(process.env, new URL(request.url).hostname)) return privateJson({ error: 'Production account configuration is not ready.' }, { status: 503 });
   if (!sameOriginMutation(request)) return privateJson({ error: 'Cross-origin account request rejected.' }, { status: 403 });
   const url = baseUrl();
   const key = publicKey();
@@ -140,10 +142,14 @@ export async function POST(request: NextRequest) {
       msg?: string;
       message?: string;
       error_description?: string;
+      error_code?: string;
+      code?: string;
     };
     if (!upstream.ok || typeof data?.access_token !== 'string' || !data.access_token || typeof data?.refresh_token !== 'string' || !data.refresh_token || !validUser(data?.user)) {
       const status = upstream.status === 429 ? 429 : upstream.status >= 500 ? 502 : 401;
-      return privateJson({ error: status === 429 ? 'Too many attempts. Try again later.' : status === 502 ? 'Account service is temporarily unavailable.' : 'Sign-in failed. Check your credentials and email verification.' }, { status });
+      const code = data?.error_code || data?.code;
+      const unconfirmed = code === 'email_not_confirmed';
+      return privateJson({ error: unconfirmed ? 'Your email is not confirmed. Request a new confirmation link.' : status === 429 ? 'Too many attempts. Try again later.' : status === 502 ? 'Account service is temporarily unavailable.' : 'Sign-in failed. Check your credentials and email verification.', ...(unconfirmed ? { code: 'email_not_confirmed' } : {}) }, { status });
     }
     const response = privateJson({ ok: true, user: { id: data.user?.id } });
     setSessionCookies(response, data.access_token, data.refresh_token, data.expires_in ?? 3600);
@@ -154,6 +160,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  if (!databaseTargetAllowed(process.env, new URL(request.url).hostname)) return privateJson({ error: 'Production account configuration is not ready.' }, { status: 503 });
   const token = request.cookies.get(accessCookie)?.value;
   const refreshToken = request.cookies.get(refreshCookie)?.value;
   if (!baseUrl() || !publicKey()) return privateJson({ authenticated: false }, { status: 200 });
@@ -201,7 +208,7 @@ export async function DELETE(request: NextRequest) {
   const token = request.cookies.get(accessCookie)?.value;
   const url = baseUrl();
   const key = publicKey();
-  if (token && url && key) {
+  if (token && url && key && databaseTargetAllowed(process.env, new URL(request.url).hostname)) {
     await fetch(`${url}/auth/v1/logout`, {
       method: 'POST',
       headers: { apikey: key, Authorization: `Bearer ${token}` },
