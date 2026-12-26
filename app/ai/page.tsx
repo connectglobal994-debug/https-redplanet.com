@@ -8,7 +8,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import type { AnswerDepth, ModelAccess } from '@/lib/aiModelAccess';
+import { PLAN_LIMITS, type AnswerDepth, type ModelAccess } from '@/lib/aiModelAccess';
 
 type Message = { id: string; role: 'user' | 'assistant'; content: string; mode?: string; provider?: string; sources?: Array<{ title: string; course_code: string }> };
 type AttachedFile = { id: string; name: string; mimeType: string };
@@ -469,48 +469,26 @@ export default function RedPlanetAIPage() {
           {[{title:'Red Planet TV',href:'/tv',text:'Open the broadcast and media catalogue.'},{title:'Automation',href:'/automations',text:dispatchReady?'Dispatch gate configured; provider acceptance required.':'Dispatch remains gated pending setup.'},{title:'Music',href:'/music',text:'Explore music and creator workspaces.'},{title:'Membership & billing',href:'/membership',text:'Manage plans through the separate account and payment flow.'}].map(item=><a key={item.href} href={item.href} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 hover:border-neonCyan/50"><h4 className="font-bold text-white">{item.title}</h4><p className="mt-2 text-xs text-neutral-400">{item.text}</p></a>)}
         </div><p className="text-xs text-neutral-500">The assistant drafts and explains; it cannot independently publish TV content, start workflows, transfer funds, or alter subscriptions.</p>
       </section>
-      {/* AI membership preview — checkout deliberately disabled until providers and metering are configured. */}
+      {/* AI access levels — server-enforced entitlement codes remain unchanged. */}
       <section id="ai-pricing" className="space-y-6">
         <div className="text-center">
-          <p className="text-xs uppercase tracking-[0.2em] text-neonCyan">AI access plans</p>
-          <h3 className="mt-2 text-2xl font-black uppercase tracking-wider font-sans text-white">Start free. Upgrade when ready.</h3>
-          <p className="mx-auto mt-2 max-w-2xl text-xs leading-5 text-neutral-400">The prices below are proposed launch prices from the RED PLANET commercial specification. They are not final approved prices, and checkout is not active.</p>
+          <h3 className="text-2xl font-black font-sans text-white">Choose your AI access level</h3>
+          <p className="mx-auto mt-2 max-w-2xl text-sm leading-6 text-neutral-400">Three allowance levels. Live answers require a configured model, an owner-approved release and remaining platform capacity.</p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <p className="text-xs uppercase tracking-wider text-neutral-400">Free</p>
-            <p className="mt-3 text-3xl font-black text-white">$0</p>
-            <p className="mt-1 text-[11px] text-neutral-500">No charge</p>
-            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
-              <li>• Approved Red Planet reference material</li>
-              <li>• Basic AI workspace and saved conversations</li>
-              <li>• Up to 10 generated requests/day when owner-approved model access is released</li>
-            </ul>
-          </article>
-          <article className="rounded-2xl border border-neonCyan/30 bg-neonCyan/[0.04] p-6">
-            <p className="text-xs uppercase tracking-wider text-neonCyan">Pro monthly · proposed</p>
-            <p className="mt-3 text-3xl font-black text-white">$9.99</p>
-            <p className="mt-1 text-[11px] text-neutral-500">USD · monthly</p>
-            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
-              <li>• Up to 500 model requests/day, subject to a platform cap</li>
-              <li>• Longer context and response allowance</li>
-              <li>• Private chat history and text analysis</li>
-            </ul>
-          </article>
-          <article className="rounded-2xl border border-white/10 bg-white/[0.03] p-6">
-            <p className="text-xs uppercase tracking-wider text-neutral-400">Pro annual · proposed</p>
-            <p className="mt-3 text-3xl font-black text-white">$99.00</p>
-            <p className="mt-1 text-[11px] text-neutral-500">USD · yearly · about $8.25/month</p>
-            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300">
-              <li>• Same proposed Pro allowances</li>
-              <li>• Lower effective monthly price</li>
-              <li>• Cancel and renewal terms to be confirmed before launch</li>
-            </ul>
-          </article>
+          {([{code:'free',label:'Free',price:'$0',note:'Limited access to get started.'},{code:'basic',label:'Recommended',price:'Pricing to be confirmed',note:'Expanded model allowance (Basic entitlement).'} ,{code:'pro',label:'Pro',price:'$9.99 monthly / $99.00 annual · proposed',note:'Highest currently supported allowance.'}] as const).map(plan=><article key={plan.code} className={'rounded-2xl border p-6 '+(plan.code==='basic'?'border-neonCyan/35 bg-neonCyan/[0.045]':'border-white/10 bg-white/[0.03]')}>
+            <p className="text-xs font-bold uppercase tracking-wider text-neonCyan">{plan.label}</p>
+            <p className="mt-3 text-3xl font-black text-white">{PLAN_LIMITS[plan.code].dayLimit}<span className="ml-2 text-xs font-normal text-neutral-400">requests/day</span></p>
+            <p className="mt-2 text-sm text-neutral-300">{plan.note}</p>
+            <ul className="mt-5 space-y-2 text-xs leading-5 text-neutral-300"><li>{PLAN_LIMITS[plan.code].minuteLimit} requests per minute</li><li>Up to {PLAN_LIMITS[plan.code].outputTokens.toLocaleString()} response tokens</li><li>Up to {PLAN_LIMITS[plan.code].requestChars.toLocaleString()} context characters per request</li></ul>
+            <p className="mt-4 text-xs text-neutral-400">{plan.price}</p>
+          </article>)}
         </div>
-        <p className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-[11px] leading-5 text-neutral-300">
-          Reference mode has no external model charge. Generated answers require both the release switch and a verified usage allowance; requests are subject to account and platform limits, not unlimited provider usage. Private text uploads support TXT, Markdown, CSV and JSON. PDF, image, audio and video analysis are not enabled here. Proposed prices are not checkout offers. <a href="/membership" className="underline text-neonCyan">View membership and billing</a>.
-        </p>
+        <div className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-4 text-xs leading-6 text-neutral-300">
+          <p className="font-semibold">Live-model budget and access</p>
+          <p>Reference mode has no external model charge. Live responses are subject to account and shared platform request limits. These are usage allowances, not a verified cash balance or a dollar spending cap. Provider-side billing and spending controls must be confirmed separately. Checkout is not active. <a href="/membership" className="underline text-neonCyan">Membership and billing</a>.</p>
+          <p className="mt-2">Private text uploads support TXT, Markdown, CSV and JSON; PDF, image, audio and video analysis are not enabled here.</p>
+        </div>
       </section>
 
       {/* Live Assistant Terminal */}
@@ -521,7 +499,7 @@ export default function RedPlanetAIPage() {
         </div>
         <div className="rounded-2xl border border-white/10 p-4 bg-white/[0.03] space-y-3">
           <div className="flex flex-wrap gap-2 items-center justify-between">
-            <div><p className="text-xs uppercase text-neutral-400">Account model allowance</p><p className="mt-1 text-sm font-bold text-white">{usage?usage.tier.toUpperCase()+' · '+Math.max(0,usage.dayLimit-usage.dayUsed)+' / '+usage.dayLimit+' requests remaining today':'Usage not verified'}</p></div>
+            <div><p className="text-xs uppercase text-neutral-400">Account model allowance</p><p className="mt-1 text-sm font-bold text-white">{usage?(usage.tier==='basic'?'Recommended':usage.tier==='pro'?'Pro':'Free')+' · '+Math.max(0,usage.dayLimit-usage.dayUsed)+' / '+usage.dayLimit+' requests remaining today':'Usage not verified'}</p></div>
             <span className={'rounded-full px-3 py-1 text-xs '+(modelAvailable?'bg-emerald-500/10 text-emerald-300':'bg-amber-400/10 text-amber-300')}>{modelAvailable?'Model configured':'Reference only'}</span>
           </div>
           {usage&&<><progress aria-label="Daily model requests used" className="w-full h-2 accent-cyan-400" max={usage.dayLimit} value={Math.min(usage.dayLimit,usage.dayUsed)}/><p className="text-[11px] text-neutral-400">Resets {new Date(usage.resetAt).toLocaleString()} · {usage.minuteLimit}/min · failed provider attempts count. Platform limits also apply.</p></>}

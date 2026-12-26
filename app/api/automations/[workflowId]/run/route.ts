@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
-import { safeAutomationPayload, automationReleaseEnabled } from '@/lib/automationReleasePolicy';
+import { safeAutomationPayload, automationReleaseEnabled, workflowReadiness } from '@/lib/automationReleasePolicy';
+
+import {isN8nConfigured} from '@/lib/n8n';
+import {hasSupabaseAdminConfig} from '@/lib/supabaseAdmin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -36,12 +39,12 @@ export async function POST(
   if (!automationReleaseEnabled(process.env)) return NextResponse.json({ error: 'Workflow execution is paused.' }, { status: 409 });
   try {
     const workflowResponse = await fetch(
-      url + '/rest/v1/rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,name,enabled,status,requires_approval&limit=1',
+      url + '/rest/v1/rp_automation_workflows?id=eq.' + workflowId + '&select=id,workflow_key,name,enabled,status,requires_approval,integration_key&limit=1',
       { headers: { apikey: key, Authorization: 'Bearer ' + token }, cache: 'no-store', signal: AbortSignal.timeout(8000) },
     );
     if (!workflowResponse.ok) return NextResponse.json({ error: 'Could not verify this workflow.' }, { status: 503 });
     const workflows = await workflowResponse.json() as Array<{
-      id: string; workflow_key: string; name: string; enabled: boolean; status: string; requires_approval: boolean;
+      id: string; workflow_key: string; name: string; enabled: boolean; status: string; requires_approval: boolean; integration_key:string;
     }>;
     const workflow = workflows[0];
     if (!workflow) return NextResponse.json({ error: 'Workflow not found.' }, { status: 404 });
@@ -51,6 +54,9 @@ export async function POST(
     if (!workflow.requires_approval) {
       return NextResponse.json({ error: 'This workflow is not configured for the approval-first execution path.' }, { status: 409 });
     }
+
+    const readiness=workflowReadiness(workflow.workflow_key,workflow.integration_key,process.env,isN8nConfigured(),hasSupabaseAdminConfig());
+    if(!readiness.ready)return NextResponse.json({error:'Workflow activation has not passed all approval and integration checks.'},{status:409});
 
     const recentResponse = await fetch(
       url + '/rest/v1/rp_automation_runs?requested_by=eq.' + userId + '&created_at=gte.' + encodeURIComponent(new Date(Date.now() - 60 * 60 * 1000).toISOString()) + '&select=id&limit=10',
