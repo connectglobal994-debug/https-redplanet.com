@@ -40,7 +40,8 @@ type AccountIdentity = {
 type AIProvider = { id: string; name: string; configured: boolean };
 type Conversation = {id:string;title:string;mode?:string};
 type SavedMessage = {id:string;role:'user'|'assistant';content:string;provider?:string;metadata?:{sources?:Array<{title:string;course_code:string}>}};
-const SUGGESTIONS=[{label:'Research',prompt:'Help me plan research on a topic, with clear questions and sources to verify.'},{label:'Creative',prompt:'Help me draft an original creative campaign brief for Red Planet.'},{label:'Engineering',prompt:'Help me create a deployment acceptance checklist for a web application.'},{label:'Learning',prompt:'Explain the next steps in learning automation and AI engineering.'}];
+const CAREER_PROMPT = 'Act as a career preparation coach. Ask me what kind of work I want and what skills I actually have. Suggest a realistic learning plan and interview practice. Do not invent qualifications, guarantee a job, or submit any application.';
+const SUGGESTIONS=[{label:'Career coach',prompt:CAREER_PROMPT},{label:'Research',prompt:'Help me plan research on a topic, with clear questions and sources to verify.'},{label:'Creative',prompt:'Help me draft an original creative campaign brief for Red Planet.'},{label:'Engineering',prompt:'Help me create a deployment acceptance checklist for a web application.'},{label:'Learning',prompt:'Explain the next steps in learning automation and AI engineering.'}];
 
 type Feature = {
   icon: string;
@@ -137,6 +138,7 @@ export default function RedPlanetAIPage() {
         const signedIn = session.authenticated === true;
         setAuthenticated(signedIn);
         setSessionReady(true);
+        if (window.location.hash === '#career-coach') setInput(previous => previous || CAREER_PROMPT);
         if (!signedIn) {
           setAutomationLoading(false);
           return;

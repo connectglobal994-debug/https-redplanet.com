@@ -157,6 +157,22 @@ async function start() {
     };
   }
 
+  async function resendConfirmation(email) {
+    const normalized = String(email || "").trim().toLowerCase();
+    if (normalized.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+      throw new Error("Enter a valid email address first.");
+    }
+    // Supabase enforces its own email/IP limits. Never auto-loop or try
+    // to bypass those limits, and never request a password for resending.
+    const { error } = await client.auth.resend({
+      type: "signup",
+      email: normalized,
+      options: { emailRedirectTo: new URL('/account', window.location.origin).href },
+    });
+    if (error) throw error;
+    return { ok: true };
+  }
+
   async function signOut() {
     let browserError = null;
     try { const { error } = await client.auth.signOut(); browserError = error; }
@@ -187,7 +203,7 @@ async function start() {
     // Only the explicit signOut() action above is allowed to delete server cookies.
   });
 
-  window.rpAccountAuth = { getSession, signIn, signUp, signOut, getIdentity };
+  window.rpAccountAuth = { getSession, signIn, signUp, resendConfirmation, signOut, getIdentity };
   window.dispatchEvent(new Event(readyEvent));
 }
 

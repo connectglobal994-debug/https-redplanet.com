@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { careerMatch, careerSkills } from '@/lib/careerMatch';
 
 type Job = {
   id: string; title: string; company_name: string; description: string; category: string;
@@ -17,6 +19,9 @@ export default function JobSearchPage() {
   const [location, setLocation] = useState('');
   const [workMode, setWorkMode] = useState('');
   const [employmentType, setEmploymentType] = useState('');
+  const [skillsInput, setSkillsInput] = useState('');
+  const skillList = careerSkills(skillsInput);
+  const rankedJobs = jobs.map(job => ({ job, matched: careerMatch(skillList, job) })).sort((a, b) => b.matched.length - a.matched.length);
   const [status, setStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
   useEffect(() => {
@@ -27,10 +32,12 @@ export default function JobSearchPage() {
     if (workMode) params.set('workMode', workMode);
     if (employmentType) params.set('employmentType', employmentType);
     setStatus('loading');
-    fetch('/api/jobs?' + params.toString(), { signal: controller.signal })
+    const timer = window.setTimeout(() => {
+    fetch('/api/jobs?' + params.toString(), { signal: controller.signal, cache: 'no-store' })
       .then(async (response) => {
         const data = await response.json();
         if (!response.ok) throw new Error('Jobs are temporarily unavailable.');
+        if (controller.signal.aborted) return;
         setJobs(Array.isArray(data.jobs) ? data.jobs : []);
         setStatus('ready');
       })
@@ -38,7 +45,8 @@ export default function JobSearchPage() {
         if (error instanceof Error && error.name === 'AbortError') return;
         setStatus('unavailable');
       });
-    return () => controller.abort();
+    }, 250);
+    return () => { window.clearTimeout(timer); controller.abort(); };
   }, [q, location, workMode, employmentType]);
 
   return (
@@ -65,6 +73,11 @@ export default function JobSearchPage() {
             </select>
           </label>
         </div>
+        <section className="mt-5 rounded-2xl border border-[#f2a58e]/20 bg-[#201517] p-5">
+          <div className="flex flex-wrap justify-between gap-3"><h2 className="font-semibold">Compare jobs with your skills</h2><Link href="/career/profile" className="text-xs font-semibold text-neonCyan">Edit candidate profile →</Link></div>
+          <label className="mt-3 block text-xs text-neutral-300">Skills (comma-separated)<input value={skillsInput} onChange={event => setSkillsInput(event.target.value)} maxLength={500} placeholder="e.g. bookkeeping, Python, research" className="mt-2 w-full rounded-lg border border-white/15 bg-black/30 px-3 py-3 text-sm text-white"/></label>
+          <p className="mt-2 text-xs leading-5 text-neutral-400">Listing text is compared on this page only. Results are ranked by matched keywords, not suitability, hiring eligibility or an employer's decision.</p>
+        </section>
         <div className="mt-8 flex items-center justify-between">
           <h2 className="text-lg font-semibold">Available opportunities</h2>
           <span className="text-xs text-neutral-500">{jobs.length} listed</span>
@@ -73,12 +86,13 @@ export default function JobSearchPage() {
         {status === 'unavailable' && <p className="mt-5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-5 text-sm text-amber-100">The jobs service is not configured or is temporarily unavailable. Please try again later.</p>}
         {status === 'ready' && jobs.length === 0 && <p className="mt-5 rounded-xl border border-white/10 p-8 text-sm text-neutral-400">No published jobs match those filters yet. Please check back as new listings are reviewed.</p>}
         <div className="mt-4 grid gap-4">
-          {jobs.map((job) => (
+          {status === 'ready' && rankedJobs.map(({ job, matched }) => (
             <article key={job.id} className="rounded-2xl border border-white/10 bg-white/[0.025] p-5 transition hover:border-white/20 md:p-6">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><h3 className="text-lg font-semibold">{job.title}</h3><p className="mt-1 text-sm text-neutral-300">{job.company_name} · {job.location_text}</p></div>
                 <span className="rounded-full border border-neonCyan/30 px-3 py-1 text-[10px] uppercase tracking-wider text-neonCyan">{label(job.work_mode)}</span>
               </div>
+              {skillList.length > 0 && <div className="mt-3 text-xs text-[#f3a38d]">{matched.length ? matched.length + ' of ' + skillList.length + ' skills mentioned: ' + matched.join(', ') : 'No exact skill keywords found in the listing.'}</div>}
               <p className="mt-4 line-clamp-3 text-sm leading-6 text-neutral-400">{job.description}</p>
               <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px] text-neutral-400">
                 <span className="rounded-lg bg-white/5 px-2.5 py-1">{label(job.employment_type)}</span>

@@ -18,6 +18,7 @@ type BrowserAuth = {
   getSession: () => Promise<Identity>;
   signIn: (email: string, password: string) => Promise<Identity>;
   signUp: (email: string, password: string, fullName: string) => Promise<Identity & { confirmationRequired?: boolean; message?: string }>;
+  resendConfirmation: (email: string) => Promise<{ ok: boolean }>;
   signOut: () => Promise<{ ok: boolean }>;
 };
 
@@ -45,7 +46,7 @@ function workspaceHref(identity: Identity) {
   if (identity.roles.some((role) => ['administrator', 'platform_owner', 'editor', 'moderator'].includes(role))) {
     return '/team-portal.html';
   }
-  return '/workspace.html';
+  return '/workspace';
 }
 
 export default function AccountPage() {
@@ -61,6 +62,26 @@ export default function AccountPage() {
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resendBusy, setResendBusy] = useState(false);
+  const [resendUntil, setResendUntil] = useState(0);
+  const [now, setNow] = useState(0);
+  const resendSeconds = Math.max(0, Math.ceil((resendUntil - now) / 1000));
+
+  useEffect(() => {
+    if (!resendUntil) return;
+    const timer = window.setInterval(() => {
+      const time = Date.now();
+      setNow(time);
+      if (time >= resendUntil) window.clearInterval(timer);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [resendUntil]);
+
+  const startResendCooldown = () => {
+    const time = Date.now();
+    setNow(time);
+    setResendUntil(time + 60_000);
+  };
   const [authReady, setAuthReady] = useState(false);
   const [identity, setIdentity] = useState<Identity>(EMPTY_IDENTITY);
 
@@ -84,6 +105,11 @@ export default function AccountPage() {
   useEffect(() => {
     let active = true;
     const accountWindow = window as AccountWindow;
+    const url = new URL(window.location.href);
+    const linkError = url.searchParams.get('error_code') || new URLSearchParams(url.hash.slice(1)).get('error_code');
+    if (linkError === 'otp_expired' || linkError === 'access_denied') {
+      setError('This confirmation link is expired or unavailable. Enter your email and request a new link below.');
+    }
 
     const loadSession = async () => {
       if (!active) return;
@@ -139,7 +165,7 @@ export default function AccountPage() {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || resendBusy) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const submittedEmail = String(data.get('email') || '').trim().toLowerCase();
@@ -183,6 +209,8 @@ export default function AccountPage() {
         if (result.confirmationRequired) {
           form.reset();
           setShowPassword(false);
+          setMode('signin');
+          startResendCooldown();
           setStatus(result.message || 'Check your email to confirm your account before signing in.');
         } else {
           const nextIdentity = {
@@ -200,9 +228,52 @@ export default function AccountPage() {
         }
       }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
+      const code = (cause as { code?: string; status?: number } | null)?.code;
+      const statusCode = (cause as { status?: number } | null)?.status;
+      if (code === 'email_not_confirmed') {
+        setError('Your email is not confirmed. Request a new confirmation link below, then sign in again.');
+      } else if (statusCode === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
+        startResendCooldown();
+        setError('The email service is rate-limiting requests. Please wait before trying again.');
+      } else {
+        setError(cause instanceof Error ? cause.message : 'Account request failed. Check your details and try again.');
+      }
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function resendConfirmation() {
+    if (busy || resendBusy || resendSeconds > 0) return;
+    const target = email.trim().toLowerCase();
+    if (target.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(target)) {
+      setStatus('');
+      setError('Enter your email address above to request a confirmation link.');
+      return;
+    }
+    const auth = (window as AccountWindow).rpAccountAuth;
+    if (!auth?.resendConfirmation) {
+      setError('The secure account service is not ready. Refresh the page and try again.');
+      return;
+    }
+    setResendBusy(true);
+    setError('');
+    setStatus('');
+    try {
+      await auth.resendConfirmation(target);
+      startResendCooldown();
+      setStatus('If this address has an unconfirmed account, a new confirmation email has been requested. Check your inbox and spam folder; use the latest link.');
+    } catch (cause) {
+      const code = (cause as { code?: string; status?: number } | null)?.code;
+      const statusCode = (cause as { status?: number } | null)?.status;
+      if (statusCode === 429 || code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit') {
+        startResendCooldown();
+        setError('The email service is limiting requests. Wait at least 60 seconds, or longer if the service still refuses.');
+      } else {
+        setError('A confirmation email could not be requested. Check the address and try again later.');
+      }
+    } finally {
+      setResendBusy(false);
     }
   }
 
@@ -321,9 +392,16 @@ export default function AccountPage() {
             </div>
             {error && <p role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-xs text-red-300">{error}</p>}
             {status && <p role="status" className="rounded-lg border border-neonCyan/20 bg-neonCyan/5 p-3 text-xs text-neonCyan">{status}</p>}
-            <button disabled={busy} className="w-full rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">
+            <button disabled={busy || resendBusy} className="w-full rounded-xl bg-marsRed px-5 py-3 text-sm font-semibold disabled:opacity-50">
               {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
             </button>
+            <div className="rounded-xl border border-white/10 bg-white/[0.025] p-3">
+              <p className="text-xs text-neutral-300">Didn’t receive your verification email?</p>
+              <button type="button" disabled={busy || resendBusy || resendSeconds > 0} onClick={() => void resendConfirmation()} className="mt-2 w-full rounded-lg border border-neonCyan/40 px-3 py-2.5 text-sm font-semibold text-neonCyan hover:bg-neonCyan/5 disabled:opacity-40">
+                {resendBusy ? 'Requesting email…' : resendSeconds > 0 ? 'Resend available in ' + resendSeconds + 's' : 'Resend confirmation email'}
+              </button>
+              <p className="mt-2 text-[11px] leading-5 text-neutral-400">Already confirmed? Sign in with your password. Verification links are only needed for unconfirmed accounts.</p>
+            </div>
             <button type="button" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setStatus(''); setError(''); }} className="w-full text-sm text-neonCyan">
               {mode === 'signin' ? 'New to Red Planet? Create an account' : 'Already registered? Sign in'}
             </button>

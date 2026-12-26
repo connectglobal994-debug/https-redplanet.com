@@ -20,6 +20,9 @@ import { usePathname } from 'next/navigation';
 const MAIN_LINKS = [
   { href: '/', label: 'Command Center', icon: 'ti-bolt' },
   { href: '/music', label: 'Music Syndicate', icon: 'ti-disc' },
+  { href: '/listen', label: 'Listen', icon: 'ti-headphones' },
+  { href: '/jobs', label: 'Careers', icon: 'ti-briefcase' },
+  { href: '/research', label: 'Research', icon: 'ti-book' },
   { href: '/tv', label: 'RedPlanet.tv', icon: 'ti-broadcast' },
   { href: '/ai', label: 'Neural AI', icon: 'ti-sparkles' },
   { href: '/control-center', label: 'Control Center', icon: 'ti-dashboard' },
@@ -48,7 +51,7 @@ const ORIGINAL_WORKSPACES = [
   { href: '/people.html', label: 'People & KPIs', icon: 'ti-chart-bar' },
   { href: '/payments.html', label: 'Plans & Billing', icon: 'ti-credit-card' },
   { href: '/trading.html', label: 'Original Trading Workspace', icon: 'ti-chart-dots' },
-  { href: '/account.html', label: 'Member Account', icon: 'ti-id-badge' },
+  { href: '/account', label: 'Member Account', icon: 'ti-id-badge' },
 ];
 
 
