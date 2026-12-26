@@ -25,3 +25,14 @@ export function verifiedLiveUrl(stream:{status:string;playback_id:string;playbac
   if(!enabled||!stream||stream.status!=='active'||stream.playback_policy!=='public'||(stream.test_mode&&!allowTest)||!/^[A-Za-z0-9_-]{6,255}$/.test(stream.playback_id))return null;
   return 'https://stream.mux.com/'+stream.playback_id+'.m3u8';
 }
+
+export function verifiedTVObjectMetadata(raw:unknown,declaredSize:number,declaredMime:string,maxBytes:number):{size:number;mime:string}|null {
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return null;
+  const info=raw as Record<string,unknown>;
+  const nested=info.metadata&&typeof info.metadata==='object'?info.metadata as Record<string,unknown>:{};
+  const size=Number(info.size??nested.size??NaN);
+  const type=info.content_type??info.contentType??info.mimetype??nested.mimetype??nested.content_type;
+  const mime=typeof type==='string'?type.split(';')[0]?.trim().toLowerCase():null;
+  if(!Number.isSafeInteger(size)||size<=0||size!==declaredSize||size>maxBytes||mime!==declaredMime)return null;
+  return {size,mime};
+}

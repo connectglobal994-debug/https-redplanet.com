@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
-import {tvStorageUrl,encodedTVPath,programDue,verifiedLiveUrl} from '../lib/tvPlaybackPolicy.ts';
+import {tvStorageUrl,encodedTVPath,programDue,verifiedLiveUrl,verifiedTVObjectMetadata} from '../lib/tvPlaybackPolicy.ts';
 import {verifyMuxSignature} from '../lib/muxWebhookPolicy.ts';
 import {workflowReadiness,safeAutomationPayload} from '../lib/automationReleasePolicy.ts';
 const base='https://fixture.supabase.co',path='owner/media/source.mp4';
@@ -22,3 +22,6 @@ test('callback result cannot contain obvious credentials',()=>{assert.equal(safe
 
 import {readFileSync} from 'node:fs';
 test('TV CSP allows HTTPS Supabase and Mux playback while retaining frame and transport protection',()=>{const config=readFileSync(new URL('../next.config.js',import.meta.url),'utf8');assert.match(config,/media-src[^"\n]*https:\/\/\*\.supabase\.co[^"\n]*https:\/\/\*\.mux\.com/);assert.match(config,/img-src[^"\n]*https:\/\/\*\.supabase\.co/);assert.match(config,/connect-src[^"\n]*https:\/\/\*\.mux\.com/);assert.match(config,/frame-ancestors 'none'/);assert.match(config,/Strict-Transport-Security/);});
+
+test('Supabase signed upload may return token in URL; never accept missing token',()=>{assert.ok(tvStorageUrl('/object/upload/sign/rp-tv-media/'+path+'?token=fixture',base,path,'upload/sign'));assert.equal(tvStorageUrl('/object/upload/sign/rp-tv-media/'+path,base,path,'upload/sign'),null);});
+test('registration accepts documented Storage metadata and rejects spoofed types and sizes',()=>{assert.deepEqual(verifiedTVObjectMetadata({size:120,content_type:'video/mp4'},120,'video/mp4',1000),{size:120,mime:'video/mp4'});assert.ok(verifiedTVObjectMetadata({size:120,contentType:'video/mp4'},120,'video/mp4',1000));assert.ok(verifiedTVObjectMetadata({metadata:{size:120,mimetype:'video/mp4'}},120,'video/mp4',1000));assert.equal(verifiedTVObjectMetadata({size:120,content_type:'image/png'},120,'video/mp4',1000),null);assert.equal(verifiedTVObjectMetadata({size:120},120,'video/mp4',1000),null);assert.equal(verifiedTVObjectMetadata({size:121,content_type:'video/mp4'},120,'video/mp4',1000),null);});

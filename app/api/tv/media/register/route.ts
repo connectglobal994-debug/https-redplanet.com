@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuthenticatedUserId } from '@/lib/supabaseUser';
+import {verifiedTVObjectMetadata} from '@/lib/tvPlaybackPolicy';
 import { hasAnyRedPlanetRole } from '@/lib/roleAuthorization';
 import { supabaseAdmin, hasSupabaseAdminConfig } from '@/lib/supabaseAdmin';
 
@@ -63,13 +64,10 @@ export async function POST(request: NextRequest) {
       cache: 'no-store', signal: AbortSignal.timeout(10000),
     });
     if (!infoResponse.ok) return fail('The uploaded file was not found in private TV storage.', 409);
-    const info = await infoResponse.json().catch(() => ({})) as { size?: unknown; mimetype?: unknown; metadata?: { size?: unknown; mimetype?: unknown } };
-    const actualSize = Number(info.size ?? info.metadata?.size ?? 0);
-    const actualMime = String(info.mimetype ?? info.metadata?.mimetype ?? '');
-    if (!Number.isSafeInteger(actualSize) || actualSize !== declaredSize || actualSize > rule.maxBytes) {
-      return fail('The uploaded file size does not match the verified storage object.', 409);
-    }
-    if (actualMime !== contentType) return fail('The uploaded file content type does not match its declaration.', 409);
+    const info:unknown = await infoResponse.json().catch(()=>null);
+    const verified=verifiedTVObjectMetadata(info,declaredSize,contentType,rule.maxBytes);
+    if (!verified) return fail('The uploaded file size or content type does not match the verified storage object.',409);
+    const actualSize=verified.size;
 
     const existing=await supabaseAdmin<Record<string,unknown>[]>('media_assets?department=eq.tv&object_path=eq.'+encodeURIComponent(objectPath)+'&select=id&limit=1');
     if(existing[0]) return fail('This TV media object is already registered.',409);

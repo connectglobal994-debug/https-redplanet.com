@@ -32,8 +32,8 @@ export async function POST(request:NextRequest){
     const objectPath=userId+'/'+crypto.randomUUID()+'/source.'+extension;
     const response=await fetch(url+'/storage/v1/object/upload/sign/'+BUCKET+'/'+objectPath.split('/').map(encodeURIComponent).join('/'),{method:'POST',headers:{apikey:key,Authorization:'Bearer '+access,'Content-Type':'application/json'},body:JSON.stringify({}),cache:'no-store',signal:AbortSignal.timeout(10000)});
     const result=await response.json().catch(()=>({})) as {url?:unknown;token?:unknown};
-    if(!response.ok||typeof result.url!=='string'||typeof result.token!=='string')return fail('Could not create a secure upload URL. Check TV Storage permissions.',502);
-    const uploadUrl=tvStorageUrl(result.url,url,objectPath,'upload/sign',result.token);
+    if(!response.ok||typeof result.url!=='string')return fail('Could not create a secure upload URL. Check TV Storage permissions.',502);
+    const uploadUrl=tvStorageUrl(result.url,url,objectPath,'upload/sign',typeof result.token==='string'?result.token:undefined);
     if(!uploadUrl)return fail('Supabase returned an invalid TV upload URL.',502);
     return NextResponse.json({bucket:BUCKET,objectPath,uploadUrl,expiresInSeconds:7200,maxBytes},{headers:{'Cache-Control':'no-store'}});
   }catch(e){console.error('TV media upload preparation failed:',e instanceof Error?e.message:'unknown error');return fail('TV media upload could not be prepared.',503);}
